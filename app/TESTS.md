@@ -48,6 +48,9 @@ que le firmware a détecté.
 - [ ] Réglages → Mode téléphone affiche `Bluetooth >` ; Entrée, Entrée → le Cardputer redémarre,
       log `restarting into the companion (phone app) firmware`, puis bannière `companion BLE`, `partition 'app1'`.
 - [ ] En mode téléphone : log `phone mode: press esc ... 3 times`. L'appli MeshCore trouve l'appareil.
+- [ ] En mode téléphone, écran éteint (15 s sans touche) : une touche quelconque le rallume, pas seulement `G0`
+      (le comportement d'origine vient de l'UI companion, `UITask.cpp:805` : sans connexion elle se rallume
+      seule, avec le téléphone connecté elle reste noire ; nous rallumons par n'importe quelle touche).
 - [ ] En mode téléphone, GPS : l'activer dans l'appli (réglages de l'appareil → GPS) ; log `GPS detected` au démarrage.
 - [ ] Appuyer 3 fois sur `esc` : `esc 1/3`, `2/3`, `3/3`, « Mode clavier... » à l'écran, retour au firmware autonome.
 - [ ] Le nom / la clé publique du nœud sont les mêmes dans les deux modes (même identité).

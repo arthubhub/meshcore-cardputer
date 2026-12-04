@@ -17,6 +17,52 @@ static_assert(std::is_base_of<cpadv::DataFs, fs::SPIFFSFS>::value,
               "dual companion: SPIFFS must come from variant/fs_compat (see platformio.ini, VALIDATION-8)");
 #endif
 
+#if defined(DISPLAY_CLASS) && __has_include(<UITask.h>)
+  // Phone mode (the companion envs put meshcore/examples/companion_radio/ui-new on the include path).
+  // The stock companion UI has no keyboard: the G0 button is its only input, and it both wakes the
+  // screen and changes page (meshcore/examples/companion_radio/ui-new/UITask.cpp:926). The Cardputer
+  // has 56 keys that do nothing there, so every key wakes the screen and arrows / Enter drive the
+  // same pages the button does.
+  // UITask keeps the pieces of that path private: checkDisplayOn() (wake + restart the deadline),
+  // curr (the screen that receives the key) and the two timers it resets, _auto_off and
+  // _next_refresh. Turning the panel on from outside without touching _auto_off is undone by the
+  // UI's next loop (UITask.cpp:1052). Rather than patch meshcore/, take those member addresses at
+  // compile time: if upstream renames one, this stops compiling instead of silently doing nothing.
+  #include <UITask.h>
+  #include "../app/core/Keys.h"
+extern UITask ui_task;
+
+  namespace cpadv_ui {
+    template <typename Tag, typename Tag::type Member> struct Steal {
+      friend typename Tag::type steal(Tag) { return Member; }
+    };
+    struct CheckDisplayOn { using type = char (UITask::*)(char); friend type steal(CheckDisplayOn); };
+    struct Curr { using type = UIScreen* UITask::*; friend type steal(Curr); };
+    struct AutoOff { using type = unsigned long UITask::*; friend type steal(AutoOff); };
+    struct NextRefresh { using type = unsigned long UITask::*; friend type steal(NextRefresh); };
+    template struct Steal<CheckDisplayOn, &UITask::checkDisplayOn>;
+    template struct Steal<Curr, &UITask::curr>;
+    template struct Steal<AutoOff, &UITask::_auto_off>;
+    template struct Steal<NextRefresh, &UITask::_next_refresh>;
+
+    static constexpr unsigned long kAutoOffMillis = 15000;   // UITask.cpp:11 AUTO_OFF_MILLIS
+
+    // Mirrors what UITask::loop() does with a button event: checkDisplayOn() wakes the screen and
+    // swallows the key when it was off, otherwise the key reaches the current screen and the
+    // auto-off deadline starts again. key == 0 only wakes.
+    inline void onKey(char key) {
+      char c = (ui_task.*steal(CheckDisplayOn{}))(key);
+      if (c == 0) return;                                    // the screen was off: the key only woke it
+      UIScreen* curr = ui_task.*steal(Curr{});
+      if (curr == nullptr) return;
+      curr->handleInput(c);
+      ui_task.*steal(AutoOff{}) = millis() + kAutoOffMillis;
+      ui_task.*steal(NextRefresh{}) = 100;                   // redraw on the next loop
+    }
+  }
+  #define CPADV_PHONE_KEYS 1
+#endif
+
 // Companion firmware of a dual-boot image: the keyboard is only used to go back to the
 // standalone firmware (esc pressed 3 times within 3 s). The standalone firmware has its own driver.
 static GpioIn kbInt(11);
@@ -48,6 +94,10 @@ void CardputerBoard::begin() {
   digitalWrite(PIN_SD_CS, HIGH);
 
   ESP32Board::begin();   // Wire on the Grove port (PIN_BOARD_SDA / PIN_BOARD_SCL)
+
+  // A slave left holding the internal bus low by the previous firmware makes M5GFX detect the plain
+  // Cardputer instead of this board, and M5Unified then never opens the bus: recover it first.
+  recoverInternalI2c();
 
   auto cfg = M5.config();
   cfg.serial_baudrate = 0;      // Serial already started by main
@@ -121,6 +171,16 @@ static void pollReturnKeys() {
   KeyEvent e;
   uint32_t now = millis();
   while (returnKeys->poll(e, now)) {
+#ifdef CPADV_PHONE_KEYS
+    // Arrows change page, Enter acts on the page (bluetooth on/off, advert, GPS), anything else
+    // just wakes the screen. Key 0 = wake only, same as UITask's own button path.
+    KeyEvent nav = toNavigation(e);
+    char key = 0;
+    if (nav.code == KeyCode::Right || nav.code == KeyCode::Down) key = KEY_NEXT;
+    else if (nav.code == KeyCode::Left || nav.code == KeyCode::Up) key = KEY_LEFT;
+    else if (nav.code == KeyCode::Enter) key = KEY_ENTER;
+    cpadv_ui::onKey(key);
+#endif
     bool esc = e.code == KeyCode::Esc || (e.code == KeyCode::Char && (e.ch == '`' || e.ch == '~'));
     if (!esc) { escCount = 0; continue; }
     if (escCount == 0 || now - firstEscAt > 3000) { escCount = 0; firstEscAt = now; }
