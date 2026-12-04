@@ -17,6 +17,7 @@ static_assert(std::is_base_of<cpadv::DataFs, fs::SPIFFSFS>::value,
               "dual companion: SPIFFS must come from variant/fs_compat (see platformio.ini, VALIDATION-8)");
 #endif
 
+
 // Companion firmware of a dual-boot image: the keyboard is only used to go back to the
 // standalone firmware (esc pressed 3 times within 3 s). The standalone firmware has its own driver.
 static GpioIn kbInt(11);
@@ -48,6 +49,10 @@ void CardputerBoard::begin() {
   digitalWrite(PIN_SD_CS, HIGH);
 
   ESP32Board::begin();   // Wire on the Grove port (PIN_BOARD_SDA / PIN_BOARD_SCL)
+
+  // A slave left holding the internal bus low by the previous firmware makes M5GFX detect the plain
+  // Cardputer instead of this board, and M5Unified then never opens the bus: recover it first.
+  recoverInternalI2c();
 
   auto cfg = M5.config();
   cfg.serial_baudrate = 0;      // Serial already started by main
