@@ -22,3 +22,8 @@ private:
 };
 
 M5InternalI2c& internalI2c();
+
+// Clocks the internal I2C bus (SDA 8 / SCL 9) free when the firmware that ran before left a slave
+// holding SDA low, then issues a STOP. Call before M5.begin(): a stuck bus makes M5GFX's board
+// detection miss the ADV and M5Unified then never opens the port. Logs only when it had to act.
+void recoverInternalI2c();
