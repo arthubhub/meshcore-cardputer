@@ -17,7 +17,8 @@
 `cardputer_adv_dual` contient les deux firmwares. Il démarre en mode clavier (avec la carte).
 *Réglages → Mode téléphone* (Entrée deux fois) redémarre en mode téléphone : l'appli MeshCore
 trouve alors le Cardputer en Bluetooth. Pour revenir au clavier : **appuyer 3 fois sur la touche
-`esc`** (en haut à gauche, celle du `` ` ``). Les deux modes gardent la même identité radio, mais
+`esc`** (en haut à gauche, celle du `` ` ``), ou, si le clavier ne répond plus, taper `boot standalone` dans un
+terminal série (115200 bauds, au moins 10 s après le démarrage). Les deux modes gardent la même identité radio, mais
 leurs contacts et messages sont séparés. Ce fichier ne s'installe pas avec M5Launcher.
 
 **Avec le Cap LoRa : visser l'antenne avant d'allumer.** Émettre sans antenne abîme la radio.

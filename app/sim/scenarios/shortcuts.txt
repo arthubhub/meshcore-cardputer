@@ -1,0 +1,47 @@
+# Pack C: the keyboard shortcuts screen (UX-2): Fn+H on any screen lists its keys and the navigation convention.
+# The route view without the other contacts (MAP-8) is in route.txt; the battery guard (POWER-2) and the serial way out
+# of phone mode (SYNC-6) are unit-tested drivers with firmware-only glue.
+name Raphael
+time 1793541600
+contact Bob 1
+rx Bob hello
+wait 500
+
+key fn+h
+expect-screen Keys
+shot k00_home_keys
+key `
+expect-screen Home
+
+key g
+key fn+h
+expect-screen Keys
+shot k01_gps_keys
+key .*3
+shot k02_gps_keys_scrolled
+key `
+expect-screen GPS
+key `
+
+# A text screen: the convention says Fn+ for the arrows and Esc
+key m
+key enter
+expect-screen Bob
+key fn+h
+expect-screen Keys
+shot k03_chat_keys
+key `
+expect-screen Bob
+type still typing
+expect-screen Bob
+key fn+`
+key fn+`
+
+# French
+lang fr
+key s
+key fn+h
+expect-screen Touches
+shot k04_settings_keys_fr
+key `
+expect-screen Réglages

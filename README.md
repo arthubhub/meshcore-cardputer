@@ -11,7 +11,8 @@ you can also follow the route a received message took — no phone required.
 
 If you would rather use the official MeshCore app, the same image also contains the stock companion
 firmware. Switching to "phone mode" is a single menu entry, and pressing **esc** three times brings you
-back. Both modes share the same radio identity, so the rest of the mesh sees a single node.
+back (if the keyboard ever stops answering, typing `boot standalone` in a serial terminal does the same). Both modes
+share the same radio identity, so the rest of the mesh sees a single node.
 
 The interface is in English by default; French is one setting away (*Settings → Language / Langue*).
 
@@ -60,6 +61,10 @@ off; the time zone is your winter time). The GPS screen (scroll down) shows toda
 magnetic compass points from true north. *Settings → Precision* rounds every position you send (adverts, `/meet`,
 "send my position") to about 100 m or 1 km. The *Nearby repeaters* page shows the farthest node heard directly today, and a
 banner celebrates a new distance record.
+
+**Help everywhere.** **Fn+H** on any screen lists its keys. On a message's route map, only the points of the route are
+drawn, each with its name, so the route stays readable on a busy mesh. When the battery is empty, the Cardputer saves
+everything and goes to sleep before it can lose data; charge it, then press the side button.
 
 **Silent mode** (*Settings → Silent mode*) keeps the Cardputer running without lighting up its screen: *for me only*
 wakes it just for private messages and messages that tag you, *on* never wakes it nor beeps. Messages still arrive and

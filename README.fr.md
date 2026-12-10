@@ -12,7 +12,8 @@ le trajet d'un message reçu, le tout sans téléphone.
 
 Si vous préférez l'application MeshCore officielle, la même image contient aussi le firmware companion
 d'origine. Passer en « mode téléphone » ne demande qu'une entrée de menu, et trois appuis sur **esc**
-vous ramènent au mode clavier. Les deux modes partagent la même identité radio : pour le reste du réseau,
+vous ramènent au mode clavier (si le clavier ne répondait plus, taper `boot standalone` dans un terminal série fait
+de même). Les deux modes partagent la même identité radio : pour le reste du réseau,
 il s'agit d'un seul et même nœud.
 
 L'interface est en anglais par défaut ; le français se choisit en un réglage
@@ -68,6 +69,11 @@ soleil du jour, et l'écart entre le nord d'une boussole magnétique et le vrai 
 toutes les positions que vous envoyez (annonces, `/meet`, « envoyer ma position ») à environ 100 m ou 1 km. La page
 *Routeurs proches* montre le nœud le plus lointain entendu en direct aujourd'hui, et un bandeau salue chaque nouveau record
 de distance.
+
+**De l'aide partout.** **Fn+H** sur n'importe quel écran liste ses touches. Sur la carte du trajet d'un message,
+seuls les points du trajet sont dessinés, chacun avec son nom : le trajet reste lisible sur un réseau chargé. Quand la
+batterie est vide, le Cardputer enregistre tout et se met en veille avant de risquer de perdre des données ; le
+recharger, puis appuyer sur le bouton latéral.
 
 Le **mode silencieux** (*Réglages → Mode silencieux*) garde le Cardputer allumé sans rallumer l'écran : *pour moi*
 ne le rallume que pour les messages privés et ceux qui vous taguent, *oui* ne le rallume jamais et ne sonne plus. Les
