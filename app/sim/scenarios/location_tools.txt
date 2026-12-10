@@ -14,6 +14,13 @@ shot c00_summer_time_row
 key /
 expect-setting dst 2
 expect-clock 14:00
+# the southern rules: July is their winter, no hour added
+key /
+expect-setting dst 3
+expect-clock 13:00
+key /
+expect-setting dst 4
+expect-clock 13:00
 key /
 expect-setting dst 0
 expect-clock 13:00

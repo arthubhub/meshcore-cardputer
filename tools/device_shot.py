@@ -67,11 +67,8 @@ def capture(port, timeout):
         import serial
     except ImportError:
         sys.exit("pyserial is missing: pip install pyserial (or use PlatformIO's Python)")
-    s = serial.Serial()
-    s.port, s.baudrate, s.timeout = port, 115200, 0.2
-    s.dtr = s.rts = False          # toggling them resets the ESP32-S3 (that is how esptool does it)
-    s.open()
-    with s:
+    # pyserial's default line states: forcing DTR/RTS low on open restarts the ESP32-S3 (its USB reset sequence)
+    with serial.Serial(port, 115200, timeout=0.2) as s:
         time.sleep(0.3)
         s.reset_input_buffer()
         lines, buf, end, tries = [], "", time.time() + timeout, 0

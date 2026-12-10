@@ -26,7 +26,7 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 | GPS & map | 5 | · | 12 | 2 |
 | Connectivity | · | · | 6 | · |
 | Power | 1 | · | 3 | · |
-| UX | 7 | 1 | 9 | 1 |
+| UX | 9 | · | 8 | 1 |
 | Security | 1 | · | 7 | · |
 | Hardware extras | · | · | 4 | · |
 
@@ -43,6 +43,7 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[MESSAGING-11](#messaging-11)** Update a contact's position from a message · P1 · M
 - **[MESSAGING-13](#messaging-13)** Mention people in messages · P1 · M
 - **[RADIO-11](#radio-11)** Radio presets outside the EU, and custom values · P1 · M
+- **[UX-1](#ux-1)** First-boot setup · P1 · M
 - **[UX-10](#ux-10)** Navigation menu: dashboard and sliding pages · P1 · M
 - **[VALIDATION-10](#validation-10)** Find and fix the compass bugs · P1 · M
 - **[RADIO-12](#radio-12)** Live packet tracer: repeaters, senders and paths · P1 · L
@@ -67,11 +68,11 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[MESSAGING-23](#messaging-23)** Dice, coins and polls · P3 · S
 - **[RADIO-18](#radio-18)** Distance records · P3 · S
 - **[UX-15](#ux-15)** Ringtones and Morse · P3 · S
+- **[UX-18](#ux-18)** Interactive tutorial · P3 · S
 
 ## Next up
 
 - **[SYNC-1](#sync-1)** Share contacts and channels between both modes · P1 · M
-- **[UX-1](#ux-1)** First-boot setup · P1 · M
 
 ## By category
 
@@ -833,7 +834,7 @@ A calibrated discharge curve for the 1500 mAh cell, charging state and an estima
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
-| [UX-1](#ux-1) | First-boot setup | P1 | M | Next up | · |
+| [UX-1](#ux-1) | First-boot setup | P1 | M | In progress | · |
 | [UX-2](#ux-2) | Keyboard shortcuts screen | P2 | S | In progress | · |
 | [UX-3](#ux-3) | Screenshots from the device over USB | P2 | S | In progress | · |
 | [UX-4](#ux-4) | Larger text option | P3 | M | Backlog | · |
@@ -849,12 +850,12 @@ A calibrated discharge curve for the 1500 mAh cell, charging state and an estima
 | [UX-15](#ux-15) | Ringtones and Morse ★ | P3 | S | In progress | · |
 | [UX-16](#ux-16) | Ambient screens ★ | P3 | S | Backlog | · |
 | [UX-17](#ux-17) | Command palette ★ | P3 | S | Backlog | UX-10 |
-| [UX-18](#ux-18) | Interactive tutorial ★ | P3 | S | Backlog | · |
+| [UX-18](#ux-18) | Interactive tutorial ★ | P3 | S | In progress | · |
 | [UX-7](#ux-7) | English and French interface | P1 | M | Done | · |
 
 #### UX-1
 
-**First-boot setup** · P1 · M · Next up
+**First-boot setup** · P1 · M · In progress
 
 On the very first start: language, node name, region preset (the legal frequency for the user's country) and time zone, in four short screens. Today a new user lands in English with the EU preset whatever their country. Idea list 2026-11-19: GPS position -> country -> suggested radio preset (RADIO-11) and time zone.
 
@@ -950,7 +951,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### UX-18
 
-**Interactive tutorial** ★ · P3 · S · Backlog
+**Interactive tutorial** ★ · P3 · S · In progress
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A two-minute guided tour of the keys and pages.
 

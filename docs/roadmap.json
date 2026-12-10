@@ -1316,7 +1316,7 @@
       "category": "UX",
       "priority": 1,
       "size": "M",
-      "status": "next",
+      "status": "in-progress",
       "requested": false,
       "depends_on": [],
       "details": "On the very first start: language, node name, region preset (the legal frequency for the user's country) and time zone, in four short screens. Today a new user lands in English with the EU preset whatever their country. Idea list 2026-11-19: GPS position -> country -> suggested radio preset (RADIO-11) and time zone."
@@ -1505,7 +1505,7 @@
       "category": "UX",
       "priority": 3,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [],
       "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A two-minute guided tour of the keys and pages."
