@@ -51,7 +51,13 @@ bool summer(Rule rule, int std, uint32_t unix) {
   unsigned m, d;
   civilFromDays((int32_t)(unix / 86400), y, m, d);
   int64_t start, end;
-  if (rule == EUROPE) {
+  if (rule == AUSTRALIA || rule == NEW_ZEALAND) {
+    // Summer from the spring date of this year to the autumn date of the next: winter is between them
+    const int64_t autumn = (int64_t)nthSunday(y, 4, 1) * 86400 + 2 * 3600 - (int64_t)std * 60;   // 03:00 summer
+    const int64_t spring = (int64_t)(rule == AUSTRALIA ? nthSunday(y, 10, 1) : lastSunday(y, 9)) * 86400 + 2 * 3600 -
+                           (int64_t)std * 60;                                                        // 02:00 standard
+    return !((int64_t)unix >= autumn && (int64_t)unix < spring);
+  } else if (rule == EUROPE) {
     start = (int64_t)lastSunday(y, 3) * 86400 + 3600;
     end = (int64_t)lastSunday(y, 10) * 86400 + 3600;
   } else {
@@ -70,6 +76,8 @@ const char* name(Rule rule) {
   switch (rule) {
     case EUROPE: return tr("Europe", "Europe");
     case NORTH_AMERICA: return tr("North America", "Amérique du Nord");
+    case AUSTRALIA: return tr("Australia", "Australie");
+    case NEW_ZEALAND: return tr("New Zealand", "Nouvelle-Zélande");
     default: return tr("off", "non");
   }
 }

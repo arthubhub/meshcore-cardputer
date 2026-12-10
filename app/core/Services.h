@@ -211,6 +211,9 @@ struct UiSettings {
   uint8_t dstRule = 0xFF;           // summer time, timezone_rules::Rule (core/drivers/TimeZone.h); 0xFF: not chosen yet
   uint8_t positionBlur = 0;         // shared positions rounded (SECURITY-8): 0 exact, 1 to ~100 m, 2 to ~1 km
   uint8_t autoAdvertMin = 0;        // automatic position sharing while moving (MAP-3): minutes, 0 off (AutoAdvert)
+  // First-start setup done (UX-1). 1 by default, so that a settings file written before it existed counts as set up;
+  // the firmware sets 0 when it finds no settings file at all (a new Cardputer, or settings lost).
+  uint8_t setupDone = 1;
 };
 
 class SettingsService {

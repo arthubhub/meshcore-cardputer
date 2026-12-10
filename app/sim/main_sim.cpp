@@ -53,10 +53,12 @@
 //   dual on|off                    the companion firmware is installed next to this one (dual-boot image)
 //   expect-companion-boots <n>     number of "restart in phone mode" requests
 //   time <unix>                    set the wall clock (UTC)
+//   firstboot                      a new Cardputer: no settings yet, the first-start setup opens (UX-1)
+//   expect-tour <step>             the step of the tour (1-based), 0: not running (UX-18)
 //   shot <name>                    write <output_dir>/<name>.png
 //   expect-screen <title>          fail (exit 1) if the current screen title differs
 //   expect-unread <n>              fail if the unread counter differs
-//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur|autoshare (tz in minutes, bools 0/1)
+//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur|autoshare|setup (tz in minutes, bools 0/1)
 //   expect-convs <n>               number of conversations
 //   expect-msgs <conv> <n>         number of stored messages in a conversation (by name)
 //   expect-last <conv> <state> [text...]  state of the newest message: received|pending|sent|delivered|failed|channel
@@ -93,6 +95,7 @@
 #include "../core/App.h"
 #include "../core/drivers/RadioConfig.h"
 #include "../core/screens/HomeScreen.h"
+#include "../core/screens/SetupScreen.h"
 #include "../core/screens/TracerScreen.h"
 #include "../core/screens/SettingsScreens.h"
 #include "../core/screens/MessagingScreens.h"
@@ -103,6 +106,7 @@
 #include "../core/screens/RouteScreen.h"
 #include "../core/DemoGps.h"
 #include "../core/drivers/TimeZone.h"
+#include "../core/drivers/KeyNames.h"
 #include "../core/drivers/DistanceRecords.h"
 #include "../core/KeyMatrix.h"
 #include "SimServices.h"
@@ -145,40 +149,7 @@ static std::vector<uint8_t> hexBytes(const std::string& hex) {
   return out;
 }
 
-static bool parseKey(std::string k, KeyEvent& e) {
-  e = KeyEvent();
-  for (;;) {
-    if (k.rfind("fn+", 0) == 0 && k.size() > 3) { e.mods |= MOD_FN; k = k.substr(3); }
-    else if (k.rfind("shift+", 0) == 0 && k.size() > 6) { e.mods |= MOD_SHIFT; k = k.substr(6); }
-    else if (k.rfind("ctrl+", 0) == 0 && k.size() > 5) { e.mods |= MOD_CTRL; k = k.substr(5); }
-    else if (k.rfind("alt+", 0) == 0 && k.size() > 4) { e.mods |= MOD_ALT; k = k.substr(4); }
-    else break;
-  }
-  if (k == "enter") e.code = KeyCode::Enter;
-  else if (k == "esc") e.code = KeyCode::Esc;
-  else if (k == "bksp") e.code = KeyCode::Backspace;
-  else if (k == "tab") e.code = KeyCode::Tab;
-  else if (k == "up") e.code = KeyCode::Up;
-  else if (k == "down") e.code = KeyCode::Down;
-  else if (k == "left") e.code = KeyCode::Left;
-  else if (k == "right") e.code = KeyCode::Right;
-  else if (k == "space") { e.code = KeyCode::Char; e.ch = ' '; }
-  else if (k.size() == 1) {
-    e.code = KeyCode::Char;
-    e.ch = k[0];
-    // Same translation as the hardware driver: Fn + arrow-printed keys = arrows, Fn + ` = Esc
-    if (e.mods & MOD_FN) {
-      KeyEvent n = toNavigation(e);
-      n.mods = e.mods;
-      e = n;
-    } else if ((e.mods & MOD_SHIFT) && e.ch >= 'a' && e.ch <= 'z') {
-      e.ch -= 32;
-    }
-  } else {
-    return false;
-  }
-  return true;
-}
+static bool parseKey(const std::string& k, KeyEvent& e) { return parseKeyName(k.c_str(), e); }
 
 static std::string rest(std::istringstream& in) {
   std::string r;
@@ -253,6 +224,8 @@ int main(int argc, char** argv) {
   home.addSection(NavSection("Packet tracer", "Traceur radio", 't', NavIcon::TRACER, &tracerScreen,
                              HomeScreen::defaultSummary(NavIcon::TRACER)));   // as app/device/main.cpp
   app.begin(&home);
+  SetupScreen setupScreen(textInput);
+  app.setSetupScreen(&setupScreen);
 
   HwRig hw(sys);
   const char* simHw = getenv("SIM_HW");
@@ -580,6 +553,7 @@ int main(int argc, char** argv) {
       else if (field == "dst") got = std::to_string((int)s.dstRule);
       else if (field == "blur") got = std::to_string((int)s.positionBlur);
       else if (field == "autoshare") got = std::to_string((int)s.autoAdvertMin);
+      else if (field == "setup") got = std::to_string((int)s.setupDone);
       else got = "<unknown field>";
       if (want != got) { fprintf(stderr, "line %d: FAIL setting %s expected '%s', got '%s'\n", lineNo, field.c_str(), want.c_str(), got.c_str()); g_failures++; }
     } else if (cmd == "expect-convs") {
@@ -661,6 +635,17 @@ int main(int argc, char** argv) {
     } else if (cmd == "expect-sounds") {
       int want = 0; ls >> want;
       if (want != sys.sounds) { fprintf(stderr, "line %d: FAIL expected %d sounds, got %d\n", lineNo, want, sys.sounds); g_failures++; }
+    } else if (cmd == "firstboot") {
+      settings.s = UiSettings();
+      settings.s.setupDone = 0;
+      i18n::set(settings.s.language);
+      app.begin(&home);
+      app.startSetup();
+      runFor(LOOP_MS);
+    } else if (cmd == "expect-tour") {
+      int want = 0; ls >> want;
+      const int got = app.tutorialActive() ? app.tutorialStep() + 1 : 0;
+      if (got != want) { fprintf(stderr, "line %d: FAIL tour step expected %d, got %d\n", lineNo, want, got); g_failures++; }
     } else if (cmd == "expect-beeps") {
       int want = 0; ls >> want;
       if (want != sys.beeps) { fprintf(stderr, "line %d: FAIL expected %d beeps, got %d\n", lineNo, want, sys.beeps); g_failures++; }

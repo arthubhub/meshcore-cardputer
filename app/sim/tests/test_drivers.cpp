@@ -30,6 +30,9 @@
 #include "../../core/drivers/Geohash.h"
 #include "../../core/drivers/AutoAdvert.h"
 #include "../../core/drivers/Morse.h"
+#include "../../core/drivers/Places.h"
+#include "../../core/drivers/Tutorial.h"
+#include "../../core/RadioPresets.h"
 #include "../../core/Geo.h"
 #include "../../core/drivers/HeadingFilter.h"
 #include "../../core/drivers/FlashFsProbe.h"
@@ -714,6 +717,8 @@ static_assert(offsetof(UiSettings, reserved0) == 43, "reserved0 must sit on the 
 static_assert(offsetof(UiSettings, pathHashBytes) == 44, "new fields start after the older layout");
 static_assert(offsetof(UiSettings, dstRule) == 104, "UX-6 field appended after theme (104-byte layout)");
 static_assert(offsetof(UiSettings, autoAdvertMin) == 106, "MAP-3 field appended");
+static_assert(offsetof(UiSettings, setupDone) == 107, "UX-1 field appended");
+static_assert(sizeof(UiSettings) == 108, "the settings file grew: check DeviceSettings");
 
 TEST(older_settings_files_keep_the_flood_defaults) {
   UiSettings older;
@@ -3473,6 +3478,23 @@ TEST(timezone_summer_time_rules) {
   CHECK_EQ(offsetMinutes(UNSET, 60, euStart + 86400), 120);
   CHECK_EQ(offsetMinutes(UNSET, 120, euStart + 86400), 120);    // moved to +2 by hand: unchanged
   CHECK_EQ(offsetMinutes(EUROPE, 60, 1000), 60);                // no clock: no rule
+  // Sydney (UTC+10): summer until 5 April 2026 03:00 local (= 16:00 UTC on 4 April), from 4 October 2026 02:00 local
+  // (= 16:00 UTC on 3 October)
+  const uint32_t auEnd = (uint32_t)daysFromCivil(2026, 4, 4) * 86400 + 16 * 3600;
+  const uint32_t auStart = (uint32_t)daysFromCivil(2026, 10, 3) * 86400 + 16 * 3600;
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, auEnd - 1), 660);
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, auEnd), 600);
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, auStart - 1), 600);
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, auStart), 660);
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, (uint32_t)daysFromCivil(2026, 1, 15) * 86400), 660);   // January: summer
+  // Auckland (UTC+12): summer until 5 April 2026 03:00 local (= 14:00 UTC on 4 April), from 27 September 2026 02:00
+  // local (= 14:00 UTC on 26 September)
+  const uint32_t nzEnd = (uint32_t)daysFromCivil(2026, 4, 4) * 86400 + 14 * 3600;
+  const uint32_t nzStart = (uint32_t)daysFromCivil(2026, 9, 26) * 86400 + 14 * 3600;
+  CHECK_EQ(offsetMinutes(NEW_ZEALAND, 720, nzEnd - 1), 780);
+  CHECK_EQ(offsetMinutes(NEW_ZEALAND, 720, nzEnd), 720);
+  CHECK_EQ(offsetMinutes(NEW_ZEALAND, 720, nzStart - 1), 720);
+  CHECK_EQ(offsetMinutes(NEW_ZEALAND, 720, nzStart), 780);
   // 2100 is not a leap year
   civilFromDays(daysFromCivil(2100, 3, 1) - 1, y, m, d);
   CHECK(y == 2100 && m == 2 && d == 28);
@@ -3856,6 +3878,143 @@ TEST(morse_codes_and_timing) {
   MorsePlayer empty;
   empty.start("", 0);
   CHECK(!empty.active());
+}
+
+TEST(places_from_gps_positions) {
+  struct Case { const char* city; double lat, lon; const char* preset; int offset; int dst; };
+  const Case cases[] = {
+      {"Paris", 48.8566, 2.3522, "EU/UK Narrow", 60, 1},
+      {"Toulouse", 43.6047, 1.4442, "EU/UK Narrow", 60, 1},
+      {"Madrid", 40.4168, -3.7038, "EU/UK Narrow", 60, 1},
+      {"Lisbon", 38.7223, -9.1393, "Portugal 868", 0, 1},
+      {"Amsterdam", 52.3676, 4.9041, "Netherlands", 60, 1},
+      {"Maastricht", 50.8514, 5.6910, "NL Limburg", 60, 1},
+      {"Antwerp", 51.2194, 4.4025, "EU/UK Narrow", 60, 1},
+      {"Zurich", 47.3769, 8.5417, "Switzerland", 60, 1},
+      {"Prague", 50.0755, 14.4378, "Czech Republic", 60, 1},
+      {"Budapest", 47.4979, 19.0402, "Hungary", 60, 1},
+      {"Bratislava", 48.1486, 17.1077, "Slovakia", 60, 1},
+      {"Kosice", 48.7164, 21.2611, "Slovakia", 60, 1},
+      {"Miskolc", 48.1035, 20.7784, "Hungary", 60, 1},
+      {"London", 51.5074, -0.1278, "EU/UK Narrow", 0, 1},
+      {"Dublin", 53.3498, -6.2603, "EU/UK Narrow", 0, 1},
+      {"Helsinki", 60.1699, 24.9384, "EU/UK Narrow", 120, 1},
+      {"Athens", 37.9838, 23.7275, "EU/UK Narrow", 120, 1},
+      {"Kyiv", 50.4501, 30.5234, "EU/UK Narrow", 120, 1},
+      {"Berlin", 52.5200, 13.4050, "EU/UK Narrow", 60, 1},
+      {"Stockholm", 59.3293, 18.0686, "EU/UK Narrow", 60, 1},
+      {"New York", 40.7128, -74.0060, "USA", -300, 2},
+      {"Chicago", 41.8781, -87.6298, "USA", -360, 2},
+      {"Denver", 39.7392, -104.9903, "USA", -420, 2},
+      {"Phoenix", 33.4484, -112.0740, "USA", -420, 0},
+      {"Los Angeles", 34.0522, -118.2437, "USA", -480, 2},
+      {"Anchorage", 61.2181, -149.9003, "USA", -540, 2},
+      {"Honolulu", 21.3069, -157.8583, "USA", -600, 0},
+      {"Vancouver", 49.2827, -123.1207, "Canada", -480, 2},
+      {"Calgary", 51.0447, -114.0719, "Canada", -420, 2},
+      {"Regina", 50.4452, -104.6189, "Canada", -360, 0},
+      {"Winnipeg", 49.8951, -97.1384, "Canada", -360, 2},
+      {"Toronto", 43.6532, -79.3832, "Canada", -300, 2},
+      {"Montreal", 45.5017, -73.5673, "Canada", -300, 2},
+      {"Halifax", 44.6488, -63.5752, "Canada", -240, 2},
+      {"St. John's", 47.5615, -52.7126, "Canada", -210, 2},
+      {"San Jose (Costa Rica)", 9.9281, -84.0907, "Costa Rica", -360, 0},
+      {"Sao Paulo", -23.5505, -46.6333, "Brazil", -180, 0},
+      {"Sydney", -33.8688, 151.2093, "Australia", 600, 3},
+      {"Melbourne", -37.8136, 144.9631, "Australia", 600, 3},
+      {"Brisbane", -27.4698, 153.0251, "Australia QLD", 600, 0},
+      {"Perth", -31.9505, 115.8605, "Australia SA WA", 480, 0},
+      {"Adelaide", -34.9285, 138.6007, "Australia SA WA", 570, 3},
+      {"Darwin", -12.4634, 130.8456, "Australia", 570, 0},
+      {"Auckland", -36.8485, 174.7633, "New Zealand", 720, 4},
+      {"Gisborne", -38.6623, 178.0176, "NZ Gisborne", 720, 4},
+      {"Bangkok", 13.7563, 100.5018, "Thailand", 420, 0},
+      {"Hanoi", 21.0278, 105.8342, "Vietnam Narrow", 420, 0},
+  };
+  for (const Case& c : cases) {
+    const int i = places::guess(c.lat, c.lon);
+    if (i < 0) { printf("    no place for %s\n", c.city); CHECK(i >= 0); continue; }
+    const places::Place& p = places::at(i);
+    const bool ok = !strcmp(RADIO_PRESETS[p.preset].name, c.preset) && p.offsetMinutes == c.offset && p.dstRule == c.dst;
+    if (!ok) printf("    %s -> %s (%s, %d, rule %d)\n", c.city, p.en, RADIO_PRESETS[p.preset].name, p.offsetMinutes, p.dstRule);
+    CHECK(ok);
+  }
+  CHECK_EQ(places::guess(30.0, -40.0), -1);                // the middle of the Atlantic
+  CHECK_EQ(places::guess(35.6762, 139.6503), -1);          // Tokyo: no preset there in the table
+  // The list to choose from: each name once
+  CHECK(places::listCount() < places::count());
+  for (int k = 0; k < places::listCount(); k++) {
+    for (int j = 0; j < k; j++) CHECK(strcmp(places::at(places::listAt(k)).en, places::at(places::listAt(j)).en) != 0);
+  }
+  for (int i = 0; i < places::count(); i++) CHECK(places::at(i).preset < RADIO_PRESET_COUNT);
+}
+
+TEST(tutorial_steps_follow_the_keys) {
+  auto key = [](KeyCode c, char ch = 0, uint8_t mods = 0) { KeyEvent e; e.code = c; e.ch = ch; e.mods = mods; return e; };
+  Tutorial t;
+  CHECK(!t.active());
+  CHECK(t.before(key(KeyCode::Enter), key(KeyCode::Enter)) == Tutorial::Result::PASS);   // not running: nothing
+  t.start();
+  // A card to read keeps every key; Enter goes on
+  CHECK(t.before(key(KeyCode::Char, 'x'), key(KeyCode::Char, 'x')) == Tutorial::Result::KEEP);
+  CHECK_EQ(t.step(), 0);
+  CHECK(t.before(key(KeyCode::Enter), key(KeyCode::Enter)) == Tutorial::Result::KEEP);
+  CHECK_EQ(t.step(), 1);
+  // A "do" card lets keys through and moves on with its own: "/" seen as Right
+  CHECK(t.before(key(KeyCode::Char, '.'), key(KeyCode::Down)) == Tutorial::Result::PASS);
+  t.after(key(KeyCode::Char, '.'), key(KeyCode::Down));
+  CHECK_EQ(t.step(), 1);                                    // the wrong key: still there
+  CHECK(t.before(key(KeyCode::Char, '/'), key(KeyCode::Right)) == Tutorial::Result::PASS);
+  t.after(key(KeyCode::Char, '/'), key(KeyCode::Right));
+  CHECK_EQ(t.step(), 2);
+  // Through to Fn+H: H alone does not count
+  while (t.step() < 8) {
+    const Tutorial::Step& s = t.current();
+    KeyEvent k = key(s.code, s.ch, s.fn ? MOD_FN : 0);
+    t.before(k, k);
+    t.after(k, k);
+  }
+  CHECK(t.current().fn && t.current().ch == 'h');
+  t.before(key(KeyCode::Char, 'h'), key(KeyCode::Char, 'h'));
+  t.after(key(KeyCode::Char, 'h'), key(KeyCode::Char, 'h'));
+  CHECK_EQ(t.step(), 8);
+  t.before(key(KeyCode::Char, 'h', MOD_FN), key(KeyCode::Char, 'h', MOD_FN));
+  t.after(key(KeyCode::Char, 'h', MOD_FN), key(KeyCode::Char, 'h', MOD_FN));
+  CHECK_EQ(t.step(), 9);
+  // Fn+Q leaves
+  CHECK(t.before(key(KeyCode::Char, 'q', MOD_FN), key(KeyCode::Char, 'q', MOD_FN)) == Tutorial::Result::KEEP);
+  CHECK(!t.active());
+  // To the end: the last Enter finishes
+  t.start();
+  int guard = 0;
+  while (t.active() && guard++ < 50) {
+    const Tutorial::Step& s = t.current();
+    KeyEvent k = key(s.code, s.ch, s.fn ? MOD_FN : 0);
+    t.before(k, k);
+    t.after(k, k);
+  }
+  CHECK(!t.active());
+  CHECK(guard == Tutorial::count());
+  // Every card's lines fit the width: 38 characters (UTF-8 accents count once)
+  for (int i = 0; i < Tutorial::count(); i++) {
+    Tutorial u;
+    u.start();
+    for (int k = 0; k < i; k++) {
+      const Tutorial::Step& s = u.current();
+      KeyEvent e = key(s.code, s.ch, s.fn ? MOD_FN : 0);
+      u.before(e, e);
+      u.after(e, e);
+    }
+    for (int lang = 0; lang < 2; lang++) {
+      for (int l = 0; l < 2; l++) {
+        const char* text = lang ? u.current().fr[l] : u.current().en[l];
+        int chars = 0;
+        for (const char* c = text; *c; c++) chars += (*c & 0xC0) != 0x80;
+        if (chars > 38) printf("    card %d line %d: %d characters\n", i, l, chars);
+        CHECK(chars <= 38);
+      }
+    }
+  }
 }
 
 TEST(quick_replies_expand_variables) {

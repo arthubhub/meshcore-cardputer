@@ -1,0 +1,129 @@
+# First-start setup (UX-1) and the tour of the keys (UX-18).
+time 1793541600
+
+# --- A new Cardputer, in French, with a GPS fix in Lisbon: Portugal's preset, UTC+0, European summer time
+firstboot
+expect-screen Welcome / Bienvenue
+expect-setting setup 0
+shot f00_language
+key .
+shot f01_language_fr
+key enter
+expect-setting lang fr
+expect-screen Où es-tu ?
+gps nofix
+wait 1100
+shot f02_place_searching
+pos 38.7223 -9.1393
+gps fix 9
+wait 1100
+shot f03_place_found
+key enter
+expect-screen Vérifier
+shot f04_check_portugal
+key enter
+expect-setting preset 18
+expect-setting tz 0
+expect-setting dst 1
+expect-screen Ton nom
+key bksp*9
+type Lisboa
+key enter
+expect-setting name Lisboa
+expect-screen C'est prêt
+shot f05_done
+expect-setting setup 0
+key enter
+expect-setting setup 1
+
+# --- The tour: each card asks for a key
+expect-screen Accueil
+expect-tour 1
+shot f06_tour_welcome
+key x
+expect-tour 1
+key enter
+expect-tour 2
+shot f07_tour_slide
+key /
+expect-tour 3
+key ,
+expect-tour 4
+key .
+expect-tour 5
+expect-screen Menu
+key `
+expect-tour 6
+key m
+expect-tour 7
+expect-screen Messages
+shot f08_tour_messages
+key enter
+expect-tour 8
+expect-screen Messages
+key `
+expect-tour 9
+key h
+expect-tour 9
+key fn+h
+expect-tour 10
+expect-screen Touches
+shot f09_tour_keys
+key `
+expect-tour 11
+key enter
+expect-tour 12
+shot f10_tour_end
+key enter
+expect-tour 0
+expect-screen Accueil
+
+# --- In English, a fix in Tokyo (no preset in the table): the time zone from the longitude, the tour declined
+firstboot
+key enter
+expect-setting lang en
+pos 35.6762 139.6503
+gps fix 9
+wait 1100
+shot f11_place_not_listed
+key enter
+shot f12_check_not_listed
+key enter
+expect-setting tz 540
+expect-setting dst 0
+expect-setting preset 0
+key fn+`
+expect-screen All set
+key `
+expect-tour 0
+expect-setting setup 1
+expect-screen Home
+
+# --- Again from the settings, without GPS: the list
+gps none
+key s
+key ;*2
+shot f13_settings_rows
+key enter
+expect-screen Welcome / Bienvenue
+key enter
+key enter
+expect-screen Choose your area
+shot f14_list
+key enter
+expect-screen Check
+key enter
+expect-setting preset 17
+key enter
+key `
+expect-screen Settings
+
+# --- The tour from the settings, left with Fn+Q
+key .
+key enter
+expect-tour 1
+expect-screen Home
+key enter
+key fn+q
+expect-tour 0
+shot f15_tour_closed

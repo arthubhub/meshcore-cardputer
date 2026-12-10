@@ -13,6 +13,7 @@
 
 #include "../core/App.h"
 #include "../core/screens/GpsScreens.h"
+#include "../core/screens/SetupScreen.h"
 #include "../core/screens/HomeScreen.h"
 #include "../core/screens/MessagingScreens.h"
 #include "../core/screens/SettingsScreens.h"
@@ -33,6 +34,7 @@
 #include "Tca8418Keyboard.h"
 #include "../core/drivers/BatteryGuard.h"
 #include "../core/drivers/ScreenDump.h"
+#include "../core/drivers/KeyNames.h"
 #include <esp_sleep.h>
 #include <driver/rtc_io.h>
 #if CPADV_MAP
@@ -102,6 +104,7 @@ static PacketDetailScreen packetDetail;
 static PacketsScreen packetsScreen(packetDetail);
 static TracerScreen tracerScreen;   // live packet tracer
 static SettingsScreen settingsScreen(textInput, systemScreen, packetsScreen);
+static SetupScreen setupScreen(textInput);   // UX-1: the first start
 static NearbyScreen nearbyScreen(contactDetail);
 #if CPADV_MAP
 static HomeScreen home(&conversations, &contactsScreen, &gpsScreen, &mapScreen, &nearbyScreen, &settingsScreen);
@@ -482,6 +485,28 @@ static void setupConsole() {
     snprintf(head, sizeof(head), "SHOT END %d", h);
     out(head);
   });
+  console.add("press", "keys for the UI, e.g. 'press s fn+; enter' or 'press .*3' (names: enter esc up down...)",
+              [](const char* a) {
+    // Drives the UI over USB, for tests and screenshots (with `shot`): the same names as the simulator's scenarios
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%s", a ? a : "");
+    int sent = 0;
+    for (char* tok = strtok(buf, " "); tok; tok = strtok(nullptr, " ")) {
+      int times = 1;
+      char* star = strrchr(tok, '*');
+      if (star && star != tok && star[1]) { times = atoi(star + 1); *star = 0; }
+      KeyEvent e;
+      if (!parseKeyName(tok, e)) { CPLOG_W("CONS", "press: unknown key '%s'", tok); return; }
+      for (int i = 0; i < times && i < 50; i++) {
+        wakeScreen();
+        lastActivity = millis();
+        app.handleKey(e);
+        if (app.loop()) canvas.pushSprite(&M5.Display, 0, 0);
+        sent++;
+      }
+    }
+    CPLOG_I("CONS", "press: %d key(s) -> '%s'", sent, app.top() ? app.top()->title() : "?");
+  });
   console.add("reboot", "restart the Cardputer", [](const char*) {
     CPLOG_I("MAIN", "restart requested from the console");
 #if !CPADV_DEMO
@@ -562,6 +587,11 @@ void setup() {
   home.addSection(NavSection("Packet tracer", "Traceur radio", 't', NavIcon::TRACER, &tracerScreen,
                              HomeScreen::defaultSummary(NavIcon::TRACER)));
   app.begin(&home);
+  app.setSetupScreen(&setupScreen);
+  if (!settings.get().setupDone) {     // a new Cardputer (no settings yet): language, place, radio, time, name
+    CPLOG_I("MAIN", "first start: opening the setup");
+    app.startSetup();
+  }
 #if CPADV_DEMO
   app.notify(tr("Demo mode", "Mode démo"), tr("No radio: simulated contacts and GPS", "Pas de radio : contacts et GPS simulés"), 5000);
 #else

@@ -238,6 +238,21 @@ rapides, réactions, minuteurs, effacement par lots sans relire la flash quand r
       messages disparaissent un par un (au plus une écriture flash toutes les 5 s). `/expire off` le coupe ; le réglage
       survit au redémarrage (fichier `/mtimers`). Vérifier qu'aucun « gap » de boucle anormal n'apparaît dans `BEAT`.
 
+## Premier démarrage et visite des touches (UX-1, UX-18)
+
+Vérifié par les tests unitaires (47 villes -> réglage radio, fuseau, heure d'été ; règles d'heure d'été Australie et
+Nouvelle-Zélande ; étapes de la visite, largeur des cartes), le simulateur (`scenarios/first_start.txt` : Lisbonne en
+français, Tokyo hors liste en anglais, liste sans GPS, visite complète et Fn+Q) et sur l'appareil le 2026-11-19
+(console `press` + `shot` : visite entière, configuration relancée depuis les réglages sans rien changer).
+À vérifier sur l'appareil :
+
+- [ ] Un Cardputer sans réglages (ou après « Configuration de départ ») : log `first start: opening the setup`.
+- [ ] Dehors, avec un fix : « GPS : <pays> », Entrée, l'écran Vérifier propose le bon réglage radio et la bonne heure.
+      Après Entrée : log `radio set: <preset>` et l'heure du bandeau suit le fuseau.
+- [ ] Sans fix : Entrée ouvre la liste ; « Ailleurs » garde les valeurs actuelles.
+- [ ] La visite : chaque carte avance avec sa touche, Fn+Q la ferme, Réglages > Visite des touches la relance.
+- [ ] Console : `press s fn+; enter` pilote l'interface, `python3 tools/device_shot.py` la capture.
+
 ## Captures d'écran par USB, canal de zone, partage auto, morse (UX-3, MESSAGING-21, MAP-3, UX-15)
 
 Vérifié par les tests unitaires (base64 des lignes, geohash contre les valeurs de référence, partage auto, timing du

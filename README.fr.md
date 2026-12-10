@@ -19,6 +19,12 @@ il s'agit d'un seul et même nœud.
 L'interface est en anglais par défaut ; le français se choisit en un réglage
 (*Settings → Language / Langue*).
 
+**Premier démarrage.** Un Cardputer neuf demande sa langue, trouve où il est grâce au GPS (ou te laisse choisir ta
+zone dans une liste) et propose le réglage radio légal, le fuseau horaire et l'heure d'été de cet endroit ; tu les
+vérifies et les changes, tu tapes ton nom, et tu peux suivre une visite des touches de deux minutes. Les deux
+reviennent par *Réglages → Configuration de départ* et *Réglages → Visite des touches*. Demande aux gens autour de toi
+quel réglage radio ils utilisent : la proposition n'est qu'un point de départ.
+
 **Se déplacer.** L'écran d'accueil est un tableau de bord suivi d'une page par partie du Cardputer (messages,
 contacts, GPS, carte, routeurs proches, journal radio, réglages) : **,** et **/** passent d'une page à l'autre,
 **Entrée** ouvre, et **.** les liste toutes. La lettre affichée sur chaque page (M, C, G, K, N, P, S) ouvre sa partie

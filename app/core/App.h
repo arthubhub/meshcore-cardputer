@@ -2,6 +2,7 @@
 // UI application: screen stack, status bar, key routing, redraw scheduling.
 // Portable: runs unchanged on the Cardputer and in the simulator.
 #include "I18n.h"
+#include "drivers/Tutorial.h"
 #include "drivers/Morse.h"
 #include "drivers/AutoAdvert.h"
 #include "Keys.h"
@@ -68,12 +69,21 @@ public:
   void chime(const MeshEvent& ev, SoundKind kind);
   // Plays a text in Morse (UX-15); any key stops it
   void playMorse(const char* text) { _morse.start(text, now()); }
+  // The interactive tour (UX-18): back to the home screen, then cards over the real screens
+  void startTutorial();
+  bool tutorialActive() const { return _tutorial.active(); }
+  int tutorialStep() const { return _tutorial.step(); }
+  // The first-start setup (UX-1): registered by the firmware; opened at the first start and from Settings
+  void setSetupScreen(Screen* s) { _setup = s; }
+  void startSetup() { if (_setup) push(_setup); }
+  void popToRoot() { while (_depth > 1) pop(); }
   bool morsePlaying() const { return _morse.active(); }
 
 private:
   void drawStatusBar();
   void drawHelpLine();
   void drawBanner();
+  void drawTutorialCard();
 
   Services _svc;
   lgfx::LovyanGFX& _g;
@@ -88,6 +98,8 @@ private:
   char _bannerTitle[32] = {};
   char _bannerText[64] = {};
   MorsePlayer _morse;                // UX-15
+  Tutorial _tutorial;                // UX-18
+  Screen* _setup = nullptr;          // UX-1
   AutoAdvert _autoAdvert;            // MAP-3, checked with the mesh events (screen on or off)
   uint32_t _lastAutoCheck = 0;
 };

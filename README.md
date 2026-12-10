@@ -16,6 +16,12 @@ share the same radio identity, so the rest of the mesh sees a single node.
 
 The interface is in English by default; French is one setting away (*Settings → Language / Langue*).
 
+**First start.** A new Cardputer asks for its language, finds where it is from the GPS (or lets you pick your area
+from a list), and suggests the legal radio preset, time zone and summer time for that place; you check and change
+them, type your name, and can take a two-minute tour of the keys. Both come back from *Settings → First-start setup*
+and *Settings → Tour of the keys*. Ask the people around you which radio preset they use: the suggestion is only a
+starting point.
+
 **Getting around.** The home screen is a dashboard followed by one page per part of the Cardputer (messages, contacts,
 GPS, map, nearby repeaters, packet log, settings): **,** and **/** slide from page to page, **Enter** opens, and **.**
 lists them all. The letters shown on each page (M, C, G, K, N, P, S) open their part directly, as before.

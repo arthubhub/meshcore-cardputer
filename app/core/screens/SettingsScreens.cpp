@@ -179,6 +179,8 @@ const char* label(int item) {
     case SettingsScreen::PACKETS: return tr("Packet log", "Journal radio");
     case SettingsScreen::PHONE_MODE: return tr("Phone mode", "Mode téléphone");
     case SettingsScreen::SYSTEM: return tr("System", "Système");
+    case SettingsScreen::SETUP_AGAIN: return tr("First-start setup", "Configuration de départ");
+    case SettingsScreen::TOUR: return tr("Tour of the keys", "Visite des touches");
     default: return "";
   }
 }
@@ -304,6 +306,10 @@ bool SettingsScreen::onKey(App& app, const KeyEvent& e) {
         app.push(&_input);
       } else if (_list.sel == SYSTEM) {
         app.push(&_system);
+      } else if (_list.sel == SETUP_AGAIN) {
+        app.startSetup();                // UX-1: language, place, radio, time, name
+      } else if (_list.sel == TOUR) {
+        app.startTutorial();             // UX-18: back home, then the cards
       } else if (_list.sel == PACKETS) {
         app.push(&_packets);
       } else if (_list.sel == PHONE_MODE) {
@@ -424,6 +430,8 @@ void SettingsScreen::formatValue(App& app, int item, char* out, size_t n) {
     case PHONE_MODE: snprintf(out, n, "%s", app.services().sys->companionInstalled() ? "Bluetooth >" : tr("(not installed)", "(non installé)")); break;
     case PACKETS:
     case SYSTEM: snprintf(out, n, ">"); break;
+    case SETUP_AGAIN: snprintf(out, n, ">"); break;
+    case TOUR: snprintf(out, n, ">"); break;
   }
 }
 
