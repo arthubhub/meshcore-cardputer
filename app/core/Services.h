@@ -71,6 +71,9 @@ struct MeshEvent {
     CONTACTS_REPLACING,   // the list is full: new contacts now replace the oldest non-favourites
     CONTACTS_BLOCKED,     // full of favourites: a new contact was refused
     MENTION,              // a channel message mentioning my name, "@[name]" (MESSAGING-13): notified like a direct one
+    ECHO,                 // repeaters were heard relaying one of our channel messages (RADIO-13): its count changed
+    EXPIRED,              // messages of the conversation vanished (its timer, MESSAGING-20)
+    RECORD,               // a new distance record (RADIO-18): title the node, text "12.3 km, heard directly"
   };
   Type type = NONE;
   ConvKey key;
@@ -80,6 +83,9 @@ struct MeshEvent {
 
 // A node found from the start of its key (a hop of a route, the sender of a packet)
 class TrafficTracer;
+class ConversationTimers;
+class QuickReplies;
+class DistanceRecords;
 
 struct NodeMatch {
   ConvKey key;
@@ -146,6 +152,13 @@ public:
   // Live packet tracer: the repeaters and senders of the packets heard in the last 20 minutes (fed by the packet log)
   virtual TrafficTracer& tracer() = 0;
   virtual void clearPacketLog() = 0;
+  // Disappearing messages (MESSAGING-20): the timer of each conversation; the mesh erases what expired, a little at a
+  // time, and sends EXPIRED
+  virtual ConversationTimers& timers() = 0;
+  // Quick replies (MESSAGING-3): built-in and the user's own, kept on the data partition
+  virtual QuickReplies& quickReplies() = 0;
+  // Distance records (RADIO-18): the farthest nodes heard, by GPS distance
+  virtual const DistanceRecords& records() const = 0;
   virtual bool setPacketCapture(bool on) = 0;
   virtual bool packetCapture() const = 0;
 };
@@ -177,7 +190,7 @@ struct UiSettings {
   char nodeName[32] = "Cardputer";
   uint8_t radioPreset = 0;          // index in RADIO_PRESETS (core/RadioPresets.h), RADIO_PRESET_CUSTOM: the custom* values
   int8_t txPowerDbm = 22;
-  int16_t utcOffsetMinutes = 60;    // France: +60 in winter, +120 in summer
+  int16_t utcOffsetMinutes = 60;    // standard (winter) time; France: +60. Summer time: dstRule (UX-6)
   uint16_t screenTimeoutSecs = 60;  // 0 = never
   bool sound = true;
   bool ble = false;                 // unused by the standalone firmware (Bluetooth = companion firmware)
@@ -195,6 +208,12 @@ struct UiSettings {
   uint16_t customBwX100 = 6250;     // kHz x 100
   uint32_t customFreqKHz = 869618;
   char theme[16] = "Dark";          // UI theme by name (core/drivers/Palette.h): a built-in one or a file of the SD card
+  uint8_t dstRule = 0xFF;           // summer time, timezone_rules::Rule (core/drivers/TimeZone.h); 0xFF: not chosen yet
+  uint8_t positionBlur = 0;         // shared positions rounded (SECURITY-8): 0 exact, 1 to ~100 m, 2 to ~1 km
+  uint8_t autoAdvertMin = 0;        // automatic position sharing while moving (MAP-3): minutes, 0 off (AutoAdvert)
+  // First-start setup done (UX-1). 1 by default, so that a settings file written before it existed counts as set up;
+  // the firmware sets 0 when it finds no settings file at all (a new Cardputer, or settings lost).
+  uint8_t setupDone = 1;
 };
 
 class SettingsService {

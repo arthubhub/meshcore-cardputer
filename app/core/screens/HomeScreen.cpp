@@ -1,4 +1,6 @@
 #include "HomeScreen.h"
+#include "../drivers/DistanceRecords.h"
+#include "../drivers/TimeZone.h"
 #include "../RadioPresets.h"
 #include "../drivers/Mentions.h"
 #include "../drivers/RadioConfig.h"
@@ -77,6 +79,18 @@ void nearbySummary(App& app, char l[3][48]) {
   if (n) snprintf(l[0], 48, tr("%d repeaters in range", "%d routeurs à portée"), n);
   else snprintf(l[0], 48, "%s", tr("Search the repeaters", "Chercher les routeurs"));
   snprintf(l[1], 48, "%s", tr("in direct range", "à portée directe"));
+  // RADIO-18: the farthest node heard directly, today or else ever
+  const DistanceRecords& rec = app.services().mesh->records();
+  const uint32_t now = app.services().sys->status().unixTime;
+  const int32_t day = (int32_t)((now + localOffsetMinutes(app.services().settings->get(), now) * 60) / 86400);
+  const DistanceRecord* r = rec.today(true, day);
+  const bool ever = !r;
+  if (!r && rec.best(true).meters) r = &rec.best(true);
+  if (r) {
+    char d[16];
+    DistanceRecords::formatMeters(r->meters, d, sizeof(d));
+    snprintf(l[2], 48, ever ? tr("Farthest: %s (%s)", "Plus loin : %s (%s)") : tr("Today: %s (%s)", "Aujourd'hui : %s (%s)"), d, r->name);
+  }
 }
 
 void packetsSummary(App& app, char l[3][48]) {
@@ -210,21 +224,24 @@ static void sectionTitle(lgfx::LovyanGFX& g, const char* text, int x, int y) {
 
 void HomeScreen::drawDashboard(App& app, lgfx::LovyanGFX& g, int ox) {
   MeshService& mesh = *app.services().mesh;
-  const int utcOffset = app.services().settings->get().utcOffsetMinutes;
+  const int utcOffset = localOffsetMinutes(app.services().settings->get(), app.services().sys->status().unixTime);
   char line[128], fitted[128];
   int y = CONTENT_Y + 1;
 
   // Identity and radio settings
   RadioStats rs = mesh.radioStats();
-  g.setFont(&fontBold);
-  g.setTextColor(FG);
-  g.drawString(mesh.selfName(), ox + MARGIN, y);
   g.setFont(&fontSmall);
+  snprintf(line, sizeof(line), "%.3f MHz SF%u BW%g", rs.freqMHz, rs.spreadingFactor, rs.bandwidthKHz);
+  const int radioW = g.textWidth(line);
   g.setTextColor(DIM);
   g.setTextDatum(lgfx::top_right);
-  snprintf(line, sizeof(line), "%.3f MHz SF%u BW%g", rs.freqMHz, rs.spreadingFactor, rs.bandwidthKHz);
   g.drawString(line, ox + SCREEN_W - MARGIN, y + 2);
   g.setTextDatum(lgfx::top_left);
+  // A long node name is cut before the radio line (seen on a device screenshot: they overlapped)
+  g.setFont(&fontBold);
+  g.setTextColor(FG);
+  fitText(g, mesh.selfName(), SCREEN_W - 2 * MARGIN - radioW - 6, fitted, sizeof(fitted));
+  g.drawString(fitted, ox + MARGIN, y);
   y += LINE_H + 1;
 
   // Latest conversations (from the in-RAM index: no flash access)

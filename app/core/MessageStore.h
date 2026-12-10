@@ -40,7 +40,8 @@ struct StoredMsg {
   uint8_t state = MSG_RECEIVED;
   uint8_t outgoing = 0;
   int8_t snrX4 = 0;         // received: SNR * 4
-  uint8_t hops = 0xFF;      // received: number of hops (0xFF unknown)
+  uint8_t hops = 0xFF;      // received: number of hops (0xFF unknown); our channel messages: repeaters heard relaying
+                            // it (RADIO-13 echo receipts, 0xFF: none yet)
   uint8_t attempt = 0;      // outgoing: send attempts so far
   uint8_t routeType = 0;    // received: wire::Route of the packet
   int16_t rssi = 0;         // received: dBm
@@ -83,6 +84,17 @@ public:
   // Loads up to `max` messages, oldest first, ending `skipNewest` messages before the newest.
   int loadRecent(const ConvKey& k, StoredMsg* out, int max, int skipNewest);
   uint32_t total(const ConvKey& k);   // number of messages available (<= MAX_MSGS)
+  // Disappearing messages (MESSAGING-20): erases the text of the messages dated before `cutoffUnix` (their record
+  // stays, empty: an erased message has no text). Messages without a valid date are left alone. At most `budget`
+  // messages erased and 4 x `budget` read per call (each costs a flash access). Returns how many were erased.
+  // `cursor` (in/out) is the first sequence number still to look at, so a later call does not read the same records
+  // again; `nextTs` (out) the date of the first message kept (0: none left to look at).
+  int eraseOlderThan(const ConvKey& k, uint32_t cutoffUnix, int budget, uint32_t& cursor, uint32_t& nextTs);
+  int eraseOlderThan(const ConvKey& k, uint32_t cutoffUnix, int budget) {
+    uint32_t cursor = 0, nextTs = 0;
+    return eraseOlderThan(k, cutoffUnix, budget, cursor, nextTs);
+  }
+  static bool erased(const StoredMsg& m) { return !m.text[0]; }
 
   void markRead(const ConvKey& k);
   void rename(const ConvKey& k, const char* name);

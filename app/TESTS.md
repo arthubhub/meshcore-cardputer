@@ -211,6 +211,99 @@ La liste du mode clavier garde 100 contacts. Sur un réseau chargé, elle se rem
 - [ ] La conversation d'un contact remplacé reste dans Messages.
 - [ ] Après un redémarrage, la liste reprend les mêmes 100 contacts.
 
+## Outils de conversation (RADIO-13, MESSAGING-15, -18, -19, -23)
+
+Vérifié dans le simulateur (`scenarios/messaging_tools.txt`) et par les tests unitaires (temps d'émission comparé au
+calculateur de Semtech, raccourcissement, commandes, comptage des échos). À vérifier sur l'appareil :
+
+- [ ] Envoyer un message sur un canal fréquenté : quelques secondes après, la bulle passe à « envoyé · N rel. » en vert.
+      Log : `channel message <n> relayed by N repeater(s) heard`. Après une annonce : `advert relayed by N repeater(s) heard`.
+- [ ] Pendant la saisie : « 0.4s 0.12% » à droite (temps d'émission, part de la limite horaire de 10 %).
+- [ ] `Tab` raccourcit le brouillon (« N caractères gagnés ») ; les @[noms] et positions geo: ne changent pas.
+- [ ] `/me salue` → « * salue » (le téléphone le reçoit tel quel) ; `/roll 2d6`, `/flip`, `/poll Midi ? a | b` puis
+      des réponses « 1 », « 2 » d'autres nœuds : le compte s'affiche sous le sondage, une voix par personne.
+- [ ] `/msg <contact> texte`, `/join #nom`, `/leave` (sur un canal), `/who`, `/nick Nom`, `/help`, une commande inconnue.
+
+## Réactions, réponses rapides, rendez-vous, messages éphémères (MESSAGING-16, -3, MAP-14, MESSAGING-20)
+
+Vérifié dans le simulateur (`scenarios/messaging_tools2.txt`) et par les tests unitaires (variables des réponses
+rapides, réactions, minuteurs, effacement par lots sans relire la flash quand rien n'est dû). À vérifier sur l'appareil :
+
+- [ ] Log au démarrage : `MSG    N conversation timer(s), N quick reply(ies) of the user`.
+- [ ] Dans une conversation, `Fn+;` puis `1` : « +1 » part (sur un canal « +1 @[nom] ») et une pastille apparaît sous le
+      message ; le téléphone d'un autre nœud reçoit le texte tel quel. Une réaction reçue s'affiche aussi en pastille.
+- [ ] `/q` : la liste s'ouvre au-dessus de la saisie ; `2` insère « J'arrive, dans N min environ » (contact avec position),
+      à relire puis Entrée. `/q+ Batterie {batt}` l'ajoute (en vert), `/q- 7` la retire ; les réponses survivent à un
+      redémarrage (fichier `/quick`).
+- [ ] `/meet ici` (avec un fix GPS) envoie « [meet] geo:… ici » ; sans fix : « Pas de position ». Entrée sur un message
+      avec une position : ligne « À pied » avec distance, direction et minutes.
+- [ ] `/expire 30m` : le titre devient « Nom (30m) ». 30 minutes plus tard (horloge réglée par le GPS), les anciens
+      messages disparaissent un par un (au plus une écriture flash toutes les 5 s). `/expire off` le coupe ; le réglage
+      survit au redémarrage (fichier `/mtimers`). Vérifier qu'aucun « gap » de boucle anormal n'apparaît dans `BEAT`.
+
+## Premier démarrage et visite des touches (UX-1, UX-18)
+
+Vérifié par les tests unitaires (47 villes -> réglage radio, fuseau, heure d'été ; règles d'heure d'été Australie et
+Nouvelle-Zélande ; étapes de la visite, largeur des cartes), le simulateur (`scenarios/first_start.txt` : Lisbonne en
+français, Tokyo hors liste en anglais, liste sans GPS, visite complète et Fn+Q) et sur l'appareil le 2026-11-19
+(console `press` + `shot` : visite entière, configuration relancée depuis les réglages sans rien changer).
+À vérifier sur l'appareil :
+
+- [ ] Un Cardputer sans réglages (ou après « Configuration de départ ») : log `first start: opening the setup`.
+- [ ] Dehors, avec un fix : « GPS : <pays> », Entrée, l'écran Vérifier propose le bon réglage radio et la bonne heure.
+      Après Entrée : log `radio set: <preset>` et l'heure du bandeau suit le fuseau.
+- [ ] Sans fix : Entrée ouvre la liste ; « Ailleurs » garde les valeurs actuelles.
+- [ ] La visite : chaque carte avance avec sa touche, Fn+Q la ferme, Réglages > Visite des touches la relance.
+- [ ] Console : `press s fn+; enter` pilote l'interface, `python3 tools/device_shot.py` la capture.
+
+## Captures d'écran par USB, canal de zone, partage auto, morse (UX-3, MESSAGING-21, MAP-3, UX-15)
+
+Vérifié par les tests unitaires (base64 des lignes, geohash contre les valeurs de référence, partage auto, timing du
+morse), le simulateur (`scenarios/area_tools.txt`) et, pour UX-3, sur l'appareil le 2026-11-19 (capture réelle de
+l'accueil, y compris juste après un flash). À vérifier sur l'appareil :
+
+- [ ] `python3 tools/device_shot.py -o accueil.png` : un PNG de l'écran (x3). Sur d'autres écrans (carte, conversation).
+- [ ] `/geo` avec un fix GPS : bandeau « Canal de zone #xxxxx », le canal apparaît dans Messages ; un téléphone qui
+      rejoint le même `#xxxxx` reçoit les messages.
+- [ ] Réglages → Partage auto 15 min, marcher : log `automatic advert with position (every 15 min while moving)` une fois
+      au premier fix, puis au plus toutes les 15 min et seulement après 200 m. Rien à l'arrêt.
+- [ ] Détail d'un message → `M` : le texte en morse (son activé) ; une touche l'arrête.
+
+## Sortie du mode téléphone par la série, batterie vide, carte du trajet, aide Fn+H (SYNC-6, POWER-2, MAP-8, UX-2)
+
+Vérifié par les tests unitaires (UnclaimedSerial, BatteryGuard, HelpLine), le simulateur (`scenarios/shortcuts.txt`,
+`scenarios/route.txt`) et, pour SYNC-6, sur l'appareil le 2026-11-19 (`boot companion` puis `boot standalone` depuis
+la console : retour au mode clavier en 17 s). À vérifier sur l'appareil :
+
+- [ ] Mode téléphone, clavier débranché ou sans appui : dans un terminal série, plus de 10 s après le démarrage, taper
+      `boot standalone` + Entrée. Log `serial commands on ...` puis `serial command: back to the keyboard firmware`.
+      `help` liste les commandes. Vérifier que la console de secours MeshCore (appui long G0 dans les 8 premières
+      secondes) marche toujours : nos commandes ne prennent la série que si personne d'autre ne la lit.
+- [ ] Batterie : laisser se décharger sans câble (ou alimentation réglable à 3,25 V) : log `battery N mV: below 3300 mV,
+      shutting down in 60 s`, puis écran « Batterie vide », log `deep sleep (wake: G0)`. Au réveil (G0), messages et
+      contacts sont là. **Mesurer le courant en veille** : le GPS et le codec restent peut-être alimentés.
+- [ ] Carte du trajet d'un message : les autres contacts ne sont plus dessinés, chaque point porte son nom une fois.
+- [ ] Fn+H sur l'accueil, le GPS, une conversation (« saisie » : flèches avec Fn) et les réglages en français.
+
+## Heure d'été, position floutée, soleil, records, horloge GPS (UX-6, SECURITY-8, MAP-18, RADIO-18, VALIDATION-12)
+
+Vérifié dans le simulateur (`scenarios/location_tools.txt`) et par les tests unitaires (dates de changement d'heure
+UE et Amérique du Nord, grille de floutage, modèle WMM2025 contre les 100 valeurs de test officielles de la NOAA, lever
+et coucher du soleil, records, octets GPS périmés après une pause). À vérifier sur l'appareil :
+
+- [ ] Log au démarrage avec l'ancien fichier de réglages : `settings loaded (104/108 bytes)` ; l'heure affichée reste
+      juste (UTC+1 → règle Europe : heure d'été en juillet, d'hiver en novembre). Réglages → « Heure d'été » : changer
+      la règle change l'heure du bandeau.
+- [ ] Réglages → « Précision : environ 1 km », puis GPS → `A` : log `advert sent ... at 48.xx500, 2.xx500 (precision:
+      about 1 km)` ; le téléphone d'un autre nœud voit la position arrondie. Remettre « exacte ».
+- [ ] GPS (avec fix et heure) : descendre avec `.` : « Lever/couch. » et « Nord magn. » (environ 2° E en France).
+      Comparer le lever/coucher à une appli météo (±2 min).
+- [ ] Une annonce reçue avec position : bandeau « Record de distance : <nom> » la première fois ; log
+      `distance record: <nom> at <d> (<n> hop(s))` ; carte « Routeurs proches » : « Aujourd'hui : … ». Les records survivent au
+      redémarrage (fichier `/records`).
+- [ ] Horloge GPS : après une opération longue (sauvegarde SD, bench), log `loop held N ms: M stale UART bytes dropped`
+      et plus de saut d'horloge de ±20 min (`clock set from GPS (drift ...)`).
+
 ## Traceur radio en direct (RADIO-12)
 
 Vérifié dans le simulateur (`scenarios/tracer.txt` : vide au départ, premier trajet vert, routeur chargé rouge, vue

@@ -11,9 +11,16 @@ you can also follow the route a received message took — no phone required.
 
 If you would rather use the official MeshCore app, the same image also contains the stock companion
 firmware. Switching to "phone mode" is a single menu entry, and pressing **esc** three times brings you
-back. Both modes share the same radio identity, so the rest of the mesh sees a single node.
+back (if the keyboard ever stops answering, typing `boot standalone` in a serial terminal does the same). Both modes
+share the same radio identity, so the rest of the mesh sees a single node.
 
 The interface is in English by default; French is one setting away (*Settings → Language / Langue*).
+
+**First start.** A new Cardputer asks for its language, finds where it is from the GPS (or lets you pick your area
+from a list), and suggests the legal radio preset, time zone and summer time for that place; you check and change
+them, type your name, and can take a two-minute tour of the keys. Both come back from *Settings → First-start setup*
+and *Settings → Tour of the keys*. Ask the people around you which radio preset they use: the suggestion is only a
+starting point.
 
 **Getting around.** The home screen is a dashboard followed by one page per part of the Cardputer (messages, contacts,
 GPS, map, nearby repeaters, packet log, settings): **,** and **/** slide from page to page, **Enter** opens, and **.**
@@ -38,6 +45,37 @@ the screen warns when a custom frequency is outside that band (the range will be
 **Themes.** *Settings → Theme* switches between Dark (the default), Light (for sunlight), High contrast, Night (red
 only, keeps your night vision) and Amber. You can add your own: a small text file of colours in a `themes` folder on
 the microSD card ([docs/themes](docs/themes/README.md) explains the format and has two examples).
+
+**Handy in a conversation.** Under your channel messages, *sent · 3 rpt* tells how many repeaters were heard
+passing it on (no extra radio traffic). While you type, the right of the line shows how long the message will take on
+air. **Tab** shortens a long message (tomorrow → tmrw). Commands start with **/**: `/me waves`, `/msg Bob hi`,
+`/join #hiking`, `/leave`, `/who`, `/nick NewName`, `/roll 2d6`, `/flip`, `/poll Lunch? pizza | sushi` (answers are counted
+under the poll); `/help` lists them, `//` sends a text starting with a slash.
+
+**Replies in a keystroke.** Select a message (**Fn+;**) and press **1**–**4** to answer *+1*, *<3*, *ok* or *lol*:
+the reaction shows as a small badge under that message (the phone app sees an ordinary short message). `/q` opens ready-made
+replies that fill themselves in: *On my way, about 12 min* uses the distance to your contact, *I'm here* your position,
+*All good at 15:00, battery 82%* the time and battery. Add your own with `/q+ text` (with `{pos}`, `{batt}`, `{time}`,
+`{eta}`, `{name}`) and remove them with `/q- number`. `/meet by the fountain` sends a meeting point at your GPS position;
+open a meeting point (or any message with a position) to see how far it is, which way, and how long the walk takes.
+`/expire 24h` makes a conversation's messages vanish from this Cardputer after 24 hours (also `30m`, `1h`, `7d`;
+`/expire off` keeps them again); the title then shows *(24h)*. It only erases them here, not on the other person's
+device.
+
+**Time, sun and place.** The clock follows summer time by itself (*Settings → Summer time*: Europe, North America or
+off; the time zone is your winter time). The GPS screen (scroll down) shows today's sunrise and sunset and how far a
+magnetic compass points from true north. *Settings → Precision* rounds every position you send (adverts, `/meet`,
+"send my position") to about 100 m or 1 km. The *Nearby repeaters* page shows the farthest node heard directly today, and a
+banner celebrates a new distance record.
+
+**Around you.** `/geo` joins the channel of your area (its name is the area's geohash, for example `#u09tv`, about
+5 km across; `/geo 4` for about 30 km, `/geo 6` for about 1 km): anyone nearby, phone app users included, can join it.
+*Settings → Auto share* sends your position every 15, 30 or 60 minutes while you move (never while you stay put).
+In a message's details, **M** plays it in Morse.
+
+**Help everywhere.** **Fn+H** on any screen lists its keys. On a message's route map, only the points of the route are
+drawn, each with its name, so the route stays readable on a busy mesh. When the battery is empty, the Cardputer saves
+everything and goes to sleep before it can lose data; charge it, then press the side button.
 
 **Silent mode** (*Settings → Silent mode*) keeps the Cardputer running without lighting up its screen: *for me only*
 wakes it just for private messages and messages that tag you, *on* never wakes it nor beeps. Messages still arrive and

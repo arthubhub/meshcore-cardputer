@@ -1,4 +1,7 @@
 #include "SettingsScreens.h"
+#include "../drivers/AutoAdvert.h"
+#include "../drivers/PositionBlur.h"
+#include "../drivers/TimeZone.h"
 #include "../drivers/NotifyPolicy.h"
 #include "PacketsScreen.h"
 #include "../RadioPresets.h"
@@ -162,17 +165,22 @@ const char* label(int item) {
     case SettingsScreen::REGION: return tr("Region", "Région");
     case SettingsScreen::PATH_ID: return tr("Path ID size", "Taille ID chemin");
     case SettingsScreen::TIMEZONE: return tr("Time zone", "Fuseau horaire");
+    case SettingsScreen::SUMMER_TIME: return tr("  Summer time", "  Heure d'été");
     case SettingsScreen::SCREEN_TIMEOUT: return tr("Screen timeout", "Veille écran");
     case SettingsScreen::BRIGHTNESS: return tr("Brightness", "Luminosité");
     case SettingsScreen::THEME: return tr("Theme", "Thème");
     case SettingsScreen::SOUND: return tr("Sound", "Son");
     case SettingsScreen::SILENT: return tr("Silent mode", "Mode silencieux");
     case SettingsScreen::SHARE_LOCATION: return tr("Share location", "Partager position");
+    case SettingsScreen::LOCATION_BLUR: return tr("  Precision", "  Précision");
+    case SettingsScreen::AUTO_SHARE: return tr("  Auto share", "  Partage auto");
     case SettingsScreen::BACKUP: return tr("Back up to SD", "Sauvegarder sur SD");
     case SettingsScreen::RESTORE: return tr("Restore from SD", "Restaurer depuis SD");
     case SettingsScreen::PACKETS: return tr("Packet log", "Journal radio");
     case SettingsScreen::PHONE_MODE: return tr("Phone mode", "Mode téléphone");
     case SettingsScreen::SYSTEM: return tr("System", "Système");
+    case SettingsScreen::SETUP_AGAIN: return tr("First-start setup", "Configuration de départ");
+    case SettingsScreen::TOUR: return tr("Tour of the keys", "Visite des touches");
     default: return "";
   }
 }
@@ -223,7 +231,13 @@ void SettingsScreen::change(App& app, int item, int delta) {
       int m = s.utcOffsetMinutes + delta * 60;
       if (m < -12 * 60) m = -12 * 60;
       if (m > 14 * 60) m = 14 * 60;
+      s.dstRule = (uint8_t)timezone_rules::effective(s.dstRule, s.utcOffsetMinutes);   // the rule shown stays
       s.utcOffsetMinutes = m;
+      break;
+    }
+    case SUMMER_TIME: {
+      const int r = timezone_rules::effective(s.dstRule, s.utcOffsetMinutes);
+      s.dstRule = (uint8_t)((r + delta + timezone_rules::RULE_COUNT) % timezone_rules::RULE_COUNT);
       break;
     }
     case SCREEN_TIMEOUT: {
@@ -247,6 +261,12 @@ void SettingsScreen::change(App& app, int item, int delta) {
     case SOUND: s.sound = !s.sound; break;
     case SILENT: s.wakeOn = (uint8_t)((s.wakeOn + delta + WAKE_MODES) % WAKE_MODES); break;
     case SHARE_LOCATION: s.shareLocation = !s.shareLocation; break;
+    case AUTO_SHARE:
+      s.autoAdvertMin = AutoAdvert::step(s.autoAdvertMin, delta);
+      if (s.autoAdvertMin) app.notify(tr("Shared while you move", "Partagée quand tu bouges"),
+                                      tr("Each advert uses the whole mesh", "Chaque annonce occupe tout le réseau"), 3000);
+      break;
+    case LOCATION_BLUR: s.positionBlur = (uint8_t)((s.positionBlur + delta + PositionBlur::LEVELS) % PositionBlur::LEVELS); break;
     case LANGUAGE:
       s.language = (uint8_t)((s.language + delta + LANG_COUNT) % LANG_COUNT);
       i18n::set(s.language);   // immediately, for the redraw that follows
@@ -286,6 +306,10 @@ bool SettingsScreen::onKey(App& app, const KeyEvent& e) {
         app.push(&_input);
       } else if (_list.sel == SYSTEM) {
         app.push(&_system);
+      } else if (_list.sel == SETUP_AGAIN) {
+        app.startSetup();                // UX-1: language, place, radio, time, name
+      } else if (_list.sel == TOUR) {
+        app.startTutorial();             // UX-18: back home, then the cards
       } else if (_list.sel == PACKETS) {
         app.push(&_packets);
       } else if (_list.sel == PHONE_MODE) {
@@ -352,6 +376,15 @@ void SettingsScreen::formatValue(App& app, int item, char* out, size_t n) {
       if (s.utcOffsetMinutes % 60) snprintf(out, n, "< UTC%+d:%02d >", s.utcOffsetMinutes / 60, abs(s.utcOffsetMinutes % 60));
       else snprintf(out, n, "< UTC%+d >", s.utcOffsetMinutes / 60);
       break;
+    case SUMMER_TIME: {
+      const timezone_rules::Rule r = timezone_rules::effective(s.dstRule, s.utcOffsetMinutes);
+      const uint32_t now = app.services().sys->status().unixTime;
+      // With the clock known: whether it is in force now
+      if (r != timezone_rules::OFF && now > 1600000000u && timezone_rules::summer(r, s.utcOffsetMinutes, now))
+        snprintf(out, n, "< %s, +1h >", timezone_rules::name(r));
+      else snprintf(out, n, "< %s >", timezone_rules::name(r));
+      break;
+    }
     case SCREEN_TIMEOUT:
       if (s.screenTimeoutSecs == 0) snprintf(out, n, "< %s >", tr("never", "jamais"));
       else if (s.screenTimeoutSecs < 60) snprintf(out, n, "< %u s >", s.screenTimeoutSecs);
@@ -383,6 +416,11 @@ void SettingsScreen::formatValue(App& app, int item, char* out, size_t n) {
       break;
     }
     case SHARE_LOCATION: snprintf(out, n, "%s", s.shareLocation ? tr("yes", "oui") : tr("no", "non")); break;
+    case LOCATION_BLUR: snprintf(out, n, "< %s >", PositionBlur::name(s.positionBlur)); break;
+    case AUTO_SHARE:
+      if (s.autoAdvertMin) snprintf(out, n, tr("< every %u min >", "< %u min >"), (unsigned)s.autoAdvertMin);
+      else snprintf(out, n, "< %s >", tr("off", "non"));
+      break;
     case BACKUP:
     case RESTORE: {
       BackupService* b = app.services().backup;
@@ -392,6 +430,8 @@ void SettingsScreen::formatValue(App& app, int item, char* out, size_t n) {
     case PHONE_MODE: snprintf(out, n, "%s", app.services().sys->companionInstalled() ? "Bluetooth >" : tr("(not installed)", "(non installé)")); break;
     case PACKETS:
     case SYSTEM: snprintf(out, n, ">"); break;
+    case SETUP_AGAIN: snprintf(out, n, ">"); break;
+    case TOUR: snprintf(out, n, ">"); break;
   }
 }
 

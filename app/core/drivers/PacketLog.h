@@ -77,8 +77,9 @@ public:
 
   // One packet, as read from MeshCore's Packet object.
   using Frame = PacketLogFrame;
-  // One observer at most (nullptr: none)
-  void setObserver(PacketObserver* o) { _observer = o; }
+  // Told of every packet (the tracer, the echo receipts...): up to MAX_OBSERVERS
+  static constexpr int MAX_OBSERVERS = 4;
+  bool addObserver(PacketObserver* o);
 
   void add(const Frame& f);
   void clear();
@@ -96,5 +97,5 @@ private:
   static void decode(const Frame& f, PacketRecord& r);
   PacketRecord _r[CAPACITY];
   uint32_t _total = 0;
-  PacketObserver* _observer = nullptr;
+  PacketObserver* _observers[MAX_OBSERVERS] = {};
 };

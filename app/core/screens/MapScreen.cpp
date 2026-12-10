@@ -220,7 +220,7 @@ void MapScreen::draw(App& app, lgfx::LovyanGFX& g) {
   int missing = 0;
   drawTiles(app, g, left, top, missing);
   MapCanvas canvas(app, g, MapProjection(_view.z, left, top, MAP_W, MAP_H), CONTENT_Y);
-  _contacts.draw(canvas);
+  if (!_overlay || !_overlay->hidesContacts()) _contacts.draw(canvas);   // a route stays readable on a busy mesh
   if (_overlay) _overlay->draw(canvas);
   _own.draw(canvas);
   ownPixel(app, _lastOwnX, _lastOwnY);    // tick() redraws when our marker moves away from here

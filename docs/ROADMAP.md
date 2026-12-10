@@ -4,7 +4,7 @@
 
 What the MeshCore firmware for the M5Stack Cardputer ADV + Cap LoRa-1262 could do next, feature by feature, with a priority and a size for each item. This file is generated: change [`roadmap.json`](roadmap.json), then run `python3 tools/roadmap.py`.
 
-Last updated 2026-11-18 · 71 open items · 21 done.
+Last updated 2026-11-19 · 111 open items · 21 done.
 
 ## How to read it
 
@@ -18,39 +18,61 @@ Last updated 2026-11-18 · 71 open items · 21 done.
 
 | Category | In progress | Next up | Backlog | Done |
 |---|---|---|---|---|
-| Validation & bugs | 4 | · | 3 | 6 |
+| Validation & bugs | 5 | · | 2 | 6 |
 | Release & CI | · | · | 5 | 4 |
-| Companion sync | · | 2 | 6 | 1 |
-| Radio tools | 2 | · | 5 | 5 |
-| Messaging | 3 | · | 9 | 2 |
-| GPS & map | 1 | · | 8 | 2 |
-| Connectivity | · | · | 4 | · |
-| Power | · | · | 4 | · |
-| UX | 3 | 1 | 5 | 1 |
-| Security | · | · | 4 | · |
-| Hardware extras | · | · | 2 | · |
+| Companion sync | 1 | 1 | 6 | 1 |
+| Radio tools | 4 | · | 9 | 5 |
+| Messaging | 11 | · | 11 | 2 |
+| GPS & map | 5 | · | 12 | 2 |
+| Connectivity | · | · | 6 | · |
+| Power | 1 | · | 3 | · |
+| UX | 9 | · | 8 | 1 |
+| Security | 1 | · | 7 | · |
+| Hardware extras | · | · | 4 | · |
 
 ## In progress
 
 - **[VALIDATION-11](#validation-11)** A full contact list silently refuses new contacts · P0 · S
 - **[VALIDATION-13](#validation-13)** A busy mesh pushes friends out of a full contact list · P0 · L
+- **[MAP-8](#map-8)** Route view without the other contacts · P1 · S
+- **[MESSAGING-21](#messaging-21)** Geohash channels · P1 · S
+- **[POWER-2](#power-2)** Safe shutdown on critical battery · P1 · S
+- **[RADIO-13](#radio-13)** Mesh echo receipts · P1 · S
+- **[SYNC-6](#sync-6)** Second way out of phone mode · P1 · S
 - **[UX-8](#ux-8)** Silent mode: messages without lighting the screen · P1 · S
 - **[MESSAGING-11](#messaging-11)** Update a contact's position from a message · P1 · M
 - **[MESSAGING-13](#messaging-13)** Mention people in messages · P1 · M
 - **[RADIO-11](#radio-11)** Radio presets outside the EU, and custom values · P1 · M
+- **[UX-1](#ux-1)** First-boot setup · P1 · M
 - **[UX-10](#ux-10)** Navigation menu: dashboard and sliding pages · P1 · M
 - **[VALIDATION-10](#validation-10)** Find and fix the compass bugs · P1 · M
 - **[RADIO-12](#radio-12)** Live packet tracer: repeaters, senders and paths · P1 · L
 - **[MESSAGING-12](#messaging-12)** Archive of every node heard, beyond the 100 contacts · P1 · XL
 - **[MAP-2](#map-2)** Navigate to a contact or waypoint · P2 · S
+- **[MAP-3](#map-3)** Automatic position sharing · P2 · S
+- **[MAP-14](#map-14)** Meeting points · P2 · S
+- **[MESSAGING-3](#messaging-3)** Quick replies · P2 · S
+- **[MESSAGING-15](#messaging-15)** IRC-style commands · P2 · S
+- **[MESSAGING-16](#messaging-16)** Reactions to messages · P2 · S
+- **[MESSAGING-18](#messaging-18)** Airtime cost while typing · P2 · S
+- **[SECURITY-8](#security-8)** Blurred location · P2 · S
+- **[UX-2](#ux-2)** Keyboard shortcuts screen · P2 · S
+- **[UX-3](#ux-3)** Screenshots from the device over USB · P2 · S
+- **[UX-6](#ux-6)** Automatic daylight saving time · P2 · S
 - **[VALIDATION-4](#validation-4)** Large-font glyphs on the compass · P2 · S
+- **[VALIDATION-12](#validation-12)** GPS time from stale sentences after a long pause · P2 · S
 - **[UX-9](#ux-9)** UI themes, built-in and from the SD card · P2 · M
+- **[MAP-18](#map-18)** Sun, moon and magnetic declination · P3 · S
+- **[MESSAGING-19](#messaging-19)** Shorten a long message · P3 · S
+- **[MESSAGING-20](#messaging-20)** Disappearing messages · P3 · S
+- **[MESSAGING-23](#messaging-23)** Dice, coins and polls · P3 · S
+- **[RADIO-18](#radio-18)** Distance records · P3 · S
+- **[UX-15](#ux-15)** Ringtones and Morse · P3 · S
+- **[UX-18](#ux-18)** Interactive tutorial · P3 · S
 
 ## Next up
 
-- **[SYNC-6](#sync-6)** Second way out of phone mode · P1 · S
 - **[SYNC-1](#sync-1)** Share contacts and channels between both modes · P1 · M
-- **[UX-1](#ux-1)** First-boot setup · P1 · M
 
 ## By category
 
@@ -63,7 +85,7 @@ Last updated 2026-11-18 · 71 open items · 21 done.
 | [VALIDATION-4](#validation-4) | Large-font glyphs on the compass | P2 | S | In progress | · |
 | [VALIDATION-10](#validation-10) | Find and fix the compass bugs ★ | P1 | M | In progress | VALIDATION-4 |
 | [VALIDATION-11](#validation-11) | A full contact list silently refuses new contacts ★ | P0 | S | In progress | · |
-| [VALIDATION-12](#validation-12) | GPS time from stale sentences after a long pause | P2 | S | Backlog | · |
+| [VALIDATION-12](#validation-12) | GPS time from stale sentences after a long pause | P2 | S | In progress | · |
 | [VALIDATION-13](#validation-13) | A busy mesh pushes friends out of a full contact list ★ | P0 | L | In progress | VALIDATION-11 |
 | [VALIDATION-1](#validation-1) | Validate phases 1–7 on a real Cardputer | P0 | M | Done | · |
 | [VALIDATION-5](#validation-5) | Serial diagnostics: boot-log replay, status line, console | P1 | M | Done | · |
@@ -104,7 +126,7 @@ Built, awaiting a test on the device. Reported by the project owner on 2026-11-0
 
 #### VALIDATION-12
 
-**GPS time from stale sentences after a long pause** · P2 · S · Backlog
+**GPS time from stale sentences after a long pause** · P2 · S · In progress
 
 Seen on 2026-11-08 during the SQLite trial: after loop() was blocked for minutes, the clock was set from the GPS with a drift of -1,183 s, then +1,244 s a minute later. NMEA sentences left in the UART buffer during the pause were taken as the current time (DeviceGps). Only a blocked loop triggers it, but a firmware update or a long SD operation could. Fix: drop the buffered bytes after a long gap, or only set the clock from a sentence read within a second of its arrival; a unit test with GpsLink and the fake GPS UART reproduces it.
 
@@ -227,7 +249,7 @@ companion-v1.18.0, weekly update workflow with full checks before anything lands
 | [SYNC-3](#sync-3) | Hand over messages received in phone mode ★ | P2 | M | Backlog | SYNC-1 |
 | [SYNC-4](#sync-4) | Keyboard navigation in phone mode | P2 | M | Backlog | · |
 | [SYNC-5](#sync-5) | One firmware: keyboard UI and phone app at the same time ★ | P3 | XL | Backlog | SYNC-1 |
-| [SYNC-6](#sync-6) | Second way out of phone mode | P1 | S | Next up | · |
+| [SYNC-6](#sync-6) | Second way out of phone mode | P1 | S | In progress | · |
 | [SYNC-8](#sync-8) | Back up to the SD card before switching modes | P2 | S | Backlog | SECURITY-1, VALIDATION-8 |
 | [SYNC-9](#sync-9) | Import a list of nodes from the SD card | P3 | M | Backlog | MESSAGING-12 |
 | [SYNC-7](#sync-7) | Dual-boot image: keyboard mode + phone mode | P1 | L | Done | · |
@@ -260,11 +282,11 @@ The companion UI is driven by the G0 button alone. Map arrow keys and Enter to i
 
 **One firmware: keyboard UI and phone app at the same time** ★ · P3 · XL · Backlog · after SYNC-1
 
-The long-term answer to syncing: run the keyboard UI on top of the companion's MyMesh with BLE active, so contacts and messages are naturally shared. Large refactor; revisit once SYNC-1/2/3 show what users actually need.
+The long-term answer to syncing: run the keyboard UI on top of the companion's MyMesh with BLE active, so contacts and messages are naturally shared. Large refactor; revisit once SYNC-1/2/3 show what users actually need. Idea list 2026-11-19: MeshCore 1.17 allows several companion connections at once.
 
 #### SYNC-6
 
-**Second way out of phone mode** · P1 · S · Next up
+**Second way out of phone mode** · P1 · S · In progress
 
 Today the only way back from the companion is esc ×3 on the keyboard. If the keyboard chip fails, only a reflash returns. Add a serial command in CardputerBoard::loop ('boot standalone') and a long press on G0 after boot (not at power-on: G0 is the download-mode strap).
 
@@ -297,6 +319,12 @@ Settings › Phone mode, back with esc ×3; shared radio identity.
 | [RADIO-7](#radio-7) | Temporary repeater mode | P3 | M | Backlog | RADIO-4 |
 | [RADIO-11](#radio-11) | Radio presets outside the EU, and custom values ★ | P1 | M | In progress | · |
 | [RADIO-12](#radio-12) | Live packet tracer: repeaters, senders and paths ★ | P1 | L | In progress | MESSAGING-12 |
+| [RADIO-13](#radio-13) | Mesh echo receipts ★ | P1 | S | In progress | · |
+| [RADIO-14](#radio-14) | Direction finding with the IMU ★ | P2 | M | Backlog | RADIO-1, HARDWARE-1 |
+| [RADIO-15](#radio-15) | Packet tracer replay and boards ★ | P3 | M | Backlog | RADIO-12 |
+| [RADIO-16](#radio-16) | Region helper ★ | P2 | S | Backlog | RADIO-10 |
+| [RADIO-17](#radio-17) | Meshtastic radar ★ | P3 | L | Backlog | · |
+| [RADIO-18](#radio-18) | Distance records ★ | P3 | S | In progress | · |
 | [RADIO-4](#radio-4) | Airtime and duty-cycle meter | P2 | S | Done | · |
 | [RADIO-6](#radio-6) | Packet sniffer log | P2 | M | Done | · |
 | [RADIO-8](#radio-8) | Nearby repeater search ★ | P1 | M | Done | VALIDATION-1 |
@@ -319,19 +347,19 @@ While hunting, log RSSI with the GPS position and draw coloured dots on the offl
 
 **Range test mode with GPS logging** · P1 · M · Backlog · after VALIDATION-1, MAP-6, MAP-1
 
-Send periodic pings to a chosen node, log ACK/no-ACK, RSSI, SNR and position to the SD card (CSV + GPX), and show coverage dots on the map. Useful to every mesh community planning repeaters. Draw it as a MapLayer (MAP-6). Shares the GPX writer and the track layer of MAP-1.
+Send periodic pings to a chosen node, log ACK/no-ACK, RSSI, SNR and position to the SD card (CSV + GPX), and show coverage dots on the map. Useful to every mesh community planning repeaters. Draw it as a MapLayer (MAP-6). Shares the GPX writer and the track layer of MAP-1. Idea list 2026-11-19: coverage heat map on the SD card and export to GeoJSON/KML for the community maps (MeshMapper, MeshcoreScanner).
 
 #### RADIO-5
 
 **Noise floor and channel scanner** · P2 · M · Backlog
 
-Sweep the band with the SX1262's instantaneous RSSI and draw a waterfall. Shows interference near the mesh frequency and helps pick a quieter preset.
+Sweep the band with the SX1262's instantaneous RSSI and draw a waterfall. Shows interference near the mesh frequency and helps pick a quieter preset. Idea list 2026-11-19: suggest the quietest frequency for a custom preset (RADIO-11).
 
 #### RADIO-7
 
 **Temporary repeater mode** · P3 · M · Backlog · after RADIO-4
 
-Forward packets while enabled (for an event or a hike), with a clear status-bar marker and the duty-cycle meter. Needs care: repeating rules and airtime.
+Forward packets while enabled (for an event or a hike), with a clear status-bar marker and the duty-cycle meter. Needs care: repeating rules and airtime. Idea list 2026-11-19: option to repeat only while charging.
 
 #### RADIO-11
 
@@ -344,6 +372,42 @@ Requested by the project owner on 2026-11-18: merge the fully customisable radio
 **Live packet tracer: repeaters, senders and paths** ★ · P1 · L · In progress · after MESSAGING-12
 
 Requested by the project owner on 2026-11-18: a packet-tracer view with repeater use, clients and paths; T0 a blank map, T1 the nodes of the first message in green (0,255,0), Tn each node's colour following its use over the last 20 minutes, progressively red (255,0,0). Built 2026-11-18, awaiting a test on a busy mesh. core/drivers/TrafficTracer (unit-tested) observes the packet log: every flood received adds its whole path (sender -> repeaters -> me), counting packets per node and per link in twenty one-minute buckets; unused for 20 minutes a node leaves (blank again). Colour: green -> yellow -> red at 30 packets in the window (a straight green-red mix is a dull olive midway). IDs of 1 and 2 bytes for the same repeater merge; at most 48 nodes and 96 links (about 4 KB), the least used leave. TracerScreen: a blank map (positions from the archive or contacts, me by GPS; nodes without a position next to their neighbours) or a flow graph (columns by hops, me on the right); names looked up two nodes per frame through NodeLookup (the archive), an ID shared by several repeaters shown hollow and not placed. A page of the navigation menu (T). Left for later: the map tiles under the map view, and MAP-10's best-path choice for ambiguous IDs.
+
+#### RADIO-13
+
+**Mesh echo receipts** ★ · P1 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only, no airtime: count the distinct repeaters heard re-flooding our own channel message or advert and show 'heard by N repeaters' under the bubble (Meshtastic calls it an implicit ACK). The tracer's path handling does most of the work. Built 2026-11-19, awaiting a test on a busy mesh: core/drivers/EchoTracker (a packet-log observer, unit-tested) recognises our channel messages and adverts coming back through repeaters by a hash of their payload; a channel bubble shows 'sent · N rpt', written once the echoes stop (3 s); the advert's echoes go to the log. The outgoing message's 'hops' field holds the count (no file format change).
+
+#### RADIO-14
+
+**Direction finding with the IMU** ★ · P2 · M · Backlog · after RADIO-1, HARDWARE-1
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). With a directional antenna, turn slowly in place: RSSI against the compass heading as a polar plot and the best bearing; several fixes give a cross bearing on the map.
+
+#### RADIO-15
+
+**Packet tracer replay and boards** ★ · P3 · M · Backlog · after RADIO-12
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Scrub through the last hour as a timelapse; boards of the busiest repeater and most active sender; CSV export for desktop analysis.
+
+#### RADIO-16
+
+**Region helper** ★ · P2 · S · Backlog · after RADIO-10
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only: list the region codes heard on air and offer to join the most common one.
+
+#### RADIO-17
+
+**Meshtastic radar** ★ · P3 · L · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only: retune briefly to Meshtastic LongFast now and then and list the Meshtastic nodes nearby (their default public key is known): what else is on the air.
+
+#### RADIO-18
+
+**Distance records** ★ · P3 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only: the farthest node heard by GPS distance, and a daily card on the dashboard.
 
 #### RADIO-4
 
@@ -381,7 +445,7 @@ Done: tested on the device on 2026-11-08, works. Settings > Region: free name, '
 |---|---|---|---|---|---|
 | [MESSAGING-1](#messaging-1) | Show my contact as a QR code | P1 | M | Backlog | · |
 | [MESSAGING-2](#messaging-2) | Share a private channel as QR or text | P2 | S | Backlog | MESSAGING-1 |
-| [MESSAGING-3](#messaging-3) | Quick replies | P2 | S | Backlog | · |
+| [MESSAGING-3](#messaging-3) | Quick replies | P2 | S | In progress | · |
 | [MESSAGING-4](#messaging-4) | Repeater and room server administration | P2 | L | Backlog | VALIDATION-1 |
 | [MESSAGING-5](#messaging-5) | Trace route | P2 | M | Backlog | · |
 | [MESSAGING-6](#messaging-6) | Unread messages on the RGB LED | P2 | S | Backlog | VALIDATION-1 |
@@ -391,6 +455,16 @@ Done: tested on the device on 2026-11-08, works. Settings > Region: free name, '
 | [MESSAGING-12](#messaging-12) | Archive of every node heard, beyond the 100 contacts ★ | P1 | XL | In progress | VALIDATION-11 |
 | [MESSAGING-13](#messaging-13) | Mention people in messages ★ | P1 | M | In progress | · |
 | [MESSAGING-14](#messaging-14) | Search contacts, in memory and on the SD card ★ | P1 | M | Backlog | MESSAGING-12 |
+| [MESSAGING-15](#messaging-15) | IRC-style commands ★ | P2 | S | In progress | · |
+| [MESSAGING-16](#messaging-16) | Reactions to messages ★ | P2 | S | In progress | MESSAGING-8 |
+| [MESSAGING-17](#messaging-17) | Send when reachable ★ | P2 | M | Backlog | MESSAGING-12 |
+| [MESSAGING-18](#messaging-18) | Airtime cost while typing ★ | P2 | S | In progress | · |
+| [MESSAGING-19](#messaging-19) | Shorten a long message ★ | P3 | S | In progress | · |
+| [MESSAGING-20](#messaging-20) | Disappearing messages ★ | P3 | S | In progress | · |
+| [MESSAGING-21](#messaging-21) | Geohash channels ★ | P1 | S | In progress | · |
+| [MESSAGING-22](#messaging-22) | Board games over text ★ | P2 | M | Backlog | · |
+| [MESSAGING-23](#messaging-23) | Dice, coins and polls ★ | P3 | S | In progress | · |
+| [MESSAGING-24](#messaging-24) | Pixel doodles ★ | P3 | M | Backlog | · |
 | [MESSAGING-9](#messaging-9) | From a message to the sender's profile ★ | P1 | M | Done | VALIDATION-1 |
 | [MESSAGING-10](#messaging-10) | Keep the route of each message ★ | P1 | M | Done | · |
 
@@ -398,7 +472,7 @@ Done: tested on the device on 2026-11-08, works. Settings > Region: free name, '
 
 **Show my contact as a QR code** · P1 · M · Backlog
 
-Draw the node's contact (name, public key, type) as a QR code that the MeshCore phone app can scan, so people add the Cardputer in seconds. Confirm the exact URI format used by the official app first.
+Draw the node's contact (name, public key, type) as a QR code that the MeshCore phone app can scan, so people add the Cardputer in seconds. Confirm the exact URI format used by the official app first. Idea list 2026-11-19: also the private channel (MESSAGING-2).
 
 #### MESSAGING-2
 
@@ -408,27 +482,27 @@ Show a joined channel's name and key as a QR code or copyable text, to invite pe
 
 #### MESSAGING-3
 
-**Quick replies** · P2 · S · Backlog
+**Quick replies** · P2 · S · In progress
 
-Fn+1…9 inserts editable canned messages ('On my way', 'OK', 'Call me'), stored in settings. Fast answers with gloves or while walking.
+Fn+1…9 inserts editable canned messages ('On my way', 'OK', 'Call me'), stored in settings. Fast answers with gloves or while walking. Idea list 2026-11-19: variables filled at send time ({pos}, {batt}, {eta}, {time}).
 
 #### MESSAGING-4
 
 **Repeater and room server administration** · P2 · L · Backlog · after VALIDATION-1
 
-Log in to a repeater or room server, read its status, neighbours and telemetry, change its name or advert interval, reboot it. Makes the Cardputer a field tool for mesh operators.
+Log in to a repeater or room server, read its status, neighbours and telemetry, change its name or advert interval, reboot it. Makes the Cardputer a field tool for mesh operators. Idea list 2026-11-19: a keyboard console over MeshCore 1.18's companion CLI (login, get/set, neighbours, stats, reboot), and a reader for room servers as message boards.
 
 #### MESSAGING-5
 
 **Trace route** · P2 · M · Backlog
 
-Send a trace to a contact and show each hop with its SNR, so a weak link in a path is visible. RouteResolver and RouteScreen (MAP-7) can show its hops; a trace adds the SNR of each hop, which a stored route does not have.
+Send a trace to a contact and show each hop with its SNR, so a weak link in a path is visible. RouteResolver and RouteScreen (MAP-7) can show its hops; a trace adds the SNR of each hop, which a stored route does not have. Idea list 2026-11-19: per-hop SNR drawn on the packet tracer's map and flow view, weak hops in red.
 
 #### MESSAGING-6
 
 **Unread messages on the RGB LED** · P2 · S · Backlog · after VALIDATION-1
 
-The Cardputer ADV has an RGB LED: blink it for unread direct messages while the screen is off. Pins to confirm on the hardware (power switch and data line).
+The Cardputer ADV has an RGB LED: blink it for unread direct messages while the screen is off. Pins to confirm on the hardware (power switch and data line). Idea list 2026-11-19: one colour per kind (direct, mention, SOS), consistent with the silent mode (UX-8).
 
 #### MESSAGING-7
 
@@ -466,6 +540,66 @@ Requested by the project owner on 2026-11-08; built 2026-11-18, awaiting a test 
 
 Requested by the project owner on 2026-11-08: search the contacts by name, among those in memory and those kept on the SD card (MESSAGING-12). Typing letters in the Contacts list filters it at once (case and accents ignored); a result on the card can be brought back to memory, or opened. The same search serves the @ suggestions of MESSAGING-13. The part in memory does not need MESSAGING-12 and can come first.
 
+#### MESSAGING-15
+
+**IRC-style commands** ★ · P2 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /me, /join #channel, /who (recent senders), /msg name text, /nick: a keyboard-first way to drive the messenger, as bitchat does. Built 2026-11-19, awaiting a test on the device: core/drivers/ChatCommands (unit-tested) parses /me (shown as an action), /join, /leave, /msg (also /msg @[Name with spaces]), /who, /nick, /help; '//' sends a text starting with '/'.
+
+#### MESSAGING-16
+
+**Reactions to messages** ★ · P2 · S · In progress · after MESSAGING-8
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A short reply ('+1 @[name]', 'ok', '<3') shown grouped under the original bubble; plain text for the phone app.
+
+#### MESSAGING-17
+
+**Send when reachable** ★ · P2 · M · Backlog · after MESSAGING-12
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A message to someone not reachable now waits on the device and leaves when their advert is heard: Meshtastic's Store & Forward done by the sender.
+
+#### MESSAGING-18
+
+**Airtime cost while typing** ★ · P2 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). The compose line shows the time the message will take on air and its share of the hourly budget (RADIO-4's meter): it teaches restraint. Built 2026-11-19: core/drivers/LoraAirtime (Semtech's formula, checked against the calculator's values; MeshCore's preamble lengths) and the size of MeshCore's text packets; the compose line shows the seconds and the share of the hourly limit.
+
+#### MESSAGING-19
+
+**Shorten a long message** ★ · P3 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). One key abbreviates the draft SMS-style when it is over the limit (tomorrow -> tmrw); a small built-in table. Built 2026-11-19: core/drivers/Abbreviator, an English and French table, whole words only, mentions and geo: positions untouched; Tab in a conversation.
+
+#### MESSAGING-20
+
+**Disappearing messages** ★ · P3 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Per conversation, the messages are deleted from this device after N hours (bitchat-like).
+
+#### MESSAGING-21
+
+**Geohash channels** ★ · P1 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). From bitchat: join a hashtag channel named after the area (geohash, about 20 km to 2 km), from the GPS. An ordinary MeshCore hashtag channel: phone users can join it too.
+
+#### MESSAGING-22
+
+**Board games over text** ★ · P2 · M · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Chess (moves like e4), tic-tac-toe, battleship, connect four: the Cardputer draws the board, phone users see the moves as text.
+
+#### MESSAGING-23
+
+**Dice, coins and polls** ★ · P3 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /roll 2d6 with a fairness proof, /poll question a|b with the answers counted in the bubble. Built 2026-11-19, awaiting a test on the device: /roll NdM, /flip, /poll question? a | b | c; votes are messages that are just an option number, one per person (the last counts), counted from the messages on screen and the newer ones in the store. Not done: a fairness proof for the dice (a plain pseudo-random draw).
+
+#### MESSAGING-24
+
+**Pixel doodles** ★ · P3 · M · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). 16x16 one-colour drawings (32 bytes) sent as GROUP_DATA and drawn in the chat.
+
 #### MESSAGING-9
 
 **From a message to the sender's profile** ★ · P1 · M · Done · after VALIDATION-1
@@ -484,13 +618,21 @@ Done: tested on the device on 2026-11-08, works. Each message record now holds i
 |---|---|---|---|---|---|
 | [MAP-1](#map-1) | GPS track recording (GPX) | P2 | M | Backlog | MAP-6 |
 | [MAP-2](#map-2) | Navigate to a contact or waypoint | P2 | S | In progress | MAP-6, VALIDATION-10 |
-| [MAP-3](#map-3) | Automatic position sharing | P2 | S | Backlog | RADIO-4 |
+| [MAP-3](#map-3) | Automatic position sharing | P2 | S | In progress | RADIO-4 |
 | [MAP-4](#map-4) | Compressed map tiles | P2 | M | Backlog | · |
 | [MAP-5](#map-5) | Heading while standing still | P3 | M | Backlog | · |
-| [MAP-8](#map-8) | Route view without the other contacts ★ | P1 | S | Backlog | MAP-7 |
+| [MAP-8](#map-8) | Route view without the other contacts ★ | P1 | S | In progress | MAP-7 |
 | [MAP-9](#map-9) | The route of any packet heard ★ | P2 | M | Backlog | MAP-7, RADIO-6 |
 | [MAP-10](#map-10) | Trace routes from the links seen between repeaters ★ | P1 | L | Backlog | MESSAGING-12, MAP-7 |
 | [MAP-11](#map-11) | Repeaters of the archive on the map | P2 | M | Backlog | MESSAGING-12 |
+| [MAP-12](#map-12) | Buddy radar ★ | P1 | M | Backlog | MESSAGING-11 |
+| [MAP-13](#map-13) | Smart beaconing ★ | P2 | M | Backlog | MAP-3 |
+| [MAP-14](#map-14) | Meeting points ★ | P2 | S | In progress | MAP-2 |
+| [MAP-15](#map-15) | Trackback ★ | P2 | M | Backlog | MAP-1 |
+| [MAP-16](#map-16) | Geofence alerts ★ | P3 | M | Backlog | · |
+| [MAP-17](#map-17) | Offline points of interest ★ | P3 | L | Backlog | · |
+| [MAP-18](#map-18) | Sun, moon and magnetic declination ★ | P3 | S | In progress | · |
+| [MAP-19](#map-19) | Geocaching over the mesh ★ | P3 | M | Backlog | · |
 | [MAP-6](#map-6) | Zoom beyond the tiles, and map layers ★ | P1 | M | Done | · |
 | [MAP-7](#map-7) | A message's route on the map ★ | P1 | M | Done | MAP-6, MESSAGING-10 |
 
@@ -508,7 +650,7 @@ Built, awaiting a test on the device. On a contact's sheet, K opens the map fram
 
 #### MAP-3
 
-**Automatic position sharing** · P2 · S · Backlog · after RADIO-4
+**Automatic position sharing** · P2 · S · In progress · after RADIO-4
 
 While moving, send an advert with position every N minutes (setting), so friends see you on their maps without pressing anything.
 
@@ -526,7 +668,7 @@ The BMI270 has no magnetometer, so the compass only knows your heading while mov
 
 #### MAP-8
 
-**Route view without the other contacts** ★ · P1 · S · Backlog · after MAP-7
+**Route view without the other contacts** ★ · P1 · S · In progress · after MAP-7
 
 Requested by the project owner on 2026-11-08: when the map shows a message's route, every known contact is drawn too, and on a busy mesh the route disappears under the markers. While an overlay is shown, hide the contacts layer, or keep only the contacts that are points of the route, named once. MapScreen already draws layers one by one (MAP-6): an overlay can say which of the map's own layers it wants.
 
@@ -540,13 +682,61 @@ Requested by the project owner on 2026-11-08: see the route each time, not only 
 
 **Trace routes from the links seen between repeaters** ★ · P1 · L · Backlog · after MESSAGING-12, MAP-7
 
-Requested by the project owner on 2026-11-10: from the nodes a message took, trace its path. A route only holds 1 to 3 bytes of each repeater's key, and with 1-byte IDs (most nodes) a bigger list makes hops more ambiguous: another repeater shares the ID of a hop 54 % of the time with 200 repeaters known, 86 % with 500 (0.8 % with 2-byte IDs). LinkBook keeps the links seen between IDs, learnt from the whole route of every flood heard (an advert from R through x then y gives R-x, x-y and y-me), with a count and a date, in 2 KB of RAM and one file. RouteResolver then chooses the hops of the whole route at once (best-path search: distance, links never seen, old records, no pair beyond the radio range, ends anchored at the sender and at a node we hear) instead of one hop at a time. Measured first on a simulated mesh of 500 repeaters with 1-byte IDs: hops placed right by the current resolver, the best-path search, and with LinkBook. Each hop keeps its state (certain, chosen among N, unknown). Design: docs/storage/NODES.md.
+Requested by the project owner on 2026-11-10: from the nodes a message took, trace its path. A route only holds 1 to 3 bytes of each repeater's key, and with 1-byte IDs (most nodes) a bigger list makes hops more ambiguous: another repeater shares the ID of a hop 54 % of the time with 200 repeaters known, 86 % with 500 (0.8 % with 2-byte IDs). LinkBook keeps the links seen between IDs, learnt from the whole route of every flood heard (an advert from R through x then y gives R-x, x-y and y-me), with a count and a date, in 2 KB of RAM and one file. RouteResolver then chooses the hops of the whole route at once (best-path search: distance, links never seen, old records, no pair beyond the radio range, ends anchored at the sender and at a node we hear) instead of one hop at a time. Measured first on a simulated mesh of 500 repeaters with 1-byte IDs: hops placed right by the current resolver, the best-path search, and with LinkBook. Each hop keeps its state (certain, chosen among N, unknown). Design: docs/storage/NODES.md. Idea list 2026-11-19: from the routes heard, suggest the best repeater and whether 2-byte path IDs would remove the ambiguity on this mesh.
 
 #### MAP-11
 
 **Repeaters of the archive on the map** · P2 · M · Backlog · after MESSAGING-12
 
 Since MESSAGING-12 repeaters stay in the node archive instead of the contact list, and the map draws contacts only: the repeaters that advertise a position no longer show. Draw the archive's nodes with a position in the visible area, read in the background a few buckets at a time (a full read takes 3 to 9 s) and kept as a small list of points; MAP-8 decides which layers a route view keeps.
+
+#### MAP-12
+
+**Buddy radar** ★ · P1 · M · Backlog · after MESSAGING-11
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). One compass screen with every friend's bearing, distance and age of position.
+
+#### MAP-13
+
+**Smart beaconing** ★ · P2 · M · Backlog · after MAP-3
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). From LoRa APRS: share the position more often when moving fast or turning, rarely when still, within the airtime budget.
+
+#### MAP-14
+
+**Meeting points** ★ · P2 · S · In progress · after MAP-2
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Send 'meet here' as a geo: position; recipients navigate to it with an ETA.
+
+#### MAP-15
+
+**Trackback** ★ · P2 · M · Backlog · after MAP-1
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A breadcrumb trail and 'take me back to the start'.
+
+#### MAP-16
+
+**Geofence alerts** ★ · P3 · M · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Notify when a friend enters or leaves an area, or when I drift away from the group.
+
+#### MAP-17
+
+**Offline points of interest** ★ · P3 · L · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Water, shelters, summits from an OpenStreetMap extract on the SD card; 'nearest X' with the compass.
+
+#### MAP-18
+
+**Sun, moon and magnetic declination** ★ · P3 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Sunrise, sunset and golden hour from the GPS and the clock; the magnetic declination for a true-north compass.
+
+#### MAP-19
+
+**Geocaching over the mesh** ★ · P3 · M · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A message that only shows itself when the reader is within 50 m of its point.
 
 #### MAP-6
 
@@ -568,6 +758,8 @@ Done: tested on the device on 2026-11-08, works. From a message's details, T lis
 | [CONNECTIVITY-2](#connectivity-2) | Update the firmware from the SD card | P2 | M | Backlog | · |
 | [CONNECTIVITY-3](#connectivity-3) | Phone mode over Wi-Fi | P3 | S | Backlog | · |
 | [CONNECTIVITY-4](#connectivity-4) | MeshCore app over USB in keyboard mode | P3 | L | Backlog | SYNC-5 |
+| [CONNECTIVITY-5](#connectivity-5) | Community uploader ★ | P3 | M | Backlog | · |
+| [CONNECTIVITY-6](#connectivity-6) | Exports to the SD card ★ | P2 | S | Backlog | · |
 
 #### CONNECTIVITY-1
 
@@ -593,12 +785,24 @@ MeshCore already has a Wi-Fi TCP interface for the companion. A build of phone m
 
 Speak the companion protocol on the USB serial port while the keyboard UI runs, so meshcore-cli or the web app can be used at a desk. Easier once SYNC-5 exists.
 
+#### CONNECTIVITY-5
+
+**Community uploader** ★ · P3 · M · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). When Wi-Fi is around, upload coverage and packet observations to community maps.
+
+#### CONNECTIVITY-6
+
+**Exports to the SD card** ★ · P2 · S · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). GPX tracks, KML/GeoJSON coverage, a CSV packet log, for MeshMapper and similar tools.
+
 ### Power
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
 | [POWER-1](#power-1) | Light sleep with radio and keyboard wake-up | P1 | L | Backlog | VALIDATION-1 |
-| [POWER-2](#power-2) | Safe shutdown on critical battery | P1 | S | Backlog | · |
+| [POWER-2](#power-2) | Safe shutdown on critical battery | P1 | S | In progress | · |
 | [POWER-3](#power-3) | Power profiles | P2 | M | Backlog | POWER-1 |
 | [POWER-4](#power-4) | Battery time remaining | P3 | S | Backlog | · |
 
@@ -610,7 +814,7 @@ With the screen off, put the ESP32-S3 in light sleep and wake on LoRa DIO1, the 
 
 #### POWER-2
 
-**Safe shutdown on critical battery** · P1 · S · Backlog
+**Safe shutdown on critical battery** · P1 · S · In progress
 
 Below a critical voltage, flush contacts and messages and enter deep sleep before the brown-out reset can corrupt LittleFS.
 
@@ -630,32 +834,40 @@ A calibrated discharge curve for the 1500 mAh cell, charging state and an estima
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
-| [UX-1](#ux-1) | First-boot setup | P1 | M | Next up | · |
-| [UX-2](#ux-2) | Keyboard shortcuts screen | P2 | S | Backlog | · |
-| [UX-3](#ux-3) | Screenshots from the device over USB | P2 | S | Backlog | · |
+| [UX-1](#ux-1) | First-boot setup | P1 | M | In progress | · |
+| [UX-2](#ux-2) | Keyboard shortcuts screen | P2 | S | In progress | · |
+| [UX-3](#ux-3) | Screenshots from the device over USB | P2 | S | In progress | · |
 | [UX-4](#ux-4) | Larger text option | P3 | M | Backlog | · |
 | [UX-5](#ux-5) | More interface languages | P3 | M | Backlog | · |
-| [UX-6](#ux-6) | Automatic daylight saving time | P2 | S | Backlog | · |
+| [UX-6](#ux-6) | Automatic daylight saving time | P2 | S | In progress | · |
 | [UX-8](#ux-8) | Silent mode: messages without lighting the screen ★ | P1 | S | In progress | · |
 | [UX-9](#ux-9) | UI themes, built-in and from the SD card ★ | P2 | M | In progress | · |
 | [UX-10](#ux-10) | Navigation menu: dashboard and sliding pages ★ | P1 | M | In progress | · |
+| [UX-11](#ux-11) | Word completion from my own history ★ | P3 | M | Backlog | · |
+| [UX-12](#ux-12) | Survival screen ★ | P3 | S | Backlog | · |
+| [UX-13](#ux-13) | Mesh pet ★ | P2 | M | Backlog | · |
+| [UX-14](#ux-14) | Achievements ★ | P3 | S | Backlog | · |
+| [UX-15](#ux-15) | Ringtones and Morse ★ | P3 | S | In progress | · |
+| [UX-16](#ux-16) | Ambient screens ★ | P3 | S | Backlog | · |
+| [UX-17](#ux-17) | Command palette ★ | P3 | S | Backlog | UX-10 |
+| [UX-18](#ux-18) | Interactive tutorial ★ | P3 | S | In progress | · |
 | [UX-7](#ux-7) | English and French interface | P1 | M | Done | · |
 
 #### UX-1
 
-**First-boot setup** · P1 · M · Next up
+**First-boot setup** · P1 · M · In progress
 
-On the very first start: language, node name, region preset (the legal frequency for the user's country) and time zone, in four short screens. Today a new user lands in English with the EU preset whatever their country.
+On the very first start: language, node name, region preset (the legal frequency for the user's country) and time zone, in four short screens. Today a new user lands in English with the EU preset whatever their country. Idea list 2026-11-19: GPS position -> country -> suggested radio preset (RADIO-11) and time zone.
 
 #### UX-2
 
-**Keyboard shortcuts screen** · P2 · S · Backlog
+**Keyboard shortcuts screen** · P2 · S · In progress
 
 Fn+H shows every shortcut of the current screen and the navigation convention (; . , / and `).
 
 #### UX-3
 
-**Screenshots from the device over USB** · P2 · S · Backlog
+**Screenshots from the device over USB** · P2 · S · In progress
 
 A console command streams the framebuffer, and a small script turns it into a PNG. Real-device screenshots for docs and bug reports.
 
@@ -673,7 +885,7 @@ tr(en, fr) is fine for two languages. A third (German, Spanish) calls for a tabl
 
 #### UX-6
 
-**Automatic daylight saving time** · P2 · S · Backlog
+**Automatic daylight saving time** · P2 · S · In progress
 
 The time zone is a fixed offset (UTC+1 / +2 by hand). Add EU and US DST rules selected from the time-zone setting, so message times are right all year.
 
@@ -695,6 +907,54 @@ Requested by the project owner on 2026-11-18: add new and custom UI themes. Buil
 
 Requested by the project owner on 2026-11-18: instead of a navigation by letters, a main dashboard, then sliding sideways or a list to reach each part, keys still working. Built 2026-11-18, awaiting a test on the device. The home screen is a carousel: page 1 the dashboard (identity and radio, latest messages, neighbours), then one page per section with its icon, title, a live summary (unread, contacts, GPS fix, map zoom, repeaters, packets, radio preset and theme) and its letter. , / slide (0.16 s, eased; core/drivers/Carousel, unit-tested), Enter opens, . opens the list (MenuScreen), the letters M C G K N P S open their section from any page. The packet log has its own page now. Sections are registered (HomeScreen::addSection): the packet tracer adds its page the same way. Icons are drawn with shapes in the theme's colours (Icons.cpp).
 
+#### UX-11
+
+**Word completion from my own history** ★ · P3 · M · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Suggest the word being typed from the words already sent; a small dictionary on the SD card.
+
+#### UX-12
+
+**Survival screen** ★ · P3 · S · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A white flashlight screen, a loud locator beep and the lowest power use in one key.
+
+#### UX-13
+
+**Mesh pet** ★ · P2 · M · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A creature (Tamagotchi / Pwnagotchi spirit) fed by the packets heard, new nodes and the distance walked; bored on a dead mesh. Listening only.
+
+#### UX-14
+
+**Achievements** ★ · P3 · S · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). First 5-hop message, farthest node heard, 100 nodes in the archive, first trace: makes coverage testing a game.
+
+#### UX-15
+
+**Ringtones and Morse** ★ · P3 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A melody per contact; a Morse mode that plays the text.
+
+#### UX-16
+
+**Ambient screens** ★ · P3 · S · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Matrix rain of live packet bytes, or the tracer as a screen saver clock.
+
+#### UX-17
+
+**Command palette** ★ · P3 · S · Backlog · after UX-10
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Fn+Space, type 'trace', 'silent', 'theme'... and run it.
+
+#### UX-18
+
+**Interactive tutorial** ★ · P3 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A two-minute guided tour of the keys and pages.
+
 #### UX-7
 
 **English and French interface** · P1 · M · Done
@@ -709,6 +969,10 @@ English by default, French in Settings › Language / Langue.
 | [SECURITY-2](#security-2) | Review private-key import/export flags | P2 | S | Backlog | · |
 | [SECURITY-3](#security-3) | Lock screen with PIN | P3 | M | Backlog | · |
 | [SECURITY-4](#security-4) | Encrypt the internal flash at rest ★ | P3 | L | Backlog | SECURITY-1, VALIDATION-8 |
+| [SECURITY-5](#security-5) | SOS beacon ★ | P1 | M | Backlog | · |
+| [SECURITY-6](#security-6) | Dead-man check-in ★ | P2 | M | Backlog | · |
+| [SECURITY-7](#security-7) | Panic wipe ★ | P2 | S | Backlog | · |
+| [SECURITY-8](#security-8) | Blurred location ★ | P2 | S | In progress | · |
 
 #### SECURITY-1
 
@@ -734,12 +998,38 @@ Optional PIN after screen-off to protect messages and contacts on a lost device.
 
 Protects the identity, contacts and messages of a lost device against a flash dump. Assessed 2026-11-05, not easy today: (1) ESP32-S3 hardware flash encryption is not enabled in the prebuilt Arduino bootloader/SDK (CONFIG_SECURE_FLASH_ENC_ENABLED absent): it needs an ESP-IDF-built bootloader, burns eFuses irreversibly, and breaks plain USB/web/M5Launcher flashing of the dual image; (2) file-level encryption inside cpadv::DataFs would cover both modes transparently, but needs a key that is not stored in the same flash: an eFuse key block read through the HMAC peripheral (one irreversible eFuse write) or a PIN at boot, which phone mode cannot ask today. The SD card is out of scope: tiles must stay addable from a PC.
 
+#### SECURITY-5
+
+**SOS beacon** ★ · P1 · M · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A long press sends 'SOS geo:... battery N %' repeated with a backoff; our devices show it full screen with a siren, other clients see plain text.
+
+#### SECURITY-6
+
+**Dead-man check-in** ★ · P2 · M · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). In hiking mode, no key for N hours asks 'Are you OK?'; without an answer the SOS goes to chosen contacts.
+
+#### SECURITY-7
+
+**Panic wipe** ★ · P2 · S · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). From bitchat: a deliberate key sequence, confirmed twice, erases the identity, contacts and messages.
+
+#### SECURITY-8
+
+**Blurred location** ★ · P2 · S · In progress
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Shared positions rounded to a grid (100 m, 1 km), or shared with favourites only.
+
 ### Hardware extras
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
 | [HARDWARE-1](#hardware-1) | Use the IMU | P3 | S | Backlog | · |
 | [HARDWARE-2](#hardware-2) | Grove sensors in telemetry | P3 | M | Backlog | · |
+| [HARDWARE-3](#hardware-3) | Bump to exchange contacts ★ | P3 | S | Backlog | HARDWARE-1 |
+| [HARDWARE-4](#hardware-4) | Voice notes with Codec2 ★ | P2 | L | Backlog | · |
 
 #### HARDWARE-1
 
@@ -752,3 +1042,15 @@ BMI270: raise or shake to wake the screen, and a step counter during range tests
 **Grove sensors in telemetry** · P3 · M · Backlog
 
 Start MeshCore's sensor manager on the Grove port in keyboard mode, so temperature or pressure sensors appear in telemetry like on the companion.
+
+#### HARDWARE-3
+
+**Bump to exchange contacts** ★ · P3 · S · Backlog · after HARDWARE-1
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Shake two Cardputers together (IMU) to trigger MeshCore's existing zero-hop contact share.
+
+#### HARDWARE-4
+
+**Voice notes with Codec2** ★ · P2 · L · Backlog
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). From Sideband: push-to-talk clips of 2 to 3 s (Codec2 700C, about 175 bytes for 2 s) with the microphone and speaker, sent as GROUP_DATA; Cardputer to Cardputer.

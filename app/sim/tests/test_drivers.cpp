@@ -4,6 +4,13 @@
 #include "../../core/KeyMatrix.h"
 #include "../../core/Services.h"
 #include "../../core/drivers/AirtimeMeter.h"
+#include "../../core/drivers/LoraAirtime.h"
+#include "../../core/drivers/EchoTracker.h"
+#include "../../core/drivers/ChatCommands.h"
+#include "../../core/drivers/Abbreviator.h"
+#include "../../core/drivers/ConversationTimers.h"
+#include "../../core/drivers/QuickReplies.h"
+#include "../../core/drivers/Reactions.h"
 #include "../../core/drivers/Carousel.h"
 #include "../../core/drivers/BucketStore.h"
 #include "../../core/drivers/ContactCapacity.h"
@@ -11,6 +18,22 @@
 #include "../../core/drivers/PositionBook.h"
 #include "../../core/drivers/RadioConfig.h"
 #include "../../core/drivers/GeoText.h"
+#include "../../core/drivers/TimeZone.h"
+#include "../../core/drivers/PositionBlur.h"
+#include "../../core/drivers/MagneticModel.h"
+#include "../../core/drivers/SunTimes.h"
+#include "../../core/drivers/DistanceRecords.h"
+#include "../../core/drivers/UnclaimedSerial.h"
+#include "../../core/drivers/BatteryGuard.h"
+#include "../../core/drivers/HelpLine.h"
+#include "../../core/drivers/ScreenDump.h"
+#include "../../core/drivers/Geohash.h"
+#include "../../core/drivers/AutoAdvert.h"
+#include "../../core/drivers/Morse.h"
+#include "../../core/drivers/Places.h"
+#include "../../core/drivers/Tutorial.h"
+#include "../../core/RadioPresets.h"
+#include "../../core/Geo.h"
 #include "../../core/drivers/HeadingFilter.h"
 #include "../../core/drivers/FlashFsProbe.h"
 #include "../../core/drivers/FloodOptions.h"
@@ -443,6 +466,34 @@ TEST(gps_sets_clock_quickly) {
   CHECK_EQ(g.clock.sets, 1);                       // no drift: not set again
 }
 
+TEST(gps_clock_ignores_sentences_buffered_during_a_long_pause) {
+  // VALIDATION-12: loop() blocked for 20 minutes; the UART kept the first sentences of the pause (its buffer then
+  // overflowed). Read afterwards, they must not set the clock 20 minutes back.
+  GpsRig g;
+  g.gps.begin(g.t);
+  g.run(3);
+  g.clock.t = g.unix;                       // the RTC follows real time
+  const int setsBefore = g.clock.sets;
+  for (int i = 0; i < 6; i++) g.uart.sendFix(43.6116, 1.3346, 9, g.unix + i);   // buffered as the pause starts
+  g.unix += 1200;                           // 20 minutes later
+  g.t += 1200 * 1000;
+  g.clock.t = g.unix;
+  uint32_t lowest = g.clock.t;
+  for (int s = 0; s < 70; s++) {            // fresh sentences again, a minute and more
+    g.uart.sendFix(43.6116, 1.3346, 9, g.unix);
+    for (int i = 0; i < 100; i++) {
+      g.gps.loop(g.t);
+      g.t += 10;
+      if (g.clock.t < lowest) lowest = g.clock.t;
+    }
+    g.unix++;
+    g.clock.t = g.unix;
+  }
+  CHECK(lowest + 2 >= g.unix - 70);         // never set back
+  CHECK_EQ(g.clock.sets, setsBefore);       // and the clock was right: nothing to set
+  CHECK(g.gps.state().valid);               // the GPS works on
+}
+
 TEST(gps_byte_budget_bounded) {
   GpsRig g;
   g.gps.begin(g.t);
@@ -664,6 +715,10 @@ TEST(flood_region_names) {
 static_assert(offsetof(UiSettings, language) == 42, "fields of the older settings file moved");
 static_assert(offsetof(UiSettings, reserved0) == 43, "reserved0 must sit on the old padding byte");
 static_assert(offsetof(UiSettings, pathHashBytes) == 44, "new fields start after the older layout");
+static_assert(offsetof(UiSettings, dstRule) == 104, "UX-6 field appended after theme (104-byte layout)");
+static_assert(offsetof(UiSettings, autoAdvertMin) == 106, "MAP-3 field appended");
+static_assert(offsetof(UiSettings, setupDone) == 107, "UX-1 field appended");
+static_assert(sizeof(UiSettings) == 108, "the settings file grew: check DeviceSettings");
 
 TEST(older_settings_files_keep_the_flood_defaults) {
   UiSettings older;
@@ -2990,7 +3045,7 @@ void flood(TrafficTracer& t, uint32_t ms, uint8_t s0, uint8_t s1, std::vector<ui
   f.ms = ms;
   f.tx = tx;
   PacketLog log;                   // the real decoding of the log, as on the device
-  log.setObserver(&t);
+  log.addObserver(&t);
   log.add(f);
 }
 int find(const TrafficTracer& t, uint8_t id0) {
@@ -3062,7 +3117,7 @@ TEST(tracer_merges_short_and_long_ids_and_keeps_its_budget) {
   f.payload = body;
   f.payloadLen = sizeof(body);
   PacketLog log;
-  log.setObserver(&t);
+  log.addObserver(&t);
   log.add(f);
   const int a = find(t, 0xA1);
   CHECK_EQ(t.node(a).idBytes, 2);   // learnt a second byte
@@ -3082,6 +3137,947 @@ TEST(tracer_merges_short_and_long_ids_and_keeps_its_budget) {
   CHECK(t.node(find(t, 0xA1)).lookup == TrafficTracer::Lookup::Ambiguous && !t.node(find(t, 0xA1)).hasPos);
   t.clear();
   CHECK_EQ(t.nodes(), 0);
+}
+
+// ============================================================ Messaging pack A1
+
+TEST(lora_airtime_matches_the_semtech_calculator) {
+  // Reference values of Semtech's calculator: SF7 BW125 CR4/5, 8 preamble symbols, explicit header, CRC on
+  CHECK_EQ(LoraAirtime::micros(10, 125.0f, 7, 5, 8), 41216u);
+  CHECK_EQ(LoraAirtime::micros(51, 125.0f, 7, 5, 8), 102656u);
+  // SF12 BW125: low data rate optimisation on
+  CHECK_EQ(LoraAirtime::micros(10, 125.0f, 12, 5, 8), 991232u);
+  // MeshCore EU/UK Narrow (SF8 BW62.5, 32-symbol preamble): a short channel message is about 0.4 s
+  RadioParams eu;
+  const uint32_t us = LoraAirtime::micros(LoraAirtime::channelPacketBytes(7, 20, false), eu);
+  CHECK(us > 300000 && us < 600000);
+  CHECK(LoraAirtime::directPacketBytes(10) < LoraAirtime::channelPacketBytes(7, 10, false));
+  CHECK(LoraAirtime::channelPacketBytes(7, 10, true) == LoraAirtime::channelPacketBytes(7, 10, false) + 4);
+  CHECK_EQ(LoraAirtime::directPacketBytes(11), 6 + 16);   // 5 + 11 = 16 bytes: one AES block
+  CHECK_EQ(LoraAirtime::directPacketBytes(12), 6 + 32);   // one byte more: two blocks
+}
+
+TEST(abbreviator_shortens_and_keeps_mentions_and_positions) {
+  char t[200] = "See you tomorrow because @[Uncle Bob] said please, geo:43.61,1.33 Thank you!";
+  const int saved = Abbreviator::shorten(t);
+  CHECK(strcmp(t, "Cu tmrw bc @[Uncle Bob] said pls, geo:43.61,1.33 Ty!") == 0);
+  CHECK(saved > 20);
+  char fr[120] = "Rendez-vous demain avec quelqu'un, merci beaucoup";
+  Abbreviator::shorten(fr);
+  CHECK(strcmp(fr, "Rdv dem1 avc qqn, mci bcp") == 0);
+  char none[40] = "ok go";
+  CHECK_EQ(Abbreviator::shorten(none), 0);
+  char inside[40] = "yourself areas";      // only whole words
+  CHECK_EQ(Abbreviator::shorten(inside), 0);
+}
+
+static uint32_t fixedRandom(uint32_t n, void* ctx) {
+  int* next = (int*)ctx;
+  return (uint32_t)(*next)++ % n;
+}
+
+TEST(chat_commands_parse_and_format) {
+  ChatCommand c = ChatCommands::parse("/me waves at the repeater");
+  CHECK(c.kind == ChatCommand::ME);
+  char out[161];
+  int seq = 2;
+  CHECK(ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq));
+  CHECK(strcmp(out, "* waves at the repeater") == 0);
+  CHECK(ChatCommands::isAction(out));
+  CHECK(ChatCommands::parse("hello").kind == ChatCommand::NONE);
+  CHECK(ChatCommands::parse("//not a command").kind == ChatCommand::NONE);
+  c = ChatCommands::parse("/join toulouse");
+  CHECK(c.kind == ChatCommand::JOIN && strcmp(c.arg, "#toulouse") == 0);
+  c = ChatCommands::parse("/JOIN #paris");
+  CHECK(c.kind == ChatCommand::JOIN && strcmp(c.arg, "#paris") == 0);
+  c = ChatCommands::parse("/msg Bob are you there?");
+  CHECK(c.kind == ChatCommand::MSG && strcmp(c.arg, "Bob") == 0 && strcmp(c.text, "are you there?") == 0);
+  c = ChatCommands::parse("/msg @[Uncle Bob] hi");
+  CHECK(c.kind == ChatCommand::MSG && strcmp(c.arg, "Uncle Bob") == 0 && strcmp(c.text, "hi") == 0);
+  CHECK(ChatCommands::parse("/msg Bob").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/nick  New Name ");
+  CHECK(c.kind == ChatCommand::NICK && strcmp(c.arg, "New Name") == 0);
+  c = ChatCommands::parse("/roll 2d6");
+  seq = 2;
+  CHECK(ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq));
+  CHECK(strcmp(out, "[dice] 2d6: 3 + 4 = 7") == 0);
+  CHECK(ChatCommands::parse("/roll 20d6").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/roll");
+  seq = 5;
+  ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq);
+  CHECK(strcmp(out, "[dice] 1d6: 6") == 0);
+  c = ChatCommands::parse("/flip");
+  seq = 1;
+  ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq);
+  CHECK(strcmp(out, "[coin] heads") == 0);
+  c = ChatCommands::parse("/poll Lunch where? pizza | sushi | kebab");
+  CHECK(c.kind == ChatCommand::POLL && c.optionCount == 3 && strcmp(c.text, "Lunch where?") == 0);
+  ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq);
+  CHECK(strcmp(out, "[poll] Lunch where? 1) pizza 2) sushi 3) kebab - reply with a number") == 0);
+  CHECK(ChatCommands::isPoll(out));
+  CHECK_EQ(ChatCommands::pollOptions(out), 3);
+  CHECK_EQ(ChatCommands::pollVote(" 2 ", 3), 2);
+  CHECK_EQ(ChatCommands::pollVote("3!", 3), 3);
+  CHECK_EQ(ChatCommands::pollVote("4", 3), 0);
+  CHECK_EQ(ChatCommands::pollVote("2 please", 3), 0);
+  c = ChatCommands::parse("/poll Coffee | tea");      // no question mark: the question ends at the first bar
+  CHECK(c.kind == ChatCommand::BAD);                  // and then only one option is left
+  CHECK(ChatCommands::parse("/poll Coffee or tea? coffee | tea").optionCount == 2);
+  c = ChatCommands::parse("/dance");
+  CHECK(c.kind == ChatCommand::UNKNOWN && strcmp(c.arg, "/dance") == 0);
+  CHECK(ChatCommands::parse("/help").kind == ChatCommand::HELP);
+}
+
+namespace echo_test {
+void frame(EchoTracker& e, PacketLog& log, uint8_t type, const std::vector<uint8_t>& payload, std::vector<uint8_t> path,
+           bool tx, uint32_t ms) {
+  PacketLogFrame f;
+  f.header = wire::header(wire::ROUTE_FLOOD, type);
+  f.pathLen = (uint8_t)path.size();
+  f.path = path.data();
+  f.payload = payload.data();
+  f.payloadLen = payload.size();
+  f.tx = tx;
+  f.ms = ms;
+  log.add(f);
+  (void)e;
+}
+}  // namespace echo_test
+
+TEST(echo_tracker_counts_the_repeaters_that_relayed_us) {
+  using namespace echo_test;
+  EchoTracker e;
+  PacketLog log;
+  log.addObserver(&e);
+  EchoTracker::Tag t;
+  t.key.kind = ConvKey::CHANNEL;
+  t.key.id[0] = 0x11;
+  t.seq = 7;
+  e.expect(t);
+  const std::vector<uint8_t> msg = {0x11, 0xAA, 0xBB, 0xCC, 0x01, 0x02};
+  frame(e, log, wire::PL_GRP_TXT, msg, {}, true, 1000);            // we send it
+  CHECK_EQ(e.repeaters(t), 0);
+  frame(e, log, wire::PL_GRP_TXT, msg, {0xA1}, false, 1500);       // A1 relays it
+  frame(e, log, wire::PL_GRP_TXT, msg, {0xA1, 0xB2}, false, 1800); // B2 relays A1's copy
+  frame(e, log, wire::PL_GRP_TXT, msg, {0xA1}, false, 2000);       // A1 again: counted once
+  frame(e, log, wire::PL_GRP_TXT, {0x11, 0x99}, {0xC3}, false, 2100);   // somebody else's message
+  CHECK_EQ(e.repeaters(t), 2);
+  EchoTracker::Tag got;
+  int n = 0;
+  CHECK(!e.takeChanged(2500, got, n));                               // echoes still coming in
+  CHECK(e.takeChanged(1800 + EchoTracker::QUIET_MS, got, n));
+  CHECK(got.key == t.key && got.seq == 7 && n == 2);
+  CHECK(!e.takeChanged(9000, got, n));                               // reported once
+  // An advert: its echoes counted on their own
+  EchoTracker::Tag advert;
+  e.expect(advert);
+  const std::vector<uint8_t> adv(40, 0x5A);
+  frame(e, log, wire::PL_ADVERT, adv, {}, true, 10000);
+  frame(e, log, wire::PL_ADVERT, adv, {0xD4}, false, 10500);
+  CHECK_EQ(e.lastAdvertEcho(), 1);
+  // Too late: not counted
+  frame(e, log, wire::PL_GRP_TXT, msg, {0xE5}, false, 1000 + EchoTracker::KEEP_MS + 1);
+  CHECK_EQ(e.repeaters(t), 2);
+}
+
+// ============================================================ Pack A2: timers, quick replies, reactions
+
+TEST(store_erase_older_than_keeps_the_frame) {
+  MemoryStorage disk;
+  MessageStore st;
+  st.begin(&disk);
+  const ConvKey k = directConv(40);
+  const uint32_t T = 1700000000;
+  for (int i = 0; i < 5; i++) {
+    StoredMsg m;
+    m.ts = i == 0 ? 1000 : T + i * 3600;     // the first one: no clock when it was written
+    m.outgoing = i & 1;
+    snprintf(m.text, sizeof(m.text), "msg %d", i);
+    CHECK(st.append(k, "Bob", m, false) == i);
+  }
+  // Older than T + 2.5 h: messages 1 and 2 (0 has no valid date and stays)
+  CHECK_EQ(st.eraseOlderThan(k, T + 9000, 10), 2);
+  StoredMsg r;
+  CHECK(st.read(k, 0, r) && !strcmp(r.text, "msg 0"));
+  CHECK(st.read(k, 1, r) && MessageStore::erased(r) && r.ts == T + 3600 && r.outgoing);
+  CHECK(st.read(k, 2, r) && MessageStore::erased(r));
+  CHECK(st.read(k, 3, r) && !strcmp(r.text, "msg 3"));
+  CHECK_EQ(st.eraseOlderThan(k, T + 9000, 10), 0);   // nothing more: already erased ones are skipped
+  // The budget limits one call; the newest erased takes the preview with it
+  CHECK_EQ(st.eraseOlderThan(k, T + 99999, 1), 1);
+  CHECK(st.find(k)->last[0] != 0);
+  CHECK_EQ(st.eraseOlderThan(k, T + 99999, 5), 1);
+  CHECK_EQ(st.find(k)->last[0], 0);
+  CHECK_EQ(st.eraseOlderThan(directConv(41), T + 99999, 5), 0);   // unknown conversation
+}
+
+TEST(timers_parse_format_and_persist) {
+  uint32_t s = 1;
+  CHECK(ConversationTimers::parse("24h", s) && s == 86400);
+  CHECK(ConversationTimers::parse(" 30M ", s) && s == 1800);
+  CHECK(ConversationTimers::parse("7d", s) && s == 7 * 86400);
+  CHECK(ConversationTimers::parse("7j", s) && s == 7 * 86400);
+  CHECK(ConversationTimers::parse("off", s) && s == 0);
+  CHECK(ConversationTimers::parse("non", s) && s == 0);
+  CHECK(!ConversationTimers::parse("31d", s));
+  CHECK(!ConversationTimers::parse("h", s));
+  CHECK(!ConversationTimers::parse("0m", s));
+  CHECK(!ConversationTimers::parse("5x", s));
+  char out[12];
+  ConversationTimers::format(86400, out, sizeof(out));
+  CHECK(!strcmp(out, "24h"));
+  ConversationTimers::format(7 * 86400, out, sizeof(out));
+  CHECK(!strcmp(out, "7d"));
+  ConversationTimers::format(1800, out, sizeof(out));
+  CHECK(!strcmp(out, "30m"));
+
+  MemoryStorage disk;
+  ConversationTimers t;
+  t.begin(&disk);
+  CHECK(t.set(directConv(1), 3600));
+  CHECK(t.set(directConv(2), 86400));
+  CHECK(t.set(directConv(1), 1800));        // replaces
+  CHECK_EQ(t.count(), 2);
+  ConversationTimers again;
+  again.begin(&disk);
+  CHECK_EQ(again.get(directConv(1)), 1800u);
+  CHECK_EQ(again.get(directConv(2)), 86400u);
+  CHECK(again.set(directConv(2), 0));
+  CHECK_EQ(again.count(), 1);
+  for (int i = 0; i < ConversationTimers::MAX - 1; i++) CHECK(again.set(directConv((uint8_t)(100 + i)), 60));
+  CHECK(!again.set(directConv(99), 60));     // full
+  disk.files["/mtimers"][0] ^= 0xFF;         // a damaged file: no timers, nothing erased by mistake
+  ConversationTimers bad;
+  bad.begin(&disk);
+  CHECK_EQ(bad.count(), 0);
+}
+
+TEST(timers_sweep_erases_expired_messages) {
+  MemoryStorage disk;
+  MessageStore st;
+  st.begin(&disk);
+  ConversationTimers t;
+  t.begin(&disk);
+  const uint32_t T = 1700000000;
+  const ConvKey a = directConv(1), b = directConv(2);
+  for (int i = 0; i < 3; i++) {
+    StoredMsg m;
+    m.ts = T + i * 60;
+    strcpy(m.text, "x");
+    st.append(a, "A", m, false);
+    st.append(b, "B", m, false);
+  }
+  CHECK(t.set(a, 3600));
+  CHECK_EQ(t.sweep(st, 0, 10), 0);               // no clock: nothing
+  CHECK_EQ(t.sweep(st, T + 3600 + 30, 10), 1);   // only the first one of A is older than an hour
+  CHECK_EQ(t.sweep(st, T + 7200, 1), 1);         // the budget
+  CHECK_EQ(t.sweep(st, T + 7200, 10), 1);
+  StoredMsg r;
+  CHECK(st.read(b, 0, r) && !MessageStore::erased(r));   // B has no timer
+  st.remove(a);                                  // a deleted conversation loses its timer
+  t.sweep(st, T + 7200, 1);
+  CHECK_EQ(t.get(a), 0u);
+  CHECK_EQ(t.count(), 0);
+}
+
+TEST(timers_sweep_reads_nothing_while_nothing_is_due) {
+  struct Counting : MemoryStorage {
+    int reads = 0;
+    bool read(const char* path, uint32_t off, void* buf, uint32_t len) override {
+      reads++;
+      return MemoryStorage::read(path, off, buf, len);
+    }
+  } disk;
+  MessageStore st;
+  st.begin(&disk);
+  ConversationTimers t;
+  t.begin(&disk);
+  const uint32_t T = 1700000000;
+  const ConvKey a = directConv(1);
+  for (int i = 0; i < 20; i++) {
+    StoredMsg m;
+    m.ts = T + i * 60;
+    strcpy(m.text, "x");
+    st.append(a, "A", m, false);
+  }
+  CHECK(t.set(a, 3600));
+  int erased = 0;
+  for (int i = 0; i < 20; i++) erased += t.sweep(st, T + 3600 + 10 * 60 + 30, 1);   // the first 11 are due
+  CHECK_EQ(erased, 11);
+  const int before = disk.reads;
+  for (int i = 0; i < 50; i++) CHECK_EQ(t.sweep(st, T + 3600 + 10 * 60 + 40, 1), 0);
+  CHECK_EQ(disk.reads, before);                       // waits for the 12th to be due
+  CHECK_EQ(t.sweep(st, T + 3600 + 11 * 60, 1), 0);   // exactly one hour old: not yet
+  CHECK_EQ(t.sweep(st, T + 3600 + 11 * 60 + 1, 1), 1);   // older: now
+  StoredMsg m;
+  m.ts = T + 99999;
+  strcpy(m.text, "new");
+  st.append(a, "A", m, false);
+  CHECK_EQ(t.sweep(st, T + 3600 + 11 * 60 + 1, 1), 0);   // a new message is looked at once, not erased
+  StoredMsg r;
+  CHECK(st.read(a, 20, r) && !strcmp(r.text, "new"));
+}
+
+TEST(chat_commands_expire_meet_quick) {
+  ChatCommand c = ChatCommands::parse("/expire 24h");
+  CHECK(c.kind == ChatCommand::EXPIRE && c.hasNumber && c.number == 86400);
+  c = ChatCommands::parse("/expire");
+  CHECK(c.kind == ChatCommand::EXPIRE && !c.hasNumber);
+  c = ChatCommands::parse("/expire off");
+  CHECK(c.kind == ChatCommand::EXPIRE && c.hasNumber && c.number == 0);
+  CHECK(ChatCommands::parse("/expire soon").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/meet  by the fountain ");
+  CHECK(c.kind == ChatCommand::MEET && !strcmp(c.text, "by the fountain"));
+  char out[100];
+  ChatCommands::formatMeet(48.8566, 2.3522, c.text, out, sizeof(out));
+  CHECK(ChatCommands::isMeet(out));
+  double lat, lon;
+  CHECK(geotext::find(out, lat, lon) && fabs(lat - 48.8566) < 1e-5);
+  CHECK(strstr(out, " by the fountain"));
+  c = ChatCommands::parse("/q");
+  CHECK(c.kind == ChatCommand::QUICK && c.number == 0);
+  c = ChatCommands::parse("/q 3");
+  CHECK(c.kind == ChatCommand::QUICK && c.number == 3);
+  CHECK(ChatCommands::parse("/q x").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/q+ Back at {time}");
+  CHECK(c.kind == ChatCommand::QUICK_ADD && !strcmp(c.text, "Back at {time}"));
+  CHECK(ChatCommands::parse("/q+").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/q- 2");
+  CHECK(c.kind == ChatCommand::QUICK_DEL && c.number == 2);
+  c = ChatCommands::parse("/geo");
+  CHECK(c.kind == ChatCommand::GEO && c.number == 5);
+  c = ChatCommands::parse("/geo 6");
+  CHECK(c.kind == ChatCommand::GEO && c.number == 6);
+  CHECK(ChatCommands::parse("/geo 9").kind == ChatCommand::BAD);
+}
+
+TEST(timezone_summer_time_rules) {
+  using namespace timezone_rules;
+  int y; unsigned m, d;
+  civilFromDays(daysFromCivil(2026, 3, 29), y, m, d);
+  CHECK(y == 2026 && m == 3 && d == 29);
+  CHECK_EQ(weekday(daysFromCivil(2026, 3, 29)), 0);             // a Sunday
+  CHECK_EQ(weekday(daysFromCivil(2024, 2, 29)), 4);             // a Thursday (leap day)
+  // Europe 2026: 29 March 01:00 UTC to 25 October 01:00 UTC
+  const uint32_t euStart = (uint32_t)daysFromCivil(2026, 3, 29) * 86400 + 3600;
+  const uint32_t euEnd = (uint32_t)daysFromCivil(2026, 10, 25) * 86400 + 3600;
+  CHECK_EQ(offsetMinutes(EUROPE, 60, euStart - 1), 60);
+  CHECK_EQ(offsetMinutes(EUROPE, 60, euStart), 120);
+  CHECK_EQ(offsetMinutes(EUROPE, 60, euEnd - 1), 120);
+  CHECK_EQ(offsetMinutes(EUROPE, 60, euEnd), 60);
+  CHECK_EQ(offsetMinutes(EUROPE, 0, euStart), 60);              // London: the same instant
+  // North America 2026, New York (UTC-5): 8 March 02:00 EST = 07:00 UTC; 1 November 02:00 EDT = 06:00 UTC
+  const uint32_t usStart = (uint32_t)daysFromCivil(2026, 3, 8) * 86400 + 7 * 3600;
+  const uint32_t usEnd = (uint32_t)daysFromCivil(2026, 11, 1) * 86400 + 6 * 3600;
+  CHECK_EQ(offsetMinutes(NORTH_AMERICA, -300, usStart - 1), -300);
+  CHECK_EQ(offsetMinutes(NORTH_AMERICA, -300, usStart), -240);
+  CHECK_EQ(offsetMinutes(NORTH_AMERICA, -300, usEnd - 1), -240);
+  CHECK_EQ(offsetMinutes(NORTH_AMERICA, -300, usEnd), -300);
+  CHECK_EQ(offsetMinutes(OFF, 60, euStart + 86400), 60);
+  // Settings written before the rule existed: Europe only for UTC+1
+  CHECK_EQ(offsetMinutes(UNSET, 60, euStart + 86400), 120);
+  CHECK_EQ(offsetMinutes(UNSET, 120, euStart + 86400), 120);    // moved to +2 by hand: unchanged
+  CHECK_EQ(offsetMinutes(EUROPE, 60, 1000), 60);                // no clock: no rule
+  // Sydney (UTC+10): summer until 5 April 2026 03:00 local (= 16:00 UTC on 4 April), from 4 October 2026 02:00 local
+  // (= 16:00 UTC on 3 October)
+  const uint32_t auEnd = (uint32_t)daysFromCivil(2026, 4, 4) * 86400 + 16 * 3600;
+  const uint32_t auStart = (uint32_t)daysFromCivil(2026, 10, 3) * 86400 + 16 * 3600;
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, auEnd - 1), 660);
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, auEnd), 600);
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, auStart - 1), 600);
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, auStart), 660);
+  CHECK_EQ(offsetMinutes(AUSTRALIA, 600, (uint32_t)daysFromCivil(2026, 1, 15) * 86400), 660);   // January: summer
+  // Auckland (UTC+12): summer until 5 April 2026 03:00 local (= 14:00 UTC on 4 April), from 27 September 2026 02:00
+  // local (= 14:00 UTC on 26 September)
+  const uint32_t nzEnd = (uint32_t)daysFromCivil(2026, 4, 4) * 86400 + 14 * 3600;
+  const uint32_t nzStart = (uint32_t)daysFromCivil(2026, 9, 26) * 86400 + 14 * 3600;
+  CHECK_EQ(offsetMinutes(NEW_ZEALAND, 720, nzEnd - 1), 780);
+  CHECK_EQ(offsetMinutes(NEW_ZEALAND, 720, nzEnd), 720);
+  CHECK_EQ(offsetMinutes(NEW_ZEALAND, 720, nzStart - 1), 720);
+  CHECK_EQ(offsetMinutes(NEW_ZEALAND, 720, nzStart), 780);
+  // 2100 is not a leap year
+  civilFromDays(daysFromCivil(2100, 3, 1) - 1, y, m, d);
+  CHECK(y == 2100 && m == 2 && d == 28);
+}
+
+TEST(position_blur_snaps_to_a_grid) {
+  double lat = 48.85661, lon = 2.35222;
+  PositionBlur::apply(PositionBlur::EXACT, lat, lon);
+  CHECK(lat == 48.85661 && lon == 2.35222);
+  PositionBlur::apply(PositionBlur::M100, lat, lon);
+  CHECK(fabs(lat - 48.8565) < 1e-9 && fabs(lon - 2.3525) < 1e-9);
+  double a = 48.85691, b = 2.35299;                 // elsewhere in the same cell: the same point
+  PositionBlur::apply(PositionBlur::M100, a, b);
+  CHECK(fabs(a - lat) < 1e-9 && fabs(b - lon) < 1e-9);
+  lat = 48.85661; lon = 2.35222;
+  PositionBlur::apply(PositionBlur::KM1, lat, lon);
+  CHECK(fabs(lat - 48.855) < 1e-9 && fabs(lon - 2.355) < 1e-9);
+  CHECK(geo::distanceM(48.85661, 2.35222, lat, lon) < 1000);
+  lat = -33.86785; lon = -151.20732;                // southern / western: cells do not flip
+  PositionBlur::apply(PositionBlur::M100, lat, lon);
+  CHECK(fabs(lat + 33.8675) < 1e-9 && fabs(lon + 151.2075) < 1e-9);
+  lat = 89.9999;
+  PositionBlur::apply(PositionBlur::KM1, lat, lon);
+  CHECK(lat <= 90);
+}
+
+TEST(magnetic_model_matches_noaa_test_values) {
+  // WMM2025_TestValues.txt (NOAA NCEI): year, altitude km, lat, lon, declination, inclination, X, Y, Z
+  struct V { double year, alt, lat, lon, d, i, x, y, z; };
+  const V values[] = {
+      {2025.000000, 28, 89, -121, -99.77, 88.47, -255.388723, -1482.460628, 56194.288771},
+      {2025.000000, 48, 80, -96, -29.91, 87.77, 1875.982280, -1079.269389, 55623.044051},
+      {2025.000000, 54, 82, 87, 54.89, 87.68, 1324.336929, 1883.428620, 56740.772059},
+      {2025.000000, 65, 43, 93, 0.50, 64.10, 24299.852822, 210.517066, 50037.923998},
+      {2025.000000, 51, -33, 109, -5.49, -67.50, 21737.778822, -2090.274098, -52710.003920},
+      {2025.000000, 39, -59, -8, -15.75, -58.55, 14358.095523, -4049.107540, -24389.086374},
+      {2025.000000, 3, -50, -103, 27.96, -54.89, 19526.532799, 10362.990980, -31437.562789},
+      {2025.000000, 94, -29, -110, 15.74, -38.25, 23275.471080, 6559.046509, -19063.605287},
+      {2025.000000, 66, 14, 143, -0.19, 12.82, 35003.441364, -116.624818, 7966.315182},
+      {2025.000000, 18, 0, 21, 1.29, -26.06, 29274.811882, 659.800118, -14316.722540},
+      {2025.500000, 6, -36, -137, 20.28, -52.11, 23781.930678, 8786.698927, -32577.518648},
+      {2025.500000, 63, 26, 81, 0.51, 41.07, 34802.613433, 308.431881, 30332.056989},
+      {2025.500000, 69, 38, -144, 12.93, 56.97, 22510.804524, 5167.636206, 35525.990264},
+      {2025.500000, 50, -70, -133, 57.21, -71.94, 9021.847823, 14001.865232, -51084.838301},
+      {2025.500000, 8, -52, -75, 14.91, -49.63, 19331.857134, 5147.774727, -23532.664273},
+      {2025.500000, 8, -66, 17, -33.14, -59.55, 15201.438652, -9925.501123, -30881.123197},
+      {2025.500000, 22, -37, 140, 9.28, -68.62, 21404.761773, 3498.897430, -55397.587760},
+      {2025.500000, 40, -12, -129, 10.76, -15.46, 28594.451238, 5432.201489, -8052.525092},
+      {2025.500000, 44, 33, -118, 11.10, 57.89, 23235.835850, 4558.379362, 37727.715752},
+      {2025.500000, 50, -81, -67, 28.13, -67.61, 16132.682326, 8623.494405, -44412.283868},
+      {2026.000000, 74, -57, 3, -22.51, -58.65, 13268.119649, -5498.179626, -23576.062921},
+      {2026.000000, 46, -24, -122, 14.01, -34.17, 25846.118652, 6448.863284, -18080.399376},
+      {2026.000000, 69, 23, 63, 1.17, 35.92, 34558.605297, 708.078839, 25043.405885},
+      {2026.000000, 33, -3, -147, 9.71, -2.12, 30514.086409, 5221.840663, -1146.978999},
+      {2026.000000, 47, -72, -22, -6.32, -61.16, 18280.800055, -2024.105320, -33397.486160},
+      {2026.000000, 62, -14, 99, -1.43, -44.70, 33437.828630, -835.919473, -33100.922253},
+      {2026.000000, 83, 86, -46, -30.61, 86.84, 2582.099403, -1527.839829, 54279.308437},
+      {2026.000000, 82, -64, 87, -81.74, -75.40, 2007.074870, -13829.362571, -53663.514288},
+      {2026.000000, 34, -19, 43, -14.98, -52.33, 19525.694050, -5224.017527, -26182.862330},
+      {2026.000000, 56, -81, 40, -59.77, -68.45, 9000.536024, -15446.900890, -45267.890393},
+      {2026.500000, 14, 0, 80, -3.10, -17.15, 39431.415992, -2133.456168, -12188.838466},
+      {2026.500000, 12, -82, -68, 29.79, -68.07, 16052.819558, 9190.416754, -45940.146795},
+      {2026.500000, 44, -46, -42, -11.36, -54.39, 13863.176808, -2785.834358, -19744.304022},
+      {2026.500000, 43, 17, 52, 1.19, 23.95, 35994.907968, 747.876551, 15990.895993},
+      {2026.500000, 64, 10, 78, -1.53, 7.53, 39427.724480, -1049.971869, 5214.811025},
+      {2026.500000, 12, 33, -145, 11.96, 52.51, 24136.839639, 5112.225422, 32162.934508},
+      {2026.500000, 12, -79, 115, -137.58, -77.37, -9613.650418, -8785.714482, -58104.306533},
+      {2026.500000, 14, -33, -114, 18.12, -44.10, 23393.133584, 7653.110952, -23854.293436},
+      {2026.500000, 19, 29, 66, 2.24, 46.04, 32725.000691, 1278.343380, 33958.454002},
+      {2026.500000, 86, -11, 167, 10.24, -31.60, 32578.377044, 5882.794932, -20368.224196},
+      {2027.000000, 37, -66, -5, -17.22, -59.04, 16390.771268, -5079.626554, -28608.243575},
+      {2027.000000, 67, 72, -115, 13.73, 84.84, 4883.287833, 1192.857435, 55689.615237},
+      {2027.000000, 44, 22, 174, 6.46, 31.89, 28683.972510, 3249.857362, 17961.198575},
+      {2027.000000, 54, 54, 178, 0.63, 65.46, 20615.871559, 225.041793, 45149.631876},
+      {2027.000000, 57, -43, 50, -48.27, -63.13, 11203.748204, -12563.437494, -33221.366617},
+      {2027.000000, 44, -43, -111, 24.31, -52.57, 20471.522067, 9245.505620, -29347.556906},
+      {2027.000000, 12, -63, 178, 57.87, -79.14, 6233.774935, 9925.455386, -61075.730989},
+      {2027.000000, 38, 27, -169, 8.48, 42.66, 25821.061601, 3851.701313, 24058.365347},
+      {2027.000000, 61, 59, -77, -16.48, 78.68, 10437.775689, -3087.391846, 54397.713552},
+      {2027.000000, 67, -47, -32, -13.52, -57.98, 12450.832543, -2994.148743, -20475.298079},
+      {2027.500000, 8, 62, 53, 19.39, 76.67, 12260.425578, 4315.497527, 54849.810218},
+      {2027.500000, 77, -68, -7, -16.19, -59.82, 16578.099495, -4813.676173, -29680.383821},
+      {2027.500000, 98, -5, 159, 7.79, -23.22, 33544.960996, 4589.735713, -14525.780052},
+      {2027.500000, 34, -29, -107, 15.64, -37.45, 23540.396213, 6592.363667, -18723.097084},
+      {2027.500000, 60, 27, 65, 1.85, 42.83, 33062.159421, 1068.555172, 30667.425573},
+      {2027.500000, 73, -72, 95, -102.64, -76.49, -2912.418045, -12984.118939, -55399.217725},
+      {2027.500000, 96, -46, -85, 17.93, -47.37, 18947.658009, 6129.590452, -21631.434316},
+      {2027.500000, 0, -13, -59, -17.49, -15.26, 21365.849306, -6732.560620, -6112.313520},
+      {2027.500000, 16, 66, -178, 0.37, 75.67, 13821.326215, 89.244328, 54092.646409},
+      {2027.500000, 72, -87, 38, -65.44, -70.97, 6926.051596, -15153.941754, -48295.635435},
+      {2028.000000, 49, 20, 167, 5.10, 26.82, 30131.436134, 2689.876669, 15295.611788},
+      {2028.000000, 71, 5, -13, -6.47, -17.66, 28142.647915, -3192.970202, -9017.928693},
+      {2028.000000, 95, 14, 65, -0.51, 17.44, 36932.466767, -329.910612, 11601.180703},
+      {2028.000000, 86, -85, -79, 41.09, -70.25, 12713.115116, 11085.480728, -46988.258092},
+      {2028.000000, 30, -36, -64, -4.65, -40.08, 17341.333537, -1411.102609, -14639.967305},
+      {2028.000000, 75, 79, 125, -18.59, 87.42, 2447.595900, -823.235047, 57308.751756},
+      {2028.000000, 21, 6, -32, -14.34, -8.70, 27567.094260, -7045.034525, -4352.046687},
+      {2028.000000, 1, -76, -75, 29.87, -65.23, 16993.742946, 9761.147808, -42479.847250},
+      {2028.000000, 45, -46, -41, -11.68, -54.96, 13609.973828, -2812.623735, -19816.196211},
+      {2028.000000, 11, -22, -21, -23.24, -57.67, 12430.606447, -5337.987778, -21373.837958},
+      {2028.500000, 28, 54, -120, 15.43, 73.74, 14735.145798, 4066.959949, 52393.678137},
+      {2028.500000, 68, -58, 156, 41.57, -81.52, 6944.959164, 6159.591995, -62264.415929},
+      {2028.500000, 39, -65, -88, 29.45, -60.20, 17946.905687, 10131.662696, -35982.872979},
+      {2028.500000, 27, -23, 81, -13.27, -58.58, 24940.672257, -5883.907569, -41948.733657},
+      {2028.500000, 11, 34, 0, 1.57, 46.77, 29078.234597, 798.434048, 30945.577813},
+      {2028.500000, 72, -62, 65, -67.87, -68.50, 6567.891205, -16150.440331, -44267.327811},
+      {2028.500000, 55, 86, 70, 67.64, 87.57, 901.741754, 2192.139033, 55926.154052},
+      {2028.500000, 59, 32, 163, 0.15, 43.10, 28217.104175, 75.200106, 26405.862611},
+      {2028.500000, 65, 48, 148, -9.55, 61.79, 23365.167010, -3931.047029, 44177.553125},
+      {2028.500000, 95, 30, 28, 4.56, 44.27, 29692.133298, 2367.965026, 29039.808439},
+      {2029.000000, 95, -60, -59, 8.58, -55.17, 17893.018948, 2700.105868, -26011.845842},
+      {2029.000000, 95, -70, 42, -55.06, -64.54, 10426.249753, -14920.796381, -38237.047006},
+      {2029.000000, 50, 87, -154, -73.48, 89.07, 257.877420, -869.484879, 55992.308183},
+      {2029.000000, 58, 32, 19, 4.11, 46.03, 29359.395781, 2108.188210, 30508.465542},
+      {2029.000000, 57, 34, -13, -1.89, 45.74, 28241.863242, -933.225495, 28997.458189},
+      {2029.000000, 38, -76, 49, -64.28, -67.36, 7991.121323, -16588.167977, -44151.303941},
+      {2029.000000, 49, -50, -179, 32.11, -71.33, 15315.042731, 9610.272521, -53522.651338},
+      {2029.000000, 90, -55, -171, 38.65, -72.79, 12821.507915, 10252.398258, -52995.143972},
+      {2029.000000, 41, 42, -19, -4.13, 56.44, 24439.977735, -1762.893879, 36929.897501},
+      {2029.000000, 19, 46, -22, -5.65, 60.89, 22522.142232, -2227.393290, 40651.688191},
+      {2029.500000, 31, 13, -132, 9.04, 31.41, 27795.620707, 4421.061344, 17187.983590},
+      {2029.500000, 93, -2, 158, 7.09, -17.84, 33806.520595, 4207.156292, -10964.647547},
+      {2029.500000, 51, -76, 40, -56.34, -66.22, 10263.650094, -15412.758102, -42018.541264},
+      {2029.500000, 64, 22, -132, 10.23, 43.76, 25601.266218, 4619.955329, 24914.378368},
+      {2029.500000, 26, -65, 55, -63.48, -65.71, 8347.198524, -16728.868464, -41431.528035},
+      {2029.500000, 66, -21, 32, -14.63, -56.68, 15578.335534, -4066.430831, -24494.877642},
+      {2029.500000, 18, 9, -172, 9.24, 15.85, 30520.999126, 4966.941695, 8779.472279},
+      {2029.500000, 63, 88, 26, 36.52, 87.37, 2041.140972, 1511.567287, 55286.620082},
+      {2029.500000, 33, 17, 5, 0.89, 13.77, 34021.976056, 531.446418, 8341.137769},
+      {2029.500000, 77, -18, 138, 4.45, -47.55, 31751.497580, 2472.257962, -34817.395113},
+  };
+  double worst = 0;
+  for (const V& v : values) {
+    const magnetic::Field f = magnetic::compute(v.lat, v.lon, v.alt, v.year);
+    CHECK(fabs(f.declination - v.d) < 0.01);
+    CHECK(fabs(f.inclination - v.i) < 0.01);
+    CHECK(fabs(f.x - v.x) < 1 && fabs(f.y - v.y) < 1 && fabs(f.z - v.z) < 1);
+    if (fabs(f.declination - v.d) > worst) worst = fabs(f.declination - v.d);
+  }
+  CHECK(worst < 0.01);
+  CHECK(magnetic::valid(magnetic::decimalYear(1793541600)));   // 2026-11
+  CHECK(!magnetic::valid(2031.0));
+}
+
+TEST(sun_times_known_places) {
+  using timezone_rules::daysFromCivil;
+  auto at = [](int y, unsigned m, unsigned d, int hh, int mm) { return (uint32_t)(daysFromCivil(y, m, d) * 86400 + hh * 3600 + mm * 60); };
+  auto near = [](uint32_t a, uint32_t b, int s) { return (int64_t)a - (int64_t)b < s && (int64_t)b - (int64_t)a < s; };
+  // Paris, 21 June 2026: sunrise 03:47 UTC, sunset 19:58 UTC (NOAA solar calculator)
+  SunDay d = SunTimes::forDay(48.8566, 2.3522, at(2026, 6, 21, 12, 0));
+  CHECK(d.kind == SunDay::NORMAL);
+  CHECK(near(d.sunrise, at(2026, 6, 21, 3, 47), 120));
+  CHECK(near(d.sunset, at(2026, 6, 21, 19, 58), 120));
+  CHECK(d.goldenEvening > d.noon && d.goldenEvening < d.sunset);
+  // Paris, 21 December 2026: sunrise 07:42 UTC, sunset 15:56 UTC
+  d = SunTimes::forDay(48.8566, 2.3522, at(2026, 12, 21, 0, 0));
+  CHECK(near(d.sunrise, at(2026, 12, 21, 7, 42), 120));
+  CHECK(near(d.sunset, at(2026, 12, 21, 15, 56), 120));
+  // Equator at the equinox: about 12 h of day
+  d = SunTimes::forDay(0, 0, at(2026, 3, 20, 12, 0));
+  CHECK(d.sunset - d.sunrise > 12 * 3600 - 600 && d.sunset - d.sunrise < 12 * 3600 + 900);
+  // Tromso: midnight sun in June, polar night in December
+  CHECK(SunTimes::forDay(69.65, 18.96, at(2026, 6, 21, 12, 0)).kind == SunDay::ALWAYS_UP);
+  CHECK(SunTimes::forDay(69.65, 18.96, at(2026, 12, 21, 12, 0)).kind == SunDay::ALWAYS_DOWN);
+  // Elevation: high at noon in summer, below the horizon at night
+  CHECK(SunTimes::elevation(48.8566, 2.3522, at(2026, 6, 21, 11, 50)) > 60);
+  CHECK(SunTimes::elevation(48.8566, 2.3522, at(2026, 6, 21, 23, 0)) < 0);
+}
+
+TEST(distance_records_keep_the_farthest) {
+  MemoryStorage disk;
+  DistanceRecords r;
+  r.begin(&disk);
+  CHECK(r.offer("Bob", 4200, 0, 1793541600, 20758));        // first one: a record
+  CHECK(!r.offer("Ann", 3000, 0, 1793541700, 20758));       // nearer
+  CHECK(r.offer("Rpt", 12500, 2, 1793541800, 20758));       // through the mesh: its own record
+  CHECK(r.offer("Cim", 9100.4, 0, 1793541900, 20758));
+  CHECK_EQ(r.best(true).meters, 9100u);
+  CHECK(!strcmp(r.best(true).name, "Cim"));
+  CHECK_EQ(r.best(false).meters, 12500u);
+  CHECK_EQ(r.best(false).hops, 2);
+  CHECK(!r.offer("Bad", 5e6, 0, 1793542000, 20758));        // a wrong position
+  CHECK(!r.offer("Zero", 0, 0, 1793542000, 20758));
+  CHECK(r.today(true, 20758) && r.today(true, 20758)->meters == 9100);
+  CHECK(!r.today(true, 20759));                              // the next day
+  CHECK(!r.offer("Ann", 3000, 0, 1793628000, 20759));        // not of all time...
+  CHECK(r.today(true, 20759) && !strcmp(r.today(true, 20759)->name, "Ann"));   // ...but of today
+  CHECK(!r.today(false, 20759));
+  DistanceRecords again;                                     // all-time records survive a restart
+  again.begin(&disk);
+  CHECK_EQ(again.best(true).meters, 9100u);
+  CHECK_EQ(again.best(false).meters, 12500u);
+  CHECK(!again.today(true, 20759));                          // today's are not kept
+  char out[16];
+  DistanceRecords::formatMeters(850, out, sizeof(out));
+  CHECK(!strcmp(out, "850 m"));
+  DistanceRecords::formatMeters(12345, out, sizeof(out));
+  CHECK(!strcmp(out, "12.3 km"));
+  DistanceRecords::formatMeters(234567, out, sizeof(out));
+  CHECK(!strcmp(out, "235 km"));
+}
+
+TEST(unclaimed_serial_waits_for_input_nobody_reads) {
+  UnclaimedSerial u;
+  CHECK(!u.mayRead(0, 20000));
+  // Within the first 10 s (the rescue console may still start): never, even when nobody reads
+  CHECK(!u.mayRead(5, 1000));
+  CHECK(!u.mayRead(5, 9000));
+  // Someone else reads it (the count changes): not ours
+  CHECK(!u.mayRead(3, 12000));
+  CHECK(!u.mayRead(1, 13000));
+  CHECK(!u.mayRead(0, 13400));
+  // Left unread for 1.5 s after 10 s: ours, for good
+  CHECK(!u.mayRead(16, 20000));
+  CHECK(!u.mayRead(16, 21000));
+  CHECK(u.mayRead(16, 21500));
+  CHECK(u.owned());
+  CHECK(u.mayRead(0, 30000));
+  // Lines
+  const char* text = "  boot standalone \r\n\nhelp\n";
+  int lines = 0;
+  for (const char* p = text; *p; p++) {
+    if (u.feed(*p)) {
+      lines++;
+      CHECK(!strcmp(u.line(), lines == 1 ? "boot standalone" : "help"));
+    }
+  }
+  CHECK_EQ(lines, 2);
+  for (int i = 0; i < 100; i++) u.feed('x');               // too long: cut, never overflows
+  CHECK(u.feed('\n') && strlen(u.line()) == UnclaimedSerial::LINE_LEN);
+}
+
+TEST(battery_guard_shuts_down_only_when_really_empty) {
+  BatteryGuard g;
+  uint32_t t = 0;
+  // Healthy, then transmit dips below the threshold for a few seconds: nothing
+  for (int i = 0; i < 20; i++, t += 5000) CHECK(!g.update(i % 4 ? 3700 : 3250, false, t));
+  // Unknown readings never count
+  for (int i = 0; i < 20; i++, t += 5000) CHECK(!g.update(0, false, t));
+  // Below for 55 s: not yet; 60 s: once
+  const uint32_t start = t;
+  for (; t - start < 60000; t += 5000) CHECK(!g.update(3280, false, t));
+  CHECK(g.low());
+  CHECK(g.update(3280, false, t));
+  CHECK(!g.update(3270, false, t + 5000));                  // asked once
+  // A charger: never, and the count starts again
+  BatteryGuard c;
+  for (uint32_t u = 0; u < 300000; u += 5000) CHECK(!c.update(3200, true, u));
+  CHECK(!c.low());
+  // One good reading in the middle restarts the minute
+  BatteryGuard r;
+  CHECK(!r.update(3290, false, 0));
+  CHECK(!r.update(3290, false, 40000));
+  CHECK(!r.update(3310, false, 45000));
+  CHECK(!r.update(3290, false, 50000));
+  CHECK(!r.update(3290, false, 105000));
+  CHECK(r.update(3290, false, 110000));
+}
+
+TEST(help_line_splits_both_forms) {
+  HelpItem it[12];
+  int n = HelpLine::split("Enter:open N:new J:channel D:delete", it, 12);
+  CHECK_EQ(n, 4);
+  CHECK(!strcmp(it[0].key, "Enter") && !strcmp(it[0].action, "open"));
+  CHECK(!strcmp(it[3].key, "D") && !strcmp(it[3].action, "delete"));
+  n = HelpLine::split("+- zoom  ;,./ move  R frame  ` back", it, 12);
+  CHECK_EQ(n, 4);
+  CHECK(!strcmp(it[1].key, ";,./") && !strcmp(it[1].action, "move"));
+  CHECK(!strcmp(it[3].key, "`") && !strcmp(it[3].action, "back"));
+  n = HelpLine::split("Enter:profile  T:route  ;.:scroll", it, 12);
+  CHECK_EQ(n, 3);
+  CHECK(!strcmp(it[2].key, ";.") && !strcmp(it[2].action, "scroll"));
+  n = HelpLine::split("Enter:send @:tag Fn+;:select Fn+`:back", it, 12);
+  CHECK_EQ(n, 4);
+  CHECK(!strcmp(it[1].key, "@") && !strcmp(it[1].action, "tag"));
+  CHECK(!strcmp(it[2].key, "Fn+;") && !strcmp(it[2].action, "select"));
+  n = HelpLine::split("Entrée : ouvrir", it, 12);     // French spacing: "Entrée : ouvrir" is one item
+  CHECK_EQ(n, 1);
+  CHECK(!strcmp(it[0].key, "Entrée") && !strcmp(it[0].action, "ouvrir"));
+  n = HelpLine::split("A:advert+pos B:compass R:restart", it, 2);   // never more than asked
+  CHECK_EQ(n, 2);
+  CHECK_EQ(HelpLine::split("", it, 12), 0);
+}
+
+TEST(screen_dump_lines) {
+  char out[64];
+  CHECK_EQ(ScreenDump::base64((const uint8_t*)"Man", 3, out), 4u);
+  CHECK(!strcmp(out, "TWFu"));
+  ScreenDump::base64((const uint8_t*)"Ma", 2, out);
+  CHECK(!strcmp(out, "TWE="));
+  ScreenDump::base64((const uint8_t*)"M", 1, out);
+  CHECK(!strcmp(out, "TQ=="));
+  const uint16_t px[3] = {0xF800, 0x07E0, 0x001F};   // red, green, blue: F8 00 07 E0 00 1F
+  std::vector<char> line(ScreenDump::lineSize(3));
+  ScreenDump::rowLine(7, px, 3, line.data());
+  char want[64];
+  const uint8_t bytes[6] = {0xF8, 0x00, 0x07, 0xE0, 0x00, 0x1F};
+  ScreenDump::base64(bytes, 6, want);
+  CHECK(!strncmp(line.data(), "SHOT 7 ", 7) && !strcmp(line.data() + 7, want));
+  // A full 240-pixel row fits its buffer
+  std::vector<uint16_t> row(240, 0xABCD);
+  std::vector<char> big(ScreenDump::lineSize(240));
+  const size_t n = ScreenDump::rowLine(134, row.data(), 240, big.data());
+  CHECK(n < big.size() && n == strlen(big.data()));
+  CHECK_EQ(n, strlen("SHOT 134 ") + 640);
+}
+
+TEST(geohash_known_cells) {
+  char g[13];
+  geohash::encode(57.64911, 10.40744, 11, g);          // the example of geohash.org / Wikipedia
+  CHECK(!strcmp(g, "u4pruydqqvj"));
+  geohash::encode(48.8566, 2.3522, 5, g);              // Paris
+  CHECK(!strcmp(g, "u09tv"));
+  geohash::encode(42.6, -5.6, 5, g);                   // the Wikipedia decoding example "ezs42"
+  CHECK(!strcmp(g, "ezs42"));
+  geohash::encode(-33.8688, 151.2093, 6, g);           // Sydney
+  CHECK(!strcmp(g, "r3gx2f"));
+  geohash::encode(48.8566, 2.3522, 4, g);
+  CHECK(!strcmp(g, "u09t"));
+  geohash::encode(0, 0, 0, g);                         // clamped to one character
+  CHECK_EQ(strlen(g), 1u);
+}
+
+TEST(auto_advert_only_when_moving) {
+  AutoAdvert a;
+  CHECK(!a.due(0, true, 48.85, 2.35, 0));              // off
+  CHECK(!a.due(15, false, 48.85, 2.35, 0));            // no fix
+  CHECK(a.due(15, true, 48.85, 2.35, 1000));           // the first fix
+  a.sent(48.85, 2.35, 1000);
+  CHECK(!a.due(15, true, 48.86, 2.35, 1000 + 10 * 60000));     // moved 1.1 km, but only 10 minutes
+  CHECK(!a.due(15, true, 48.8505, 2.35, 1000 + 20 * 60000));   // 20 minutes, but 55 m: parked
+  CHECK(a.due(15, true, 48.86, 2.35, 1000 + 20 * 60000));      // both
+  a.sent(48.86, 2.35, 1000 + 20 * 60000);
+  CHECK(!a.due(60, true, 48.87, 2.35, 1000 + 50 * 60000));     // a longer interval
+  CHECK_EQ(AutoAdvert::step(0, 1), 15);
+  CHECK_EQ(AutoAdvert::step(60, 1), 0);
+  CHECK_EQ(AutoAdvert::step(0, -1), 60);
+  CHECK_EQ(AutoAdvert::step(7, 1), 15);                 // an unknown value starts from off
+}
+
+TEST(morse_codes_and_timing) {
+  CHECK(!strcmp(Morse::code('s'), "..."));
+  CHECK(!strcmp(Morse::code('O'), "---"));
+  CHECK(!strcmp(Morse::code('7'), "--..."));
+  CHECK(!strcmp(Morse::code('?'), "..--.."));
+  CHECK(Morse::code('#') == nullptr);
+  // "SOS": dot dot dot (letter gap) dash dash dash (letter gap) dot dot dot
+  MorsePlayer p;
+  p.start("SOS", 0);
+  std::vector<std::pair<uint32_t, uint16_t>> beeps;
+  for (uint32_t t = 0; t < 10000; t += 10) {
+    uint16_t ms;
+    if (p.poll(t, ms)) beeps.push_back({t, ms});
+  }
+  CHECK(!p.active());
+  CHECK_EQ(beeps.size(), 9u);
+  const uint32_t U = MorsePlayer::UNIT_MS;
+  CHECK(beeps[0].second == U && beeps[3].second == 3 * U && beeps[8].second == U);
+  CHECK_EQ(beeps[1].first - beeps[0].first, 2 * U);          // a dot, one unit of silence
+  CHECK_EQ(beeps[3].first - beeps[2].first, 4 * U);          // a dot, then three units between letters
+  CHECK_EQ(beeps[6].first - beeps[5].first, 6 * U);          // a dash, then three units
+  // A word gap is seven units; accents play as their letter; unknown characters are skipped
+  MorsePlayer w;
+  w.start("e e", 0);
+  uint32_t first = 0, second = 0;
+  int n = 0;
+  for (uint32_t t = 0; t < 5000; t += 10) {
+    uint16_t ms;
+    if (w.poll(t, ms)) (n++ ? second : first) = t;
+  }
+  CHECK_EQ(n, 2);
+  CHECK_EQ(second - first, 8 * U);
+  MorsePlayer a;
+  a.start("\xC3\xA9#", 0);                                     // "é#": one dot, then nothing
+  int dots = 0;
+  for (uint32_t t = 0; t < 3000; t += 10) {
+    uint16_t ms;
+    if (a.poll(t, ms)) dots++;
+  }
+  CHECK_EQ(dots, 1);
+  MorsePlayer empty;
+  empty.start("", 0);
+  CHECK(!empty.active());
+}
+
+TEST(places_from_gps_positions) {
+  struct Case { const char* city; double lat, lon; const char* preset; int offset; int dst; };
+  const Case cases[] = {
+      {"Paris", 48.8566, 2.3522, "EU/UK Narrow", 60, 1},
+      {"Toulouse", 43.6047, 1.4442, "EU/UK Narrow", 60, 1},
+      {"Madrid", 40.4168, -3.7038, "EU/UK Narrow", 60, 1},
+      {"Lisbon", 38.7223, -9.1393, "Portugal 868", 0, 1},
+      {"Amsterdam", 52.3676, 4.9041, "Netherlands", 60, 1},
+      {"Maastricht", 50.8514, 5.6910, "NL Limburg", 60, 1},
+      {"Antwerp", 51.2194, 4.4025, "EU/UK Narrow", 60, 1},
+      {"Zurich", 47.3769, 8.5417, "Switzerland", 60, 1},
+      {"Prague", 50.0755, 14.4378, "Czech Republic", 60, 1},
+      {"Budapest", 47.4979, 19.0402, "Hungary", 60, 1},
+      {"Bratislava", 48.1486, 17.1077, "Slovakia", 60, 1},
+      {"Kosice", 48.7164, 21.2611, "Slovakia", 60, 1},
+      {"Miskolc", 48.1035, 20.7784, "Hungary", 60, 1},
+      {"London", 51.5074, -0.1278, "EU/UK Narrow", 0, 1},
+      {"Dublin", 53.3498, -6.2603, "EU/UK Narrow", 0, 1},
+      {"Helsinki", 60.1699, 24.9384, "EU/UK Narrow", 120, 1},
+      {"Athens", 37.9838, 23.7275, "EU/UK Narrow", 120, 1},
+      {"Kyiv", 50.4501, 30.5234, "EU/UK Narrow", 120, 1},
+      {"Berlin", 52.5200, 13.4050, "EU/UK Narrow", 60, 1},
+      {"Stockholm", 59.3293, 18.0686, "EU/UK Narrow", 60, 1},
+      {"New York", 40.7128, -74.0060, "USA", -300, 2},
+      {"Chicago", 41.8781, -87.6298, "USA", -360, 2},
+      {"Denver", 39.7392, -104.9903, "USA", -420, 2},
+      {"Phoenix", 33.4484, -112.0740, "USA", -420, 0},
+      {"Los Angeles", 34.0522, -118.2437, "USA", -480, 2},
+      {"Anchorage", 61.2181, -149.9003, "USA", -540, 2},
+      {"Honolulu", 21.3069, -157.8583, "USA", -600, 0},
+      {"Vancouver", 49.2827, -123.1207, "Canada", -480, 2},
+      {"Calgary", 51.0447, -114.0719, "Canada", -420, 2},
+      {"Regina", 50.4452, -104.6189, "Canada", -360, 0},
+      {"Winnipeg", 49.8951, -97.1384, "Canada", -360, 2},
+      {"Toronto", 43.6532, -79.3832, "Canada", -300, 2},
+      {"Montreal", 45.5017, -73.5673, "Canada", -300, 2},
+      {"Halifax", 44.6488, -63.5752, "Canada", -240, 2},
+      {"St. John's", 47.5615, -52.7126, "Canada", -210, 2},
+      {"San Jose (Costa Rica)", 9.9281, -84.0907, "Costa Rica", -360, 0},
+      {"Sao Paulo", -23.5505, -46.6333, "Brazil", -180, 0},
+      {"Sydney", -33.8688, 151.2093, "Australia", 600, 3},
+      {"Melbourne", -37.8136, 144.9631, "Australia", 600, 3},
+      {"Brisbane", -27.4698, 153.0251, "Australia QLD", 600, 0},
+      {"Perth", -31.9505, 115.8605, "Australia SA WA", 480, 0},
+      {"Adelaide", -34.9285, 138.6007, "Australia SA WA", 570, 3},
+      {"Darwin", -12.4634, 130.8456, "Australia", 570, 0},
+      {"Auckland", -36.8485, 174.7633, "New Zealand", 720, 4},
+      {"Gisborne", -38.6623, 178.0176, "NZ Gisborne", 720, 4},
+      {"Bangkok", 13.7563, 100.5018, "Thailand", 420, 0},
+      {"Hanoi", 21.0278, 105.8342, "Vietnam Narrow", 420, 0},
+  };
+  for (const Case& c : cases) {
+    const int i = places::guess(c.lat, c.lon);
+    if (i < 0) { printf("    no place for %s\n", c.city); CHECK(i >= 0); continue; }
+    const places::Place& p = places::at(i);
+    const bool ok = !strcmp(RADIO_PRESETS[p.preset].name, c.preset) && p.offsetMinutes == c.offset && p.dstRule == c.dst;
+    if (!ok) printf("    %s -> %s (%s, %d, rule %d)\n", c.city, p.en, RADIO_PRESETS[p.preset].name, p.offsetMinutes, p.dstRule);
+    CHECK(ok);
+  }
+  CHECK_EQ(places::guess(30.0, -40.0), -1);                // the middle of the Atlantic
+  CHECK_EQ(places::guess(35.6762, 139.6503), -1);          // Tokyo: no preset there in the table
+  // The list to choose from: each name once
+  CHECK(places::listCount() < places::count());
+  for (int k = 0; k < places::listCount(); k++) {
+    for (int j = 0; j < k; j++) CHECK(strcmp(places::at(places::listAt(k)).en, places::at(places::listAt(j)).en) != 0);
+  }
+  for (int i = 0; i < places::count(); i++) CHECK(places::at(i).preset < RADIO_PRESET_COUNT);
+}
+
+TEST(tutorial_steps_follow_the_keys) {
+  auto key = [](KeyCode c, char ch = 0, uint8_t mods = 0) { KeyEvent e; e.code = c; e.ch = ch; e.mods = mods; return e; };
+  Tutorial t;
+  CHECK(!t.active());
+  CHECK(t.before(key(KeyCode::Enter), key(KeyCode::Enter)) == Tutorial::Result::PASS);   // not running: nothing
+  t.start();
+  // A card to read keeps every key; Enter goes on
+  CHECK(t.before(key(KeyCode::Char, 'x'), key(KeyCode::Char, 'x')) == Tutorial::Result::KEEP);
+  CHECK_EQ(t.step(), 0);
+  CHECK(t.before(key(KeyCode::Enter), key(KeyCode::Enter)) == Tutorial::Result::KEEP);
+  CHECK_EQ(t.step(), 1);
+  // A "do" card lets keys through and moves on with its own: "/" seen as Right
+  CHECK(t.before(key(KeyCode::Char, '.'), key(KeyCode::Down)) == Tutorial::Result::PASS);
+  t.after(key(KeyCode::Char, '.'), key(KeyCode::Down));
+  CHECK_EQ(t.step(), 1);                                    // the wrong key: still there
+  CHECK(t.before(key(KeyCode::Char, '/'), key(KeyCode::Right)) == Tutorial::Result::PASS);
+  t.after(key(KeyCode::Char, '/'), key(KeyCode::Right));
+  CHECK_EQ(t.step(), 2);
+  // Through to Fn+H: H alone does not count
+  while (t.step() < 8) {
+    const Tutorial::Step& s = t.current();
+    KeyEvent k = key(s.code, s.ch, s.fn ? MOD_FN : 0);
+    t.before(k, k);
+    t.after(k, k);
+  }
+  CHECK(t.current().fn && t.current().ch == 'h');
+  t.before(key(KeyCode::Char, 'h'), key(KeyCode::Char, 'h'));
+  t.after(key(KeyCode::Char, 'h'), key(KeyCode::Char, 'h'));
+  CHECK_EQ(t.step(), 8);
+  t.before(key(KeyCode::Char, 'h', MOD_FN), key(KeyCode::Char, 'h', MOD_FN));
+  t.after(key(KeyCode::Char, 'h', MOD_FN), key(KeyCode::Char, 'h', MOD_FN));
+  CHECK_EQ(t.step(), 9);
+  // Fn+Q leaves
+  CHECK(t.before(key(KeyCode::Char, 'q', MOD_FN), key(KeyCode::Char, 'q', MOD_FN)) == Tutorial::Result::KEEP);
+  CHECK(!t.active());
+  // To the end: the last Enter finishes
+  t.start();
+  int guard = 0;
+  while (t.active() && guard++ < 50) {
+    const Tutorial::Step& s = t.current();
+    KeyEvent k = key(s.code, s.ch, s.fn ? MOD_FN : 0);
+    t.before(k, k);
+    t.after(k, k);
+  }
+  CHECK(!t.active());
+  CHECK(guard == Tutorial::count());
+  // Every card's lines fit the width: 38 characters (UTF-8 accents count once)
+  for (int i = 0; i < Tutorial::count(); i++) {
+    Tutorial u;
+    u.start();
+    for (int k = 0; k < i; k++) {
+      const Tutorial::Step& s = u.current();
+      KeyEvent e = key(s.code, s.ch, s.fn ? MOD_FN : 0);
+      u.before(e, e);
+      u.after(e, e);
+    }
+    for (int lang = 0; lang < 2; lang++) {
+      for (int l = 0; l < 2; l++) {
+        const char* text = lang ? u.current().fr[l] : u.current().en[l];
+        int chars = 0;
+        for (const char* c = text; *c; c++) chars += (*c & 0xC0) != 0x80;
+        if (chars > 38) printf("    card %d line %d: %d characters\n", i, l, chars);
+        CHECK(chars <= 38);
+      }
+    }
+  }
+}
+
+TEST(quick_replies_expand_variables) {
+  TemplateContext c;
+  c.hasPos = true;
+  c.lat = 48.8566;
+  c.lon = 2.3522;
+  c.otherHasPos = true;
+  c.otherLat = 48.8656;                      // 1 km north
+  c.otherLon = 2.3522;
+  c.batteryPercent = 82;
+  c.unixTime = 1700000000;                   // 22:13:20 UTC
+  c.utcOffsetMinutes = 60;
+  c.name = "Reca";
+  char out[120];
+  QuickReplies::expand("{name}: {batt} at {time}, {eta} away", c, out, sizeof(out));
+  CHECK(!strcmp(out, "Reca: 82% at 23:13, 12 min away"));
+  QuickReplies::expand("here {pos}", c, out, sizeof(out));
+  CHECK(!strncmp(out, "here geo:48.8566", 16));
+  TemplateContext none;
+  QuickReplies::expand("{pos} {batt} {time} {eta} {name} {other} {", none, out, sizeof(out));
+  CHECK(!strcmp(out, "? ? ? ? ? {other} {"));
+  QuickReplies::expand("{batt}{batt}{batt}", c, out, 6);   // never past the buffer
+  CHECK_EQ(strlen(out), 5u);
+}
+
+TEST(quick_replies_user_templates_persist) {
+  MemoryStorage disk;
+  QuickReplies q;
+  q.begin(&disk);
+  const int builtin = QuickReplies::builtinCount();
+  CHECK_EQ(q.count(), builtin);
+  CHECK(!q.add("   "));
+  CHECK(q.add("At the car park in {eta}"));
+  CHECK(q.add("Second"));
+  QuickReplies again;
+  again.begin(&disk);
+  CHECK_EQ(again.count(), builtin + 2);
+  CHECK(again.isUser(builtin) && !again.isUser(0));
+  CHECK(!strcmp(again.at(builtin), "At the car park in {eta}"));
+  CHECK(again.removeUser(0));
+  CHECK(!strcmp(again.at(builtin), "Second"));
+  CHECK(!again.removeUser(5));
+  for (int i = 0; i < QuickReplies::MAX_USER - 1; i++) CHECK(again.add("t"));
+  CHECK(!again.add("one too many"));
+}
+
+TEST(reactions_parse_and_format) {
+  char target[40], out[60];
+  CHECK_EQ(Reactions::parse("+1", target, sizeof(target)), 0);
+  CHECK_EQ(target[0], 0);
+  CHECK_EQ(Reactions::parse("<3 @[Alice B]", target, sizeof(target)), 1);
+  CHECK(!strcmp(target, "Alice B"));
+  CHECK_EQ(Reactions::parse("lol @[Bob]", target, sizeof(target)), 3);
+  CHECK_EQ(Reactions::parse("ok then", target, sizeof(target)), -1);
+  CHECK_EQ(Reactions::parse("okay", target, sizeof(target)), -1);
+  CHECK_EQ(Reactions::parse("+1 @[Bob] really", target, sizeof(target)), -1);
+  CHECK_EQ(Reactions::parse("+1 @[]", target, sizeof(target)), -1);
+  CHECK_EQ(Reactions::parse("+12", target, sizeof(target)), -1);
+  Reactions::format(1, "Alice", out, sizeof(out));
+  CHECK(!strcmp(out, "<3 @[Alice]"));
+  Reactions::format(2, "", out, sizeof(out));
+  CHECK(!strcmp(out, "ok"));
 }
 
 int main(int argc, char** argv) {

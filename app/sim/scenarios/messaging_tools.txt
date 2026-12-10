@@ -1,0 +1,109 @@
+# Messaging pack A1: echo receipts (RADIO-13), airtime cost while typing (MESSAGING-18), shortening (MESSAGING-19),
+# IRC-style commands (MESSAGING-15), dice / coins / polls (MESSAGING-23).
+name Raphael
+time 1793541600
+contact Bob 1 fav
+contact Alice 2
+rxch Public Alice anyone around?
+wait 3000
+
+key m
+key enter
+expect-screen Public
+shot a00_empty_compose
+type Hello mesh, testing the echo receipts
+shot a01_airtime_cost
+key enter
+wait 500
+expect-last Public channel Hello mesh, testing the echo receipts
+
+# --- Echo receipts: three repeaters heard relaying it; counted once the echoes stop (3 s)
+echo 3
+wait 1000
+expect-echo Public 0
+wait 3000
+expect-echo Public 3
+shot a02_echo_receipt
+
+# --- Shorten with Tab
+type See you tomorrow because the repeater is down, please check
+key tab
+shot a03_shortened
+key enter
+wait 500
+expect-last Public channel Cu tmrw bc the rpt is down, pls check
+
+# --- Commands
+type /me waves at everyone
+key enter
+wait 500
+expect-last Public channel * waves at everyone
+type /roll 2d6
+key enter
+wait 500
+expect-last Public channel [dice] 2d6: *
+type /flip
+key enter
+wait 500
+expect-last Public channel [coin] *
+type /poll Lunch where? pizza | sushi | kebab
+key enter
+wait 500
+expect-last Public channel [poll] Lunch where? 1) pizza 2) sushi 3) kebab - reply with a number
+rxch Public Alice 2
+rxch Public Bob 1
+rxch Public Alice 3
+wait 500
+shot a04_actions_dice_poll
+type 3
+key enter
+wait 500
+shot a05_poll_counted
+key fn+;
+key fn+;*4
+shot a05b_poll_tally
+key fn+;*3
+shot a05c_action_dice
+key fn+.*8
+
+# --- Commands that do not send on this channel
+type /who
+key enter
+wait 200
+shot a06_who
+wait 4500
+type /msg Bob ping from the channel
+key enter
+wait 500
+expect-last Bob sent ping from the channel
+type /dance
+key enter
+wait 200
+shot a07_unknown
+wait 3500
+key bksp*10
+type /roll 30d6
+key enter
+wait 200
+shot a08_bad_usage
+wait 3500
+key bksp*20
+type /join #toulouse
+key enter
+wait 500
+expect-convs 3
+type //slash at the start
+key enter
+wait 500
+expect-last Public channel /slash at the start
+type /nick Raph
+key enter
+wait 200
+expect-setting name Raph
+
+# --- French
+lang fr
+type Bonjour, demain avec quelqu'un
+shot a09_fr_compose
+key tab
+shot a10_fr_shortened

@@ -12,6 +12,8 @@ public:
   void show(const ResolvedRoute* route) { _route = route; }
   void draw(MapCanvas& canvas) override;
   bool bounds(geo::Bounds& out) const override;
+  // MAP-8: the other contacts are not drawn under a route; its points carry their names, once each
+  bool hidesContacts() const override { return true; }
 
 private:
   const ResolvedRoute* _route = nullptr;

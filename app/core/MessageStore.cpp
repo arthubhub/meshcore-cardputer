@@ -179,6 +179,37 @@ bool MessageStore::update(const ConvKey& k, uint32_t seq, const StoredMsg& m) {
   return _st->write(path, slotOffset(seq), &m, sizeof(m));
 }
 
+int MessageStore::eraseOlderThan(const ConvKey& k, uint32_t cutoffUnix, int budget, uint32_t& cursor,
+                                 uint32_t& nextTs) {
+  nextTs = 0;
+  ConvMeta* c = findMut(k);
+  if (!c || budget <= 0) return 0;
+  static constexpr uint32_t VALID_UNIX = 1600000000;   // before: no clock when it was written, never erased
+  const uint32_t oldest = c->total - total(k);
+  if (cursor < oldest || cursor > c->total) cursor = oldest;   // overwritten meanwhile, or another conversation
+  int erasedCount = 0, reads = 0;
+  for (; cursor < c->total && erasedCount < budget && reads < budget * 4; cursor++) {
+    StoredMsg m;
+    reads++;
+    if (!read(k, cursor, m) || erased(m) || m.ts < VALID_UNIX) continue;
+    if (m.ts >= cutoffUnix) {                 // newer ones follow: this one is next
+      nextTs = m.ts;
+      break;
+    }
+    StoredMsg blank;                          // date, direction and state stay; the words and the route go
+    blank.ts = m.ts;
+    blank.outgoing = m.outgoing;
+    blank.state = m.state;
+    if (!update(k, cursor, blank)) break;
+    erasedCount++;
+    if (cursor + 1 == c->total) {             // the newest one: its preview goes too
+      c->last[0] = 0;
+      _dirty = true;
+    }
+  }
+  return erasedCount;
+}
+
 uint32_t MessageStore::total(const ConvKey& k) {
   const ConvMeta* c = find(k);
   if (!c) return 0;

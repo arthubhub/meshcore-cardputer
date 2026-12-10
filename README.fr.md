@@ -12,11 +12,18 @@ le trajet d'un message reçu, le tout sans téléphone.
 
 Si vous préférez l'application MeshCore officielle, la même image contient aussi le firmware companion
 d'origine. Passer en « mode téléphone » ne demande qu'une entrée de menu, et trois appuis sur **esc**
-vous ramènent au mode clavier. Les deux modes partagent la même identité radio : pour le reste du réseau,
+vous ramènent au mode clavier (si le clavier ne répondait plus, taper `boot standalone` dans un terminal série fait
+de même). Les deux modes partagent la même identité radio : pour le reste du réseau,
 il s'agit d'un seul et même nœud.
 
 L'interface est en anglais par défaut ; le français se choisit en un réglage
 (*Settings → Language / Langue*).
+
+**Premier démarrage.** Un Cardputer neuf demande sa langue, trouve où il est grâce au GPS (ou te laisse choisir ta
+zone dans une liste) et propose le réglage radio légal, le fuseau horaire et l'heure d'été de cet endroit ; tu les
+vérifies et les changes, tu tapes ton nom, et tu peux suivre une visite des touches de deux minutes. Les deux
+reviennent par *Réglages → Configuration de départ* et *Réglages → Visite des touches*. Demande aux gens autour de toi
+quel réglage radio ils utilisent : la proposition n'est qu'un point de départ.
 
 **Se déplacer.** L'écran d'accueil est un tableau de bord suivi d'une page par partie du Cardputer (messages,
 contacts, GPS, carte, routeurs proches, journal radio, réglages) : **,** et **/** passent d'une page à l'autre,
@@ -44,6 +51,40 @@ fréquence personnalisée en sort (la portée sera faible).
 seulement, préserve la vision de nuit) et Ambre. Vous pouvez ajouter les vôtres : un petit fichier texte de couleurs dans
 un dossier `themes` de la carte microSD ([docs/themes](docs/themes/README.md) explique le format, en anglais, avec deux
 exemples).
+
+**Pratique en conversation.** Sous vos messages de canal, *envoyé · 3 rel.* indique combien de routeurs ont été
+entendus le relayer (sans trafic radio en plus). Pendant la saisie, la droite de la ligne montre le temps d'émission du
+message. **Tab** raccourcit un long message (demain → dem1). Les commandes commencent par **/** : `/me salue`,
+`/msg Bob salut`, `/join #rando`, `/leave`, `/who`, `/nick NouveauNom`, `/roll 2d6`, `/flip`, `/poll Midi ? pizza | sushi`
+(les réponses sont comptées sous le sondage) ; `/help` les liste, `//` envoie un texte qui commence par une barre.
+
+**Répondre en une touche.** Sélectionnez un message (**Fn+;**) et appuyez sur **1** à **4** pour répondre *+1*, *<3*,
+*ok* ou *lol* : la réaction s'affiche en petite pastille sous ce message (l'application du téléphone voit un court
+message ordinaire). `/q` ouvre des réponses toutes prêtes qui se remplissent seules : *J'arrive, dans 12 min environ*
+utilise la distance jusqu'au contact, *Je suis ici* votre position, *Tout va bien à 15:00, batterie 82%* l'heure et la
+batterie. Ajoutez les vôtres avec `/q+ texte` (avec `{pos}`, `{batt}`, `{time}`, `{eta}`, `{name}`) et retirez-les avec
+`/q- numéro`. `/meet près de la fontaine` envoie un point de rendez-vous à votre position GPS ; ouvrez un point de
+rendez-vous (ou tout message avec une position) pour voir à quelle distance il est, dans quelle direction, et le temps de
+marche. `/expire 24h` efface les messages d'une conversation de ce Cardputer au bout de 24 heures (aussi `30m`, `1h`,
+`7d` ; `/expire off` les garde à nouveau) ; le titre affiche alors *(24h)*. Ils ne sont effacés qu'ici, pas sur
+l'appareil de l'autre personne.
+
+**Heure, soleil et lieu.** L'horloge passe seule à l'heure d'été (*Réglages → Heure d'été* : Europe, Amérique du
+Nord ou non ; le fuseau horaire est votre heure d'hiver). L'écran GPS (en descendant) donne le lever et le coucher du
+soleil du jour, et l'écart entre le nord d'une boussole magnétique et le vrai nord. *Réglages → Précision* arrondit
+toutes les positions que vous envoyez (annonces, `/meet`, « envoyer ma position ») à environ 100 m ou 1 km. La page
+*Routeurs proches* montre le nœud le plus lointain entendu en direct aujourd'hui, et un bandeau salue chaque nouveau record
+de distance.
+
+**Autour de vous.** `/geo` rejoint le canal de votre zone (son nom est le geohash de la zone, par exemple `#u09tv`,
+environ 5 km de côté ; `/geo 4` pour environ 30 km, `/geo 6` pour environ 1 km) : toute personne proche, y compris
+avec l'application du téléphone, peut le rejoindre. *Réglages → Partage auto* envoie votre position toutes les 15,
+30 ou 60 minutes quand vous bougez (jamais à l'arrêt). Dans le détail d'un message, **M** le joue en morse.
+
+**De l'aide partout.** **Fn+H** sur n'importe quel écran liste ses touches. Sur la carte du trajet d'un message,
+seuls les points du trajet sont dessinés, chacun avec son nom : le trajet reste lisible sur un réseau chargé. Quand la
+batterie est vide, le Cardputer enregistre tout et se met en veille avant de risquer de perdre des données ; le
+recharger, puis appuyer sur le bouton latéral.
 
 Le **mode silencieux** (*Réglages → Mode silencieux*) garde le Cardputer allumé sans rallumer l'écran : *pour moi*
 ne le rallume que pour les messages privés et ceux qui vous taguent, *oui* ne le rallume jamais et ne sonne plus. Les

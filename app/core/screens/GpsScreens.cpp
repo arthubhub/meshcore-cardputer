@@ -1,12 +1,13 @@
 #include "GpsScreens.h"
+#include "../drivers/MagneticModel.h"
+#include "../drivers/SunTimes.h"
+#include "../drivers/TimeZone.h"
 #include "../Geo.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 using namespace theme;
-
-namespace {
 
 // The number and its unit apart: the unit is written in the normal font (VALIDATION-4: doubled in bold, "m" became a
 // solid block)
@@ -15,6 +16,8 @@ void formatDistance(double m, char* value, size_t n, const char** unit) {
   else if (m < 10000) { snprintf(value, n, "%.2f", m / 1000); *unit = "km"; }
   else { snprintf(value, n, "%.1f", m / 1000); *unit = "km"; }
 }
+
+namespace {
 
 void formatCoord(double v, bool lat, char* out, size_t n) {
   char hemi = lat ? (v >= 0 ? 'N' : 'S') : (v >= 0 ? 'E' : 'O');
@@ -41,6 +44,13 @@ bool GpsScreen::onKey(App& app, const KeyEvent& e) {
     app.push(&_compass);
     return true;
   }
+  if (e.code == KeyCode::Up || e.code == KeyCode::Down) {
+    const int maxTop = ROWS - LIST_VISIBLE_ROWS;
+    _top += e.code == KeyCode::Down ? 1 : -1;
+    if (_top < 0) _top = 0;
+    if (_top > maxTop) _top = maxTop;
+    return true;
+  }
   if (e.is('r')) {
     if (_confirm.check(app, 0, tr("Cold-restart the GPS?", "Redémarrer le GPS à froid ?"))) {
       gps.coldRestart();
@@ -59,10 +69,11 @@ bool GpsScreen::tick(App& app) {
 void GpsScreen::draw(App& app, lgfx::LovyanGFX& g) {
   GpsService& gps = *app.services().gps;
   const GpsState& s = gps.state();
-  const int tz = app.services().settings->get().utcOffsetMinutes;
-  char v[8][40];
-  const char* labels[8] = {tr("Status", "État"), "Latitude", "Longitude", "Altitude", "HDOP", tr("Speed", "Vitesse"),
-                           tr("GPS time", "Heure GPS"), tr("Last fix", "Dernier fix")};
+  const int tz = localOffsetMinutes(app.services().settings->get(), s.utcUnix);
+  char v[ROWS][40];
+  const char* labels[ROWS] = {tr("Status", "État"), "Latitude", "Longitude", "Altitude", "HDOP", tr("Speed", "Vitesse"),
+                              tr("GPS time", "Heure GPS"), tr("Last fix", "Dernier fix"), tr("Sunrise/set", "Lever/couch."),
+                              tr("Magnetic N.", "Nord magn.")};
   uint16_t stateColor = DIM;
   if (!gps.present()) {
     snprintf(v[0], 40, "%s", tr("no data from the module", "aucun signal du module"));
@@ -110,9 +121,31 @@ void GpsScreen::draw(App& app, lgfx::LovyanGFX& g) {
   } else {
     snprintf(v[7], 40, "%s", tr("module silent", "module muet"));
   }
-  for (int i = 0; i < 8; i++) {
-    drawListRow(g, CONTENT_Y + 1 + i * LINE_H, labels[i], v[i], false, i == 0 ? stateColor : FG, true);
+  // MAP-18: the day's sunrise and sunset, and how far a magnetic compass points from true north
+  const DeviceStatus st = app.services().sys->status();
+  const uint32_t now = st.unixTime;
+  if (st.hasPosition && now > 1600000000u) {
+    const SunDay d = SunTimes::forDay(st.lat, st.lon, now + tz * 60);   // the local day
+    char rise[8], set[8];
+    if (d.kind == SunDay::ALWAYS_UP) snprintf(v[8], 40, "%s", tr("midnight sun", "soleil de minuit"));
+    else if (d.kind == SunDay::ALWAYS_DOWN) snprintf(v[8], 40, "%s", tr("polar night", "nuit polaire"));
+    else {
+      formatClock(d.sunrise, localOffsetMinutes(app.services().settings->get(), d.sunrise), rise, sizeof(rise));
+      formatClock(d.sunset, localOffsetMinutes(app.services().settings->get(), d.sunset), set, sizeof(set));
+      snprintf(v[8], 40, "%s - %s", rise, set);
+    }
+    const double decl = magnetic::declination(st.lat, st.lon, magnetic::decimalYear(now));
+    snprintf(v[9], 40, "%.1f\xC2\xB0 %s%s", fabs(decl), decl >= 0 ? "E" : (i18n::french() ? "O" : "W"),
+             magnetic::valid(magnetic::decimalYear(now)) ? "" : " (?)");
+  } else {
+    snprintf(v[8], 40, "%s", st.hasPosition ? tr("needs the time", "il faut l'heure") : tr("needs a position", "il faut une position"));
+    strcpy(v[9], "-");
   }
+  for (int r = 0; r < LIST_VISIBLE_ROWS && _top + r < ROWS; r++) {
+    const int i = _top + r;
+    drawListRow(g, CONTENT_Y + 1 + r * LINE_H, labels[i], v[i], false, i == 0 ? stateColor : FG, true);
+  }
+  drawScrollbar(g, _top, LIST_VISIBLE_ROWS, ROWS);
 }
 
 // =============================================================== CompassScreen

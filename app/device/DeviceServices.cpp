@@ -42,7 +42,8 @@ static uint32_t align4(uint32_t v) { return (v + 3) & ~3u; }
 void DeviceSettings::load() {
   File f = cpadv::dataFs().openIfExists(SETTINGS_PATH);
   if (!f) {
-    CPLOG_I("SET", "settings: no file, using defaults");
+    CPLOG_I("SET", "settings: no file, using defaults (first start: the setup opens)");
+    _s.setupDone = 0;
     return;
   }
   uint8_t buf[sizeof(SettingsFile) + 64] = {};
@@ -55,12 +56,14 @@ void DeviceSettings::load() {
   memcpy(&size, buf + 6, 2);
   uint32_t csOff = align4(8 + size), cs = 0;
   if (n < csOff + 4 || magic != SETTINGS_MAGIC || version != SETTINGS_VERSION || size > sizeof(UiSettings)) {
-    CPLOG_I("SET", "settings: file invalid, using defaults");
+    CPLOG_I("SET", "settings: file invalid, using defaults (the setup opens)");
+    _s.setupDone = 0;
     return;
   }
   memcpy(&cs, buf + csOff, 4);
   if (cs != checksum(buf + 8, size)) {
-    CPLOG_I("SET", "settings: checksum mismatch, using defaults");
+    CPLOG_I("SET", "settings: checksum mismatch, using defaults (the setup opens)");
+    _s.setupDone = 0;
     return;
   }
   UiSettings s;                  // defaults for fields the file does not have yet

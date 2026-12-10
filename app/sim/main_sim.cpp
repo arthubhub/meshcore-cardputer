@@ -53,18 +53,29 @@
 //   dual on|off                    the companion firmware is installed next to this one (dual-boot image)
 //   expect-companion-boots <n>     number of "restart in phone mode" requests
 //   time <unix>                    set the wall clock (UTC)
+//   firstboot                      a new Cardputer: no settings yet, the first-start setup opens (UX-1)
+//   expect-tour <step>             the step of the tour (1-based), 0: not running (UX-18)
 //   shot <name>                    write <output_dir>/<name>.png
 //   expect-screen <title>          fail (exit 1) if the current screen title differs
 //   expect-unread <n>              fail if the unread counter differs
-//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme (tz in minutes, bools 0/1)
+//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur|autoshare|setup (tz in minutes, bools 0/1)
 //   expect-convs <n>               number of conversations
 //   expect-msgs <conv> <n>         number of stored messages in a conversation (by name)
 //   expect-last <conv> <state> [text...]  state of the newest message: received|pending|sent|delivered|failed|channel
+//                                  (a text ending in * only checks the start)
 //   expect-contacts <n>            number of contacts
 //   contacts-max <n>               most contacts kept (100 on the Cardputer)
 //   expect-has-contact <name> 0|1  whether a contact is in the list
 //   expect-sounds <n>              number of notification sounds played so far
+//   expect-echo <conv> <n>         repeaters counted for the newest message of a conversation (echo receipts)
+//   echo <n>                       our last channel message heard back through n repeaters (echo receipts)
 //   expect-tracer <nodes> [links]  what the live packet tracer holds
+//   expect-timer <conv> <seconds>  the disappearing-messages timer of a conversation (0: none)
+//   expect-beeps <n>               beeps played so far (Morse)
+//   expect-clock <hh:mm>           the local time shown in the top bar (time zone and summer time)
+//   expect-advert-at <lat> <lon>   the position of the last advert sent (3 decimals; blurred location)
+//   expect-record direct|mesh <name> <metres>   the farthest node heard (all time), metres within 1 %
+//   expect-erased <conv> <n>       messages of a conversation whose text the timer erased
 //   themes <dir>                   read the theme files (*.txt) of <dir> as if on the SD card (custom themes)
 //   theme <name>                   choose a theme without going through the settings
 //   expect-theme <name>            the theme applied to the screen
@@ -84,6 +95,7 @@
 #include "../core/App.h"
 #include "../core/drivers/RadioConfig.h"
 #include "../core/screens/HomeScreen.h"
+#include "../core/screens/SetupScreen.h"
 #include "../core/screens/TracerScreen.h"
 #include "../core/screens/SettingsScreens.h"
 #include "../core/screens/MessagingScreens.h"
@@ -93,6 +105,9 @@
 #include "../core/screens/PacketsScreen.h"
 #include "../core/screens/RouteScreen.h"
 #include "../core/DemoGps.h"
+#include "../core/drivers/TimeZone.h"
+#include "../core/drivers/KeyNames.h"
+#include "../core/drivers/DistanceRecords.h"
 #include "../core/KeyMatrix.h"
 #include "SimServices.h"
 #include "PngWriter.h"
@@ -134,40 +149,7 @@ static std::vector<uint8_t> hexBytes(const std::string& hex) {
   return out;
 }
 
-static bool parseKey(std::string k, KeyEvent& e) {
-  e = KeyEvent();
-  for (;;) {
-    if (k.rfind("fn+", 0) == 0 && k.size() > 3) { e.mods |= MOD_FN; k = k.substr(3); }
-    else if (k.rfind("shift+", 0) == 0 && k.size() > 6) { e.mods |= MOD_SHIFT; k = k.substr(6); }
-    else if (k.rfind("ctrl+", 0) == 0 && k.size() > 5) { e.mods |= MOD_CTRL; k = k.substr(5); }
-    else if (k.rfind("alt+", 0) == 0 && k.size() > 4) { e.mods |= MOD_ALT; k = k.substr(4); }
-    else break;
-  }
-  if (k == "enter") e.code = KeyCode::Enter;
-  else if (k == "esc") e.code = KeyCode::Esc;
-  else if (k == "bksp") e.code = KeyCode::Backspace;
-  else if (k == "tab") e.code = KeyCode::Tab;
-  else if (k == "up") e.code = KeyCode::Up;
-  else if (k == "down") e.code = KeyCode::Down;
-  else if (k == "left") e.code = KeyCode::Left;
-  else if (k == "right") e.code = KeyCode::Right;
-  else if (k == "space") { e.code = KeyCode::Char; e.ch = ' '; }
-  else if (k.size() == 1) {
-    e.code = KeyCode::Char;
-    e.ch = k[0];
-    // Same translation as the hardware driver: Fn + arrow-printed keys = arrows, Fn + ` = Esc
-    if (e.mods & MOD_FN) {
-      KeyEvent n = toNavigation(e);
-      n.mods = e.mods;
-      e = n;
-    } else if ((e.mods & MOD_SHIFT) && e.ch >= 'a' && e.ch <= 'z') {
-      e.ch -= 32;
-    }
-  } else {
-    return false;
-  }
-  return true;
-}
+static bool parseKey(const std::string& k, KeyEvent& e) { return parseKeyName(k.c_str(), e); }
 
 static std::string rest(std::istringstream& in) {
   std::string r;
@@ -242,6 +224,8 @@ int main(int argc, char** argv) {
   home.addSection(NavSection("Packet tracer", "Traceur radio", 't', NavIcon::TRACER, &tracerScreen,
                              HomeScreen::defaultSummary(NavIcon::TRACER)));   // as app/device/main.cpp
   app.begin(&home);
+  SetupScreen setupScreen(textInput);
+  app.setSetupScreen(&setupScreen);
 
   HwRig hw(sys);
   const char* simHw = getenv("SIM_HW");
@@ -566,6 +550,10 @@ int main(int argc, char** argv) {
       else if (field == "lang") got = s.language == LANG_FR ? "fr" : "en";
       else if (field == "pathbytes") got = std::to_string(s.pathHashBytes);
       else if (field == "region") got = s.region;
+      else if (field == "dst") got = std::to_string((int)s.dstRule);
+      else if (field == "blur") got = std::to_string((int)s.positionBlur);
+      else if (field == "autoshare") got = std::to_string((int)s.autoAdvertMin);
+      else if (field == "setup") got = std::to_string((int)s.setupDone);
       else got = "<unknown field>";
       if (want != got) { fprintf(stderr, "line %d: FAIL setting %s expected '%s', got '%s'\n", lineNo, field.c_str(), want.c_str(), got.c_str()); g_failures++; }
     } else if (cmd == "expect-convs") {
@@ -609,6 +597,14 @@ int main(int argc, char** argv) {
     } else if (cmd == "expect-nearby") {
       int want = 0; ls >> want;
       if (want != mesh.discovery().count()) { fprintf(stderr, "line %d: FAIL expected %d nearby repeaters, got %d\n", lineNo, want, mesh.discovery().count()); g_failures++; }
+    } else if (cmd == "expect-echo") {
+      std::string conv; int want = 0; ls >> conv >> want;
+      StoredMsg m;
+      ConvKey k = mesh.keyByName(conv);
+      const int got = k.valid() && mesh.messages().loadRecent(k, &m, 1, 0) == 1 ? (m.hops == 0xFF ? 0 : m.hops) : -1;
+      if (got != want) { fprintf(stderr, "line %d: FAIL echo of the last message in %s: expected %d repeaters, got %d\n", lineNo, conv.c_str(), want, got); g_failures++; }
+    } else if (cmd == "echo") {
+      int n = 1; ls >> n; mesh.echoLast(n); runFor(LOOP_MS);
     } else if (cmd == "expect-tracer") {
       int nodes = 0, links = -1; ls >> nodes >> links;
       TrafficTracer& t = mesh.tracer();
@@ -639,6 +635,55 @@ int main(int argc, char** argv) {
     } else if (cmd == "expect-sounds") {
       int want = 0; ls >> want;
       if (want != sys.sounds) { fprintf(stderr, "line %d: FAIL expected %d sounds, got %d\n", lineNo, want, sys.sounds); g_failures++; }
+    } else if (cmd == "firstboot") {
+      settings.s = UiSettings();
+      settings.s.setupDone = 0;
+      i18n::set(settings.s.language);
+      app.begin(&home);
+      app.startSetup();
+      runFor(LOOP_MS);
+    } else if (cmd == "expect-tour") {
+      int want = 0; ls >> want;
+      const int got = app.tutorialActive() ? app.tutorialStep() + 1 : 0;
+      if (got != want) { fprintf(stderr, "line %d: FAIL tour step expected %d, got %d\n", lineNo, want, got); g_failures++; }
+    } else if (cmd == "expect-beeps") {
+      int want = 0; ls >> want;
+      if (want != sys.beeps) { fprintf(stderr, "line %d: FAIL expected %d beeps, got %d\n", lineNo, want, sys.beeps); g_failures++; }
+    } else if (cmd == "expect-clock") {
+      std::string want; ls >> want;
+      const uint32_t u = sys.status().unixTime;
+      char got[12];
+      formatClock(u, localOffsetMinutes(settings.get(), u), got, sizeof(got));
+      if (want != got) { fprintf(stderr, "line %d: FAIL clock expected %s, got %s\n", lineNo, want.c_str(), got); g_failures++; }
+    } else if (cmd == "expect-advert-at") {
+      double la = 0, lo = 0; ls >> la >> lo;
+      if (fabs(mesh.lastAdvertLat - la) > 0.0005 || fabs(mesh.lastAdvertLon - lo) > 0.0005) {
+        fprintf(stderr, "line %d: FAIL last advert at %.5f, %.5f, expected %.5f, %.5f\n", lineNo, mesh.lastAdvertLat, mesh.lastAdvertLon, la, lo);
+        g_failures++;
+      }
+    } else if (cmd == "expect-record") {
+      std::string kind, name; double m = 0; ls >> kind >> name >> m;
+      const DistanceRecord& r = mesh.records().best(kind == "direct");
+      if (name != r.name || fabs((double)r.meters - m) > m * 0.01) {
+        fprintf(stderr, "line %d: FAIL %s record expected %s %.0f m, got '%s' %u m\n", lineNo, kind.c_str(), name.c_str(), m, r.name, (unsigned)r.meters);
+        g_failures++;
+      }
+    } else if (cmd == "expect-timer") {
+      std::string conv; long want = 0; ls >> conv >> want;
+      ConvKey k = mesh.keyByName(conv);
+      const long got = k.valid() ? (long)mesh.timers().get(k) : -1;
+      if (got != want) { fprintf(stderr, "line %d: FAIL timer of %s: expected %ld s, got %ld\n", lineNo, conv.c_str(), want, got); g_failures++; }
+    } else if (cmd == "expect-erased") {
+      std::string conv; int want = 0; ls >> conv >> want;
+      ConvKey k = mesh.keyByName(conv);
+      int got = -1;
+      if (k.valid()) {
+        got = 0;
+        StoredMsg m[MessageStore::MAX_MSGS];
+        const int n = mesh.messages().loadRecent(k, m, MessageStore::MAX_MSGS, 0);
+        for (int i = 0; i < n; i++) got += MessageStore::erased(m[i]);
+      }
+      if (got != want) { fprintf(stderr, "line %d: FAIL erased in %s: expected %d, got %d\n", lineNo, conv.c_str(), want, got); g_failures++; }
     } else if (cmd == "expect-msgs") {
       std::string conv; int want = 0; ls >> conv >> want;
       ConvKey k = mesh.keyByName(conv);
@@ -653,7 +698,10 @@ int main(int argc, char** argv) {
         fprintf(stderr, "line %d: FAIL no message in %s\n", lineNo, conv.c_str()); g_failures++;
       } else {
         std::string got = m.state < 7 ? names[m.state] : "?";
-        if (got != state || (!text.empty() && text != m.text)) {
+        // A text ending in "*" only checks the start (random results: dice, coins)
+        const bool prefix = !text.empty() && text.back() == '*';
+        const bool textOk = text.empty() || (prefix ? strncmp(m.text, text.c_str(), text.size() - 1) == 0 : text == m.text);
+        if (got != state || !textOk) {
           fprintf(stderr, "line %d: FAIL last of %s: expected %s '%s', got %s '%s'\n", lineNo, conv.c_str(), state.c_str(), text.c_str(), got.c_str(), m.text);
           g_failures++;
         }

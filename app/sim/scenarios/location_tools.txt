@@ -1,0 +1,83 @@
+# Pack B: summer time (UX-6), blurred location (SECURITY-8), sun and magnetic north (MAP-18), distance records (RADIO-18).
+# The GPS clock fix (VALIDATION-12) is covered by the unit tests (GpsLink against the fake GPS UART).
+name Raphael
+time 1782907200
+pos 48.8566 2.3522
+gps fix 9
+
+# --- Summer time: UTC+1 with the rule not chosen yet = Europe: 12:00 UTC in July shows 14:00
+expect-setting dst 255
+expect-clock 14:00
+key s
+key .*7
+shot c00_summer_time_row
+key /
+expect-setting dst 2
+expect-clock 14:00
+# the southern rules: July is their winter, no hour added
+key /
+expect-setting dst 3
+expect-clock 13:00
+key /
+expect-setting dst 4
+expect-clock 13:00
+key /
+expect-setting dst 0
+expect-clock 13:00
+key /
+expect-setting dst 1
+expect-clock 14:00
+time 1796126400
+expect-clock 13:00
+shot c01_winter
+time 1782907200
+
+# --- Blurred location: Precision about 1 km; the advert carries the centre of the 0.01 degree cell
+key .*7
+shot c02_precision_row
+key /*2
+expect-setting blur 2
+shot c03_precision_1km
+key fn+`
+key `
+key g
+key a
+expect-advert-at 48.855 2.355
+key `
+key s
+key /
+expect-setting blur 0
+key `
+key g
+key a
+expect-advert-at 48.8566 2.3522
+
+# --- Sun and magnetic north: the GPS screen scrolls to them
+key .*2
+shot c04_gps_sun_magnetic
+key `
+
+# --- Distance records: an advert with a position, heard directly, then a farther one through the mesh
+contact Hill 0 pos 48.9566 2.3522
+contact Rouen 3 repeater pos 49.4431 1.0993
+hear Hill 5
+wait 300
+shot c05_record_banner
+expect-record direct Hill 11119
+hear Rouen 3
+expect-record mesh Rouen 112054
+expect-record direct Hill 11119
+wait 5000
+key /*6
+shot c06_nearby_card
+
+# --- French
+lang fr
+key `
+key g
+key .*2
+shot c07_gps_fr
+key `
+key s
+key ;*7
+shot c08_summer_time_fr

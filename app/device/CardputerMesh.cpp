@@ -1,4 +1,9 @@
 #include "CardputerMesh.h"
+#include <helpers/AdvertDataHelpers.h>
+#include "../core/Geo.h"
+#include "../core/I18n.h"
+#include "../core/drivers/TimeZone.h"
+#include "../core/drivers/PositionBlur.h"
 #include "../core/drivers/RadioConfig.h"
 #include "../core/drivers/Mentions.h"
 #include <CpadvLog.h>
@@ -52,7 +57,8 @@ uint32_t nowUnix() { return rtc_clock.getCurrentTime(); }
 CardputerMesh::CardputerMesh(mesh::Radio& radio, mesh::RNG& rng, mesh::RTCClock& rtc, SimpleMeshTables& tables,
                              DeviceSettings& settings)
     : ArchivingChatMesh(radio, g_millis, rng, rtc, g_packets, tables), _settings(settings) {
-  _packets.setObserver(&_tracer);
+  _packets.addObserver(&_tracer);
+  _packets.addObserver(&_echoes);
 }
 
 // ================================================================ startup / persistence
@@ -64,6 +70,10 @@ void CardputerMesh::begin() {
   bootstrapRTCfromContacts();
   loadChannels();
   _store.begin(&_storage);
+  _timers.begin(&_storage);
+  _quick.begin(&_storage);
+  _records.begin(&_storage);
+  CPLOG_I("MSG", "%d conversation timer(s), %d quick reply(ies) of the user", _timers.count(), _quick.userCount());
   // Channels are listed in Messages even before their first message
   for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
     ChannelDetails ch;
@@ -371,13 +381,15 @@ bool CardputerMesh::resetPath(const ConvKey& key) {
 bool CardputerMesh::sendAdvert(bool flood, bool withPosition) {
   if (!_started) return false;
   bool pos = withPosition && _gps && _gps->state().valid;
-  mesh::Packet* pkt = pos ? createSelfAdvert(selfName(), _gps->state().lat, _gps->state().lon)
-                          : createSelfAdvert(selfName());
+  double lat = pos ? _gps->state().lat : 0, lon = pos ? _gps->state().lon : 0;
+  if (pos) PositionBlur::apply(_settings.get(), lat, lon);   // SECURITY-8
+  mesh::Packet* pkt = pos ? createSelfAdvert(selfName(), lat, lon) : createSelfAdvert(selfName());
   if (!pkt) return false;
+  if (flood) _echoes.expect(EchoTracker::Tag());   // its echoes say how far it went
   if (flood) { syncFloods(); _floods.send(*this, pkt); }
   else sendZeroHop(pkt);
-  if (pos) CPLOG_I("MESH", "advert sent (%s) as '%s' at %.5f, %.5f", flood ? "flood" : "zero hop", selfName(),
-                         _gps->state().lat, _gps->state().lon);
+  if (pos) CPLOG_I("MESH", "advert sent (%s) as '%s' at %.5f, %.5f (precision: %s)", flood ? "flood" : "zero hop",
+                   selfName(), lat, lon, PositionBlur::name(_settings.get().positionBlur));
   else CPLOG_I("MESH", "advert sent (%s) as '%s'", flood ? "flood" : "zero hop", selfName());
   return true;
 }
@@ -541,6 +553,10 @@ bool CardputerMesh::sendText(const ConvKey& to, const char* text) {
     int idx = channelIndexFor(to);
     ChannelDetails ch;
     if (idx < 0 || !getChannel(idx, ch)) return false;
+    EchoTracker::Tag echo;                 // the packet about to leave is this message (its sequence: the next one)
+    echo.key = to;
+    echo.seq = _store.total(to);
+    _echoes.expect(echo);
     if (!sendGroupMessage(m.ts, ch.channel, selfName(), m.text, strlen(m.text))) return false;
     m.state = MSG_CHANNEL_SENT;
     return _store.append(to, ch.name, m, false) >= 0;
@@ -721,7 +737,27 @@ void CardputerMesh::onAdvertRecv(mesh::Packet* packet, const mesh::Identity& id,
   ArchivingChatMesh::onAdvertRecv(packet, id, timestamp, app_data, app_data_len);   // and to the archive
   ContactInfo* c = lookupContactByPubKey(id.pub_key, PUB_KEY_SIZE);
   if (_positions.afterAdvert(before, c, timestamp, app_data, app_data_len)) markContactsDirty();
+  AdvertDataParser advert(app_data, app_data_len);
+  if (advert.isValid() && advert.hasLatLon() && memcmp(id.pub_key, self_id.pub_key, PUB_KEY_SIZE) != 0) {
+    offerDistance(advert.hasName() ? advert.getName() : "?", advert.getIntLat(), advert.getIntLon(), packet->getPathHashCount());
+  }
 }
+
+// RADIO-18: an advert with a position, my GPS fix: is it the farthest node heard?
+void CardputerMesh::offerDistance(const char* name, int32_t latE6, int32_t lonE6, int hops) {
+  if (!_gps || !_gps->state().valid || (!latE6 && !lonE6)) return;
+  const uint32_t now = getRTCClock()->getCurrentTime();
+  if (now < 1600000000u) return;
+  const double m = geo::distanceM(_gps->state().lat, _gps->state().lon, latE6 / 1e6, lonE6 / 1e6);
+  const int32_t day = (int32_t)((now + localOffsetMinutes(_settings.get(), now) * 60) / 86400);
+  if (!_records.offer(name, m, hops, now, day)) return;
+  char text[48], d[16];
+  DistanceRecords::formatMeters((uint32_t)(m + 0.5), d, sizeof(d));
+  snprintf(text, sizeof(text), "%s, %s", d, hops ? tr("through the mesh", "par le réseau") : tr("heard directly", "entendu en direct"));
+  CPLOG_I("MESH", "distance record: %s at %s (%d hop(s))", name, d, hops);
+  pushEvent(MeshEvent::RECORD, ConvKey(), name, text);
+}
+
 
 void CardputerMesh::onDiscoveredContact(ContactInfo& contact, bool is_new, uint8_t, const uint8_t*) {
   _orderDirty = true;
@@ -855,13 +891,39 @@ void CardputerMesh::archiveTestLoop() {
   }
 }
 
+void CardputerMesh::checkEchoes(uint32_t now) {
+  EchoTracker::Tag tag;
+  int repeaters = 0;
+  while (_echoes.takeChanged(now, tag, repeaters)) {
+    if (!tag.key.valid()) {                // our advert
+      CPLOG_I("MESH", "advert relayed by %d repeater(s) heard", repeaters);
+      continue;
+    }
+    StoredMsg m;
+    if (!_store.read(tag.key, tag.seq, m) || !m.outgoing) continue;
+    m.hops = (uint8_t)(repeaters > 254 ? 254 : repeaters);
+    _store.update(tag.key, tag.seq, m);    // one write once the echoes stopped
+    pushEvent(MeshEvent::ECHO, tag.key, "", "");
+    CPLOG_I("MESH", "channel message %lu relayed by %d repeater(s) heard", (unsigned long)tag.seq, repeaters);
+  }
+}
+
 void CardputerMesh::loop() {
   if (!_started) return;
   archiveTestLoop();
   BaseChatMesh::loop();
   checkPending();
   uint32_t now = millis();
+  checkEchoes(now);
   checkAirtime(now);
+  if (now - _lastSweep >= 5000) {            // disappearing messages: at most one flash write every 5 s
+    _lastSweep = now;
+    ConvKey touched;
+    if (_timers.sweep(_store, getRTCClock()->getCurrentTime(), 1, &touched)) {
+      CPLOG_D("MSG", "a message expired (timer)");
+      pushEvent(MeshEvent::EXPIRED, touched, "", "");
+    }
+  }
   _capture.loop(_packets, now);
   // Deferred writes: group bursts of adverts / messages into one flash write
   if (_contactsDirty && now - _contactsDirtySince > 10000) saveContacts();

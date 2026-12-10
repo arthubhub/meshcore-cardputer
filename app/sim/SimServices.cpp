@@ -97,6 +97,7 @@ void SimGps::quick(const std::string& mode, int sats) {
 }
 
 void SimSystem::beep(uint16_t freqHz, uint16_t durationMs) {
+  beeps++;
   printf("[SIM] beep %u Hz %u ms\n", freqHz, durationMs);
 }
 

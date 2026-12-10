@@ -16,6 +16,7 @@ void GpsLink::tryBaud(int idx, uint32_t nowMs) {
 void GpsLink::begin(uint32_t nowMs) {
   _parser.reset();
   _locked = false;
+  _lastLoopMs = nowMs;
   tryBaud(0, nowMs);
 }
 
@@ -31,6 +32,21 @@ void GpsLink::coldRestart() {
 }
 
 void GpsLink::loop(uint32_t nowMs) {
+  const uint32_t gap = nowMs - _lastLoopMs;
+  _lastLoopMs = nowMs;
+  if (gap > STALE_GAP_MS) {
+    // Whatever arrived while the loop was held is not the current time or position: dropped, the next second of
+    // output is fresh
+    uint32_t dropped = 0;
+    for (int n = _uart.available(); n > 0; n--) {
+      if (_uart.read() < 0) break;
+      dropped++;
+    }
+    if (dropped) {
+      _staleDropped += dropped;
+      CORE_LOGW("GPS", "loop held %lu ms: %lu stale UART bytes dropped", (unsigned long)gap, (unsigned long)dropped);
+    }
+  }
   int budget = BYTES_PER_LOOP;
   while (budget-- > 0 && _uart.available() > 0) {
     int b = _uart.read();

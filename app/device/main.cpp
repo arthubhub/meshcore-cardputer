@@ -13,6 +13,7 @@
 
 #include "../core/App.h"
 #include "../core/screens/GpsScreens.h"
+#include "../core/screens/SetupScreen.h"
 #include "../core/screens/HomeScreen.h"
 #include "../core/screens/MessagingScreens.h"
 #include "../core/screens/SettingsScreens.h"
@@ -31,6 +32,11 @@
 #include "SdTiles.h"
 #include "SdThemes.h"
 #include "Tca8418Keyboard.h"
+#include "../core/drivers/BatteryGuard.h"
+#include "../core/drivers/ScreenDump.h"
+#include "../core/drivers/KeyNames.h"
+#include <esp_sleep.h>
+#include <driver/rtc_io.h>
 #if CPADV_MAP
   #include "../core/screens/MapScreen.h"
 #endif
@@ -98,6 +104,7 @@ static PacketDetailScreen packetDetail;
 static PacketsScreen packetsScreen(packetDetail);
 static TracerScreen tracerScreen;   // live packet tracer
 static SettingsScreen settingsScreen(textInput, systemScreen, packetsScreen);
+static SetupScreen setupScreen(textInput);   // UX-1: the first start
 static NearbyScreen nearbyScreen(contactDetail);
 #if CPADV_MAP
 static HomeScreen home(&conversations, &contactsScreen, &gpsScreen, &mapScreen, &nearbyScreen, &settingsScreen);
@@ -111,6 +118,8 @@ static bool screenAsleep = false;
 static uint32_t lastHeapLog = 0;
 static uint32_t lastBatteryCheck = 0;
 static bool lowBatteryWarned = false;
+static BatteryGuard batteryGuard;    // POWER-2
+static uint32_t lastGuardCheck = 0;
 static uint32_t bootAdvertAt = 0;
 static uint8_t appliedBrightness = 0;
 static DeviceBench bench;   // `bench`: storage and ECDH measures (MESSAGING-12); holds the CPU speed it set
@@ -119,6 +128,43 @@ static uint8_t brightnessLevel() {
   static const uint8_t LEVELS[] = {40, 110, 200};
   uint8_t b = settings.get().brightness;
   return LEVELS[b < 3 ? b : 1];
+}
+
+// POWER-2: the battery is empty. Everything is written to flash before a brown-out can cut a write, the radio and the
+// screen are put to sleep, then the ESP32 sleeps until G0 (the side button) or the power switch.
+static void shutdownForBattery(uint16_t mv) {
+  CPLOG_W("POWER", "battery %u mV below %u mV for %lu s, not charging: saving everything and going to sleep",
+          (unsigned)mv, (unsigned)BatteryGuard::CRITICAL_MV, (unsigned long)(BatteryGuard::HOLD_MS / 1000));
+#if CPADV_DEMO
+  meshNode.messages().flush();
+#else
+  meshNode.flush();                 // contacts, messages, node archive
+#endif
+  M5.Display.wakeup();
+  M5.Display.setBrightness(60);
+  M5.Display.fillScreen(TFT_BLACK);
+  M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+  M5.Display.setTextSize(2);
+  M5.Display.setCursor(8, 30);
+  M5.Display.print(tr("Battery empty", "Batterie vide"));
+  M5.Display.setTextSize(1);
+  M5.Display.setCursor(8, 62);
+  M5.Display.print(tr("Messages and contacts are saved.", "Messages et contacts enregistrés."));
+  M5.Display.setCursor(8, 78);
+  M5.Display.print(tr("Charge it, then press the side button", "Recharger, puis appuyer sur le bouton"));
+  M5.Display.setCursor(8, 90);
+  M5.Display.print(tr("(G0) or switch it off and on.", "latéral (G0) ou éteindre / rallumer."));
+  delay(5000);
+#if !CPADV_DEMO
+  radio_driver.powerOff();          // the SX1262 would keep listening (mA) through the deep sleep
+#endif
+  M5.Display.setBrightness(0);
+  M5.Display.sleep();
+  CPLOG_I("POWER", "deep sleep (wake: G0)");
+  Serial.flush();
+  rtc_gpio_pullup_en(GPIO_NUM_0);   // G0 reads high until pressed, also in deep sleep
+  esp_sleep_enable_ext0_wakeup(GPIO_NUM_0, 0);
+  esp_deep_sleep_start();
 }
 
 static void meshLoop() {
@@ -405,6 +451,62 @@ static void setupConsole() {
   console.add("nodes", "the node archive | fill [n]: test hearings | count | wipe",
               [](const char* a) { meshNode.archiveCommand(a); });
 #endif
+  console.add("shot", "the screen as text lines: python3 tools/device_shot.py makes a PNG", [](const char*) {
+    // UX-3: what the screen shows (the framebuffer), row by row; each line says its row. Written straight to the USB
+    // serial, waiting for each row to leave: the log writer drops what does not fit, a screenshot must not
+    const int w = canvas.width(), h = canvas.height();
+    // The log sets the USB serial to never wait (no PC: nothing blocks), so a full buffer drops bytes: wait for room
+    auto out = [](const char* text) {
+      auto send = [](const uint8_t* p, size_t n) {
+        const uint32_t start = millis();
+        while (n && millis() - start < 2000) {
+          const int room = Serial.availableForWrite();
+          if (room <= 0) { delay(1); continue; }
+          const size_t k = n < (size_t)room ? n : (size_t)room;
+          const size_t sent = Serial.write(p, k);
+          p += sent;
+          n -= sent;
+        }
+      };
+      send((const uint8_t*)text, strlen(text));
+      send((const uint8_t*)"\n", 1);
+    };
+    char head[40];
+    snprintf(head, sizeof(head), "SHOT BEGIN %d %d", w, h);
+    out(head);
+    static uint16_t px[theme::SCREEN_W];
+    static char line[ScreenDump::lineSize(theme::SCREEN_W)];
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w && x < theme::SCREEN_W; x++) px[x] = canvas.readPixel(x, y);
+      ScreenDump::rowLine(y, px, w, line);
+      out(line);
+      meshLoop();                   // the radio keeps being served
+    }
+    snprintf(head, sizeof(head), "SHOT END %d", h);
+    out(head);
+  });
+  console.add("press", "keys for the UI, e.g. 'press s fn+; enter' or 'press .*3' (names: enter esc up down...)",
+              [](const char* a) {
+    // Drives the UI over USB, for tests and screenshots (with `shot`): the same names as the simulator's scenarios
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%s", a ? a : "");
+    int sent = 0;
+    for (char* tok = strtok(buf, " "); tok; tok = strtok(nullptr, " ")) {
+      int times = 1;
+      char* star = strrchr(tok, '*');
+      if (star && star != tok && star[1]) { times = atoi(star + 1); *star = 0; }
+      KeyEvent e;
+      if (!parseKeyName(tok, e)) { CPLOG_W("CONS", "press: unknown key '%s'", tok); return; }
+      for (int i = 0; i < times && i < 50; i++) {
+        wakeScreen();
+        lastActivity = millis();
+        app.handleKey(e);
+        if (app.loop()) canvas.pushSprite(&M5.Display, 0, 0);
+        sent++;
+      }
+    }
+    CPLOG_I("CONS", "press: %d key(s) -> '%s'", sent, app.top() ? app.top()->title() : "?");
+  });
   console.add("reboot", "restart the Cardputer", [](const char*) {
     CPLOG_I("MAIN", "restart requested from the console");
 #if !CPADV_DEMO
@@ -485,6 +587,11 @@ void setup() {
   home.addSection(NavSection("Packet tracer", "Traceur radio", 't', NavIcon::TRACER, &tracerScreen,
                              HomeScreen::defaultSummary(NavIcon::TRACER)));
   app.begin(&home);
+  app.setSetupScreen(&setupScreen);
+  if (!settings.get().setupDone) {     // a new Cardputer (no settings yet): language, place, radio, time, name
+    CPLOG_I("MAIN", "first start: opening the setup");
+    app.startSetup();
+  }
 #if CPADV_DEMO
   app.notify(tr("Demo mode", "Mode démo"), tr("No radio: simulated contacts and GPS", "Pas de radio : contacts et GPS simulés"), 5000);
 #else
@@ -549,6 +656,17 @@ void loop() {
 
   uint16_t timeout = settings.get().screenTimeoutSecs;
   if (timeout && !screenAsleep && millis() - lastActivity > timeout * 1000UL) sleepScreen();
+
+  // POWER-2: an empty battery shuts down cleanly (a reading every 5 s)
+  if (millis() - lastGuardCheck > 5000) {
+    lastGuardCheck = millis();
+    const uint16_t mv = board.getBattMilliVolts();
+    const bool charging = M5.Power.isCharging() == m5::Power_Class::is_charging;
+    const bool wasLow = batteryGuard.low();
+    if (batteryGuard.update(mv, charging, millis())) shutdownForBattery(mv);
+    else if (batteryGuard.low() && !wasLow) CPLOG_W("POWER", "battery %u mV: below %u mV, shutting down in %lu s unless it recovers or charges",
+                                                    (unsigned)mv, (unsigned)BatteryGuard::CRITICAL_MV, (unsigned long)(BatteryGuard::HOLD_MS / 1000));
+  }
 
   // Battery: one warning at 10 %, and the level in the logs for autonomy measurements
   if (millis() - lastBatteryCheck > 30000) {

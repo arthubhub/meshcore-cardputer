@@ -4,9 +4,9 @@ name Raphaël
 time 1793541600
 key s
 expect-screen Réglages
-# from the top, up wraps to "Système", up again = "Mode téléphone"
-key up
-key up
+# from the top, up wraps to the last rows: "Visite des touches", "Configuration de départ", "Système", then
+# "Mode téléphone"
+key up*4
 shot 95_phone_mode_missing
 # single firmware image: explained, nothing happens
 key enter
