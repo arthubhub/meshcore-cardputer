@@ -68,6 +68,8 @@
 //   expect-echo <conv> <n>         repeaters counted for the newest message of a conversation (echo receipts)
 //   echo <n>                       our last channel message heard back through n repeaters (echo receipts)
 //   expect-tracer <nodes> [links]  what the live packet tracer holds
+//   expect-timer <conv> <seconds>  the disappearing-messages timer of a conversation (0: none)
+//   expect-erased <conv> <n>       messages of a conversation whose text the timer erased
 //   themes <dir>                   read the theme files (*.txt) of <dir> as if on the SD card (custom themes)
 //   theme <name>                   choose a theme without going through the settings
 //   expect-theme <name>            the theme applied to the screen
@@ -650,6 +652,22 @@ int main(int argc, char** argv) {
     } else if (cmd == "expect-sounds") {
       int want = 0; ls >> want;
       if (want != sys.sounds) { fprintf(stderr, "line %d: FAIL expected %d sounds, got %d\n", lineNo, want, sys.sounds); g_failures++; }
+    } else if (cmd == "expect-timer") {
+      std::string conv; long want = 0; ls >> conv >> want;
+      ConvKey k = mesh.keyByName(conv);
+      const long got = k.valid() ? (long)mesh.timers().get(k) : -1;
+      if (got != want) { fprintf(stderr, "line %d: FAIL timer of %s: expected %ld s, got %ld\n", lineNo, conv.c_str(), want, got); g_failures++; }
+    } else if (cmd == "expect-erased") {
+      std::string conv; int want = 0; ls >> conv >> want;
+      ConvKey k = mesh.keyByName(conv);
+      int got = -1;
+      if (k.valid()) {
+        got = 0;
+        StoredMsg m[MessageStore::MAX_MSGS];
+        const int n = mesh.messages().loadRecent(k, m, MessageStore::MAX_MSGS, 0);
+        for (int i = 0; i < n; i++) got += MessageStore::erased(m[i]);
+      }
+      if (got != want) { fprintf(stderr, "line %d: FAIL erased in %s: expected %d, got %d\n", lineNo, conv.c_str(), want, got); g_failures++; }
     } else if (cmd == "expect-msgs") {
       std::string conv; int want = 0; ls >> conv >> want;
       ConvKey k = mesh.keyByName(conv);

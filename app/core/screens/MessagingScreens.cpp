@@ -8,6 +8,7 @@
 #include "../drivers/ChatCommands.h"
 #include "../drivers/LoraAirtime.h"
 #include "../drivers/AirtimeMeter.h"
+#include "../drivers/ConversationTimers.h"
 #include "../drivers/RadioConfig.h"
 #include <stdio.h>
 #include <string.h>
@@ -127,6 +128,7 @@ bool ConfirmPress::check(App& app, int t, const char* what) {
 void ChatScreen::open(App& app, const ConvKey& key, const char* name) {
   if (key != _key) _draft[0] = 0;   // the draft belongs to one conversation
   _picker.close();
+  _quickOpen = false;
   _key = key;
   utf8Copy(_title, sizeof(_title), name);
   _scroll = 0;
@@ -178,16 +180,84 @@ void ChatScreen::countPollVotes(App& app) {
   }
 }
 
+int ChatScreen::reactionTarget(int kept, const StoredMsg& r, const char* target) const {
+  // The nearest earlier bubble written by the person named ("@[name]"); without a name (a direct conversation), the
+  // nearest earlier one from the other side
+  for (int j = kept - 1; j >= 0; j--) {
+    const StoredMsg& m = _msgs[j];
+    if (target[0]) {
+      const char* who = m.outgoing ? _selfName : (m.sender[0] ? m.sender : _title);
+      if (MentionText::sameName(who, target)) return j;
+    } else if (m.outgoing != r.outgoing) {
+      return j;
+    }
+  }
+  return -1;
+}
+
 void ChatScreen::reload(App& app) {
   utf8Copy(_selfName, sizeof(_selfName), app.services().mesh->selfName());
   MessageStore& st = app.services().mesh->messages();
   if (const ConvMeta* c = st.find(_key)) utf8Copy(_title, sizeof(_title), c->name);
-  _total = st.total(_key);
-  if (_scroll > 0 && (uint32_t)_scroll >= _total) _scroll = _total ? _total - 1 : 0;
-  _n = st.loadRecent(_key, _msgs, WINDOW, _scroll);
+  const uint32_t timer = app.services().mesh->timers().get(_key);
+  if (timer) {
+    char d[12];
+    ConversationTimers::format(timer, d, sizeof(d));
+    snprintf(_shownTitle, sizeof(_shownTitle), "%s (%s)", _title, d);
+  } else {
+    snprintf(_shownTitle, sizeof(_shownTitle), "%s", _title);
+  }
+  for (int pass = 0; pass < 2; pass++) {
+    _total = st.total(_key);
+    if (_scroll > 0 && (uint32_t)_scroll >= _total) _scroll = _total ? _total - 1 : 0;
+    const int loaded = st.loadRecent(_key, _msgs, WINDOW, _scroll);
+    // Erased messages (a timer) are not shown; reactions become chips on the message they answer
+    int kept = 0, firstKept = -1;
+    _newestHidden = false;
+    for (int i = 0; i < loaded; i++) {
+      const StoredMsg& m = _msgs[i];
+      bool hide = MessageStore::erased(m);
+      if (!hide) {
+        if (firstKept < 0) firstKept = i;
+        char target[24];
+        const int kind = Reactions::parse(m.text, target, sizeof(target));
+        const int t = kind >= 0 ? reactionTarget(kept, m, target) : -1;
+        if (t >= 0) {
+          if (_react[t][kind] < 255) _react[t][kind]++;
+          hide = true;
+        }
+      }
+      if (hide) {
+        if (i == loaded - 1) _newestHidden = true;
+        continue;
+      }
+      if (kept != i) _msgs[kept] = _msgs[i];
+      memset(_react[kept], 0, sizeof(_react[kept]));
+      kept++;
+    }
+    _n = kept;
+    // Erased ones are the oldest: nothing to scroll up to beyond the oldest one kept
+    if (firstKept > 0) _total = (uint32_t)(_scroll + loaded - firstKept);
+    else if (firstKept < 0 && loaded) _total = (uint32_t)_scroll;
+    if (_n || _scroll == 0) break;
+    _scroll = 0;                              // everything here vanished: back to the newest
+    _selecting = false;
+  }
   countPollVotes(app);
   _layoutValid = false;
   st.markRead(_key);
+}
+
+bool ChatScreen::step(App& app, int delta) {
+  // One message older (+1) or newer (-1); messages that are not bubbles (a reaction, an erased one) are skipped
+  for (int guard = 0; guard < WINDOW; guard++) {
+    if (delta > 0 && (uint32_t)_scroll + 1 >= _total) return false;
+    if (delta < 0 && _scroll == 0) return false;
+    _scroll += delta;
+    reload(app);
+    if (!_newestHidden) return true;
+  }
+  return true;
 }
 
 void ChatScreen::draftChanged(App& app) {
@@ -213,6 +283,24 @@ bool ChatScreen::onKey(App& app, const KeyEvent& e) {
         break;
       case KeyCode::Esc: _picker.close(); return true;
       default: break;
+    }
+  }
+  if (_quickOpen) {                              // the quick replies take the arrows, Enter, digits and Esc
+    QuickReplies& q = app.services().mesh->quickReplies();
+    const int n = q.count();
+    switch (e.code) {
+      case KeyCode::Up: if (_quickSel > 0) _quickSel--; return true;
+      case KeyCode::Down: if (_quickSel + 1 < n) _quickSel++; return true;
+      case KeyCode::Enter: insertQuick(app, _quickSel); return true;
+      case KeyCode::Esc: _quickOpen = false; return true;
+      case KeyCode::Char:
+        if (e.ch >= '1' && e.ch <= '9' && e.ch - '1' < n) {
+          insertQuick(app, e.ch - '1');
+          return true;
+        }
+        _quickOpen = false;                      // typing closes it and goes into the draft
+        break;
+      default: return true;
     }
   }
   if (e.code == KeyCode::Tab) {                  // shorten the draft (MESSAGING-19)
@@ -255,14 +343,22 @@ bool ChatScreen::onKey(App& app, const KeyEvent& e) {
       draftChanged(app);
       return true;
     case KeyCode::Up:
-      if (!_selecting) { _selecting = _n > 0; }
-      else if ((uint32_t)_scroll + 1 < _total) { _scroll++; reload(app); }
+      if (!_selecting) {
+        _selecting = _n > 0;
+        if (_selecting && _newestHidden) step(app, +1);   // the newest bubble, not a hidden reaction
+      } else {
+        step(app, +1);
+      }
       return true;
     case KeyCode::Down:
-      if (_scroll > 0) { _scroll--; reload(app); }
+      if (_scroll > 0) step(app, -1);
       else _selecting = false;
       return true;
     case KeyCode::Char: {
+      if (_selecting && e.ch >= '1' && e.ch < '1' + Reactions::KINDS && !(e.mods & MOD_ALT)) {   // MESSAGING-16
+        react(app, e.ch - '1');
+        return true;
+      }
       _selecting = false;
       size_t cap = _maxLen + 1;
       if (e.mods & MOD_ALT) composeAccent(_draft, cap, e.ch);
@@ -276,6 +372,54 @@ bool ChatScreen::onKey(App& app, const KeyEvent& e) {
     default:
       return false;   // Esc: back
   }
+}
+
+TemplateContext ChatScreen::templateContext(App& app) {
+  TemplateContext c;
+  const DeviceStatus st = app.services().sys->status();
+  c.hasPos = st.hasPosition;
+  c.lat = st.lat;
+  c.lon = st.lon;
+  c.batteryPercent = st.batteryPercent;
+  c.unixTime = st.unixTime;
+  c.utcOffsetMinutes = utcOffset(app);
+  c.name = _selfName;
+  ContactView v;
+  if (_key.kind == ConvKey::DIRECT && app.services().mesh->findContact(_key, v) && v.hasPos) {
+    c.otherHasPos = true;
+    c.otherLat = v.latE6 / 1e6;
+    c.otherLon = v.lonE6 / 1e6;
+  }
+  return c;
+}
+
+bool ChatScreen::insertQuick(App& app, int index) {
+  QuickReplies& q = app.services().mesh->quickReplies();
+  _quickOpen = false;
+  if (index < 0 || index >= q.count()) return false;
+  char text[MSG_TEXT_MAX + 1];
+  QuickReplies::expand(q.at(index), templateContext(app), text, sizeof(text));
+  utf8Copy(_draft, (size_t)_maxLen + 1, text);         // in the draft (cut to fit): read, edit, then Enter
+  _selecting = false;
+  draftChanged(app);
+  return true;
+}
+
+bool ChatScreen::react(App& app, int kind) {
+  if (!_n) return false;
+  const StoredMsg& m = _msgs[_n - 1];
+  // On a channel the reaction names whose message it answers; in a direct conversation there is only one other person
+  char target[32] = "";
+  if (_key.kind == ConvKey::CHANNEL) utf8Copy(target, sizeof(target), m.outgoing ? _selfName : (m.sender[0] ? m.sender : _title));
+  char text[48];
+  Reactions::format(kind, target, text, sizeof(text));
+  if (!app.services().mesh->sendText(_key, text)) {
+    app.notify(tr("Cannot send", "Envoi impossible"), tr("Radio busy or unknown contact", "Radio occupée ou contact inconnu"), 2500);
+    return false;
+  }
+  app.notify(tr("Reaction sent", "Réaction envoyée"), text, 1200);
+  reload(app);                                  // the chip appears; the selection stays on the same message
+  return true;
 }
 
 namespace {
@@ -360,8 +504,87 @@ bool ChatScreen::runCommand(App& app) {
       app.notify(tr("Name changed", "Nom changé"), st.nodeName, 2000);
       break;
     }
+    case ChatCommand::EXPIRE: {
+      ConversationTimers& timers = mesh.timers();
+      char d[12];
+      if (!c.hasNumber) {                        // "/expire": what is set
+        const uint32_t cur = timers.get(_key);
+        ConversationTimers::format(cur, d, sizeof(d));
+        if (cur) snprintf(t, sizeof(t), tr("Messages vanish after %s", "Messages effacés après %s"), d);
+        app.notify(cur ? t : tr("Messages are kept", "Messages conservés"),
+                   cur ? tr("/expire off to keep them", "/expire off pour les garder") : "/expire 30m | 1h | 24h | 7d", 3000);
+        break;
+      }
+      if (!timers.set(_key, c.number)) {
+        snprintf(t, sizeof(t), tr("At most %d conversations", "Au plus %d conversations"), ConversationTimers::MAX);
+        app.notify(tr("Cannot set the timer", "Minuteur impossible"), t, 3000);
+        clear = false;
+        break;
+      }
+      ConversationTimers::format(c.number, d, sizeof(d));
+      if (c.number) snprintf(t, sizeof(t), tr("Messages vanish after %s", "Messages effacés après %s"), d);
+      app.notify(c.number ? t : tr("Timer off: messages are kept", "Minuteur coupé : messages conservés"),
+                 c.number ? tr("On this device only", "Sur cet appareil seulement") : "", 3000);
+      break;
+    }
+    case ChatCommand::MEET: {
+      const DeviceStatus st = app.services().sys->status();
+      if (!st.hasPosition) {
+        app.notify(tr("No position", "Pas de position"), tr("Wait for a GPS fix (outdoors)", "Attendre le fix GPS (en extérieur)"), 2500);
+        clear = false;
+        break;
+      }
+      char meet[MSG_TEXT_MAX + 1];
+      ChatCommands::formatMeet(st.lat, st.lon, c.text, meet, sizeof(meet));
+      utf8Copy(out, (size_t)_maxLen + 1, meet);   // the note is cut to fit, never a character
+      sent = mesh.sendText(_key, out);
+      if (!sent) {
+        app.notify(tr("Cannot send", "Envoi impossible"), tr("Radio busy or unknown contact", "Radio occupée ou contact inconnu"), 2500);
+        clear = false;
+      }
+      break;
+    }
+    case ChatCommand::QUICK:
+      _draft[0] = 0;
+      _picker.close();
+      if (c.number) {
+        if (!insertQuick(app, (int)c.number - 1)) {
+          snprintf(t, sizeof(t), tr("No quick reply %u", "Pas de réponse rapide %u"), (unsigned)c.number);
+          app.notify(t, tr("/q lists them", "/q les liste"), 2500);
+        }
+      } else {
+        _quickOpen = true;
+        _quickSel = _quickTop = 0;
+      }
+      reload(app);
+      return true;
+    case ChatCommand::QUICK_ADD: {
+      QuickReplies& q = mesh.quickReplies();
+      if (q.add(c.text)) {
+        snprintf(t, sizeof(t), tr("Quick reply %d added", "Réponse rapide %d ajoutée"), q.count());
+        app.notify(t, c.text, 2500);
+      } else {
+        snprintf(t, sizeof(t), tr("At most %d of your own", "Au plus %d personnelles"), QuickReplies::MAX_USER);
+        app.notify(tr("Cannot add it", "Ajout impossible"), t, 2500);
+        clear = false;
+      }
+      break;
+    }
+    case ChatCommand::QUICK_DEL: {
+      QuickReplies& q = mesh.quickReplies();
+      const int i = (int)c.number - 1;
+      if (i >= 0 && i < q.count() && q.isUser(i) && q.removeUser(i - QuickReplies::builtinCount())) {
+        snprintf(t, sizeof(t), tr("Quick reply %d removed", "Réponse rapide %d supprimée"), i + 1);
+        app.notify(t, "", 2000);
+      } else {
+        snprintf(t, sizeof(t), tr("Yours are %d to %d", "Les tiennes : %d à %d"), QuickReplies::builtinCount() + 1, q.count());
+        app.notify(tr("Only your own can go", "Seules les tiennes s'effacent"), q.userCount() ? t : tr("You have none", "Tu n'en as pas"), 2500);
+        clear = false;
+      }
+      break;
+    }
     case ChatCommand::HELP:
-      app.notify("/me /join /leave /msg /who /nick", "/roll 2d6  /flip  /poll q? a | b", 6000);
+      app.notify("/me /join /leave /msg /who /nick /q", "/roll /flip /poll /expire 24h /meet", 6000);
       break;
     case ChatCommand::UNKNOWN:
       snprintf(t, sizeof(t), tr("Unknown command %s", "Commande inconnue %s"), c.arg);
@@ -402,7 +625,7 @@ bool ChatScreen::onEvent(App& app, const MeshEvent& ev) {
     app.chime(ev, ev.type == MeshEvent::MENTION ? SOUND_DIRECT_MSG : SOUND_CHANNEL_MSG);
     return true;
   }
-  if (ev.type == MeshEvent::ECHO) {              // a sent message's echo count changed: quietly
+  if (ev.type == MeshEvent::ECHO || ev.type == MeshEvent::EXPIRED) {   // an echo count changed, or a timer erased: quietly
     reload(app);
     return true;
   }
@@ -430,6 +653,10 @@ void ChatScreen::layout(lgfx::LovyanGFX& g) {
       const char* who = m.outgoing ? _selfName : (m.sender[0] ? m.sender : _title);
       snprintf(prefix, sizeof(prefix), "* %s ", who);
       src = m.text + 2;
+    } else if (ChatCommands::isMeet(m.text)) {   // MAP-14: Enter on it gives the distance and the walk
+      _action[i] = true;
+      snprintf(prefix, sizeof(prefix), "%s ", tr("Meeting point:", "Point de RDV :"));
+      src = m.text + strlen(ChatCommands::MEET_TAG);
     }
     char shown[MSG_TEXT_MAX + 1];
     _nSpans[i] = (uint8_t)MentionText::toDisplay(src, shown, sizeof(shown), _spans[i], MAX_SPANS);
@@ -456,8 +683,11 @@ void ChatScreen::layout(lgfx::LovyanGFX& g) {
       if (sw > w) w = sw;
     }
     if (w < 60) w = 60;   // room for the time / status line
+    const int cw = chipsWidth(g, i);
+    if (cw > w) w = cw;
     l.width = w + 8;
-    l.height = 3 + l.lines * LINE_H + META_H + ((!m.outgoing && m.sender[0]) ? LINE_H : 0) + (_tally[i][0] ? 11 : 0);
+    l.height = 3 + l.lines * LINE_H + META_H + ((!m.outgoing && m.sender[0]) ? LINE_H : 0) + (_tally[i][0] ? 11 : 0) +
+               (hasChips(i) ? 13 : 0);
   }
   _layoutValid = true;
 }
@@ -498,6 +728,10 @@ void ChatScreen::drawBubble(App& app, lgfx::LovyanGFX& g, const StoredMsg& m, co
   for (int k = 0; k < l.lines; k++) {
     if (msg >= 0 && msg < _n) drawLine(g, msg, l.line[k], x + 4, ty);
     ty += LINE_H;
+  }
+  if (msg >= 0 && msg < _n && hasChips(msg)) {    // its reactions
+    drawChips(g, msg, x + 4, ty + 1);
+    ty += 13;
   }
   if (msg >= 0 && msg < _n && _tally[msg][0]) {   // a poll's count
     g.setFont(&fontSmall);
@@ -541,6 +775,78 @@ void ChatScreen::drawLine(lgfx::LovyanGFX& g, int msg, const TextLine& line, int
     g.drawString(buf, x, y);
     x += w;
     pos = next;
+  }
+}
+
+bool ChatScreen::hasChips(int msg) const {
+  for (int k = 0; k < Reactions::KINDS; k++) {
+    if (_react[msg][k]) return true;
+  }
+  return false;
+}
+
+namespace {
+void chipLabel(int kind, int count, char* out, size_t n) {
+  if (count > 1) snprintf(out, n, "%s %d", Reactions::TEXT[kind], count);
+  else snprintf(out, n, "%s", Reactions::TEXT[kind]);
+}
+}  // namespace
+
+int ChatScreen::chipsWidth(lgfx::LovyanGFX& g, int msg) {
+  if (!hasChips(msg)) return 0;
+  g.setFont(&fontSmall);
+  int w = 0;
+  for (int k = 0; k < Reactions::KINDS; k++) {
+    if (!_react[msg][k]) continue;
+    char b[12];
+    chipLabel(k, _react[msg][k], b, sizeof(b));
+    w += g.textWidth(b) + 8;
+  }
+  return w;
+}
+
+void ChatScreen::drawChips(lgfx::LovyanGFX& g, int msg, int x, int y) {
+  g.setFont(&fontSmall);
+  for (int k = 0; k < Reactions::KINDS; k++) {
+    if (!_react[msg][k]) continue;
+    char b[12];
+    chipLabel(k, _react[msg][k], b, sizeof(b));
+    const int w = g.textWidth(b) + 6;
+    g.fillRoundRect(x, y, w, 11, 4, MENTION_BG);
+    g.setTextColor(ACCENT);
+    g.drawString(b, x + 3, y + 1);
+    x += w + 2;
+  }
+}
+
+void ChatScreen::drawQuick(App& app, lgfx::LovyanGFX& g) {
+  // Above the compose line: the quick replies, filled in as they would be inserted
+  QuickReplies& q = app.services().mesh->quickReplies();
+  static constexpr int ROWS = 5;
+  const int n = q.count();
+  if (_quickSel < _quickTop) _quickTop = _quickSel;
+  if (_quickSel >= _quickTop + ROWS) _quickTop = _quickSel - ROWS + 1;
+  const int rows = n < ROWS ? n : ROWS;
+  const int h = rows * LINE_H + 4, w = SCREEN_W - 6;
+  const int y = CONTENT_Y + CONTENT_H - COMPOSE_H - h - 1;
+  g.fillRoundRect(3, y, w, h, 3, BAR_BG);
+  g.drawRoundRect(3, y, w, h, 3, ACCENT);
+  const TemplateContext ctx = templateContext(app);
+  for (int r = 0; r < rows; r++) {
+    const int i = _quickTop + r;
+    const int ry = y + 2 + r * LINE_H;
+    const bool sel = i == _quickSel;
+    if (sel) g.fillRect(5, ry, w - 4, LINE_H, SELECT_BG);
+    char num[4], text[MSG_TEXT_MAX + 1], shown[64];
+    snprintf(num, sizeof(num), "%d", i + 1);
+    QuickReplies::expand(q.at(i), ctx, text, sizeof(text));
+    g.setFont(&fontSmall);
+    g.setTextColor(q.isUser(i) ? COLOR_OK : ACCENT);   // the user's own in another colour
+    g.drawString(num, 8, ry + 2);
+    g.setFont(&fontText);
+    fitText(g, text, w - 26, shown, sizeof(shown));
+    g.setTextColor(FG);
+    g.drawString(shown, 22, ry);
   }
 }
 
@@ -653,6 +959,7 @@ void ChatScreen::draw(App& app, lgfx::LovyanGFX& g) {
   }
   drawCompose(app, g);
   if (_picker.open()) drawPicker(g);
+  if (_quickOpen) drawQuick(app, g);
 }
 
 // =============================================================== ContactsScreen
@@ -856,6 +1163,25 @@ int MessageDetailScreen::fillRows(App& app, const char** labels, char (*v)[48]) 
     else if (link == Link::ByKey) snprintf(out, 48, "%s >", c.name);
     else if (matches == 1) snprintf(out, 48, "%s", tr("name match >", "même nom >"));
     else snprintf(out, 48, tr("%d same names >", "%d noms identiques >"), matches);
+  }
+  double lat, lon;
+  if (geotext::find(_m.text, lat, lon)) {      // a position in the text (MAP-14): how far, which way, how long a walk
+    const DeviceStatus st = app.services().sys->status();
+    char* out = row(tr("Walk", "À pied"));
+    if (!st.hasPosition) {
+      snprintf(out, 48, "%s", tr("no GPS fix here", "pas de fix GPS ici"));
+    } else {
+      const double m = geo::distanceM(st.lat, st.lon, lat, lon);
+      char value[16];
+      const char* unit = "m";
+      formatDistance(m, value, sizeof(value), &unit);
+      const int minutes = (int)(m / (5000.0 / 60.0) + 0.5);
+      char walk[16];
+      if (minutes < 60) snprintf(walk, sizeof(walk), "%d min", minutes < 1 ? 1 : minutes);
+      else snprintf(walk, sizeof(walk), "%dh%02d", minutes / 60, minutes % 60);
+      snprintf(out, 48, "%s %s %s, %s", value, unit,
+               geo::compassLabel(geo::bearingDeg(st.lat, st.lon, lat, lon)), walk);
+    }
   }
   utf8Copy(row(tr("Text", "Texte")), 48, _m.text);
   return n;

@@ -44,6 +44,8 @@ DemoMesh::DemoMesh(SystemService& sys, SettingsService& settings, Storage& stora
 
 void DemoMesh::begin() {
   _store.begin(&_storage);
+  _timers.begin(&_storage);
+  _quick.begin(&_storage);
   joinChannel("Public");
   _store.flush();
 }
@@ -53,6 +55,8 @@ void DemoMesh::reboot() {
   _pending.clear();
   _events.clear();
   _store.begin(&_storage);
+  _timers.begin(&_storage);
+  _quick.begin(&_storage);
   logf("reboot: %d conversation(s) reloaded, %d unread", _store.count(), _store.unreadTotal());
 }
 
@@ -419,6 +423,11 @@ void DemoMesh::tick() {
       push(MeshEvent::ECHO, tag.key, "", "");
       logf("channel message %u relayed by %d repeater(s)", (unsigned)tag.seq, n);
     }
+  }
+  if (now - _lastSweep >= 5000) {            // disappearing messages: one at a time, never a burst of writes
+    _lastSweep = now;
+    ConvKey touched;
+    if (_timers.sweep(_store, nowUnix(), 1, &touched)) push(MeshEvent::EXPIRED, touched, "", "");
   }
   if (_bot) botTick();
   const ContactCapacity::Alert full = _capacityAlert.poll((int)_contacts.size(), capacity);

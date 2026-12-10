@@ -45,6 +45,16 @@ air. **Tab** shortens a long message (tomorrow → tmrw). Commands start with **
 `/join #hiking`, `/leave`, `/who`, `/nick NewName`, `/roll 2d6`, `/flip`, `/poll Lunch? pizza | sushi` (answers are counted
 under the poll); `/help` lists them, `//` sends a text starting with a slash.
 
+**Replies in a keystroke.** Select a message (**Fn+;**) and press **1**–**4** to answer *+1*, *<3*, *ok* or *lol*:
+the reaction shows as a small badge under that message (the phone app sees an ordinary short message). `/q` opens ready-made
+replies that fill themselves in: *On my way, about 12 min* uses the distance to your contact, *I'm here* your position,
+*All good at 15:00, battery 82%* the time and battery. Add your own with `/q+ text` (with `{pos}`, `{batt}`, `{time}`,
+`{eta}`, `{name}`) and remove them with `/q- number`. `/meet by the fountain` sends a meeting point at your GPS position;
+open a meeting point (or any message with a position) to see how far it is, which way, and how long the walk takes.
+`/expire 24h` makes a conversation's messages vanish from this Cardputer after 24 hours (also `30m`, `1h`, `7d`;
+`/expire off` keeps them again); the title then shows *(24h)*. It only erases them here, not on the other person's
+device.
+
 **Silent mode** (*Settings → Silent mode*) keeps the Cardputer running without lighting up its screen: *for me only*
 wakes it just for private messages and messages that tag you, *on* never wakes it nor beeps. Messages still arrive and
 are counted; a bell in the top bar shows the mode.

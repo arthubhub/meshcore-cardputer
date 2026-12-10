@@ -1,4 +1,6 @@
 #include "ChatCommands.h"
+#include "ConversationTimers.h"
+#include "GeoText.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -118,6 +120,32 @@ ChatCommand ChatCommands::parse(const char* draft) {
       }
       need(c.text[0] && c.optionCount >= 2, "/poll question? a | b");
     }
+  } else if (!strcmp(name, "expire") || !strcmp(name, "timer")) {
+    c.kind = ChatCommand::EXPIRE;
+    trimCopy(c.arg, sizeof(c.arg), rest, strlen(rest));
+    if (c.arg[0]) {
+      c.hasNumber = true;
+      need(ConversationTimers::parse(c.arg, c.number), "/expire 30m | 1h | 24h | 7d | off");
+    }
+  } else if (!strcmp(name, "meet") || !strcmp(name, "rdv")) {
+    c.kind = ChatCommand::MEET;
+    trimCopy(c.text, 100, rest, strlen(rest));
+  } else if (!strcmp(name, "q") || !strcmp(name, "quick")) {
+    c.kind = ChatCommand::QUICK;
+    if (*rest) {
+      char* end;
+      const long v = strtol(rest, &end, 10);
+      if (need(end != rest && !*skipSpaces(end) && v > 0, "/q  /q 2  /q+ text  /q- 2")) c.number = (uint32_t)v;
+    }
+  } else if (!strcmp(name, "q+")) {
+    c.kind = ChatCommand::QUICK_ADD;
+    trimCopy(c.text, 81, rest, strlen(rest));
+    need(c.text[0], "/q+ text ({pos} {batt} {time} {eta} {name})");
+  } else if (!strcmp(name, "q-")) {
+    c.kind = ChatCommand::QUICK_DEL;
+    char* end;
+    const long v = strtol(rest, &end, 10);
+    if (need(end != rest && v > 0, "/q- 2 (the number in /q)")) c.number = (uint32_t)v;
   } else if (!strcmp(name, "help") || !strcmp(name, "?")) {
     c.kind = ChatCommand::HELP;
   } else {
@@ -157,6 +185,13 @@ bool ChatCommands::format(const ChatCommand& c, char* out, size_t n, Random rnd,
     default:
       return false;
   }
+}
+
+void ChatCommands::formatMeet(double lat, double lon, const char* note, char* out, size_t n) {
+  char geo[40];
+  geotext::format(lat, lon, geo, sizeof(geo));
+  if (note && *note) snprintf(out, n, "%s%s %s", MEET_TAG, geo, note);
+  else snprintf(out, n, "%s%s", MEET_TAG, geo);
 }
 
 int ChatCommands::pollOptions(const char* text) {

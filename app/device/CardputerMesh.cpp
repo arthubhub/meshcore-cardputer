@@ -65,6 +65,9 @@ void CardputerMesh::begin() {
   bootstrapRTCfromContacts();
   loadChannels();
   _store.begin(&_storage);
+  _timers.begin(&_storage);
+  _quick.begin(&_storage);
+  CPLOG_I("MSG", "%d conversation timer(s), %d quick reply(ies) of the user", _timers.count(), _quick.userCount());
   // Channels are listed in Messages even before their first message
   for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
     ChannelDetails ch;
@@ -886,6 +889,14 @@ void CardputerMesh::loop() {
   uint32_t now = millis();
   checkEchoes(now);
   checkAirtime(now);
+  if (now - _lastSweep >= 5000) {            // disappearing messages: at most one flash write every 5 s
+    _lastSweep = now;
+    ConvKey touched;
+    if (_timers.sweep(_store, getRTCClock()->getCurrentTime(), 1, &touched)) {
+      CPLOG_D("MSG", "a message expired (timer)");
+      pushEvent(MeshEvent::EXPIRED, touched, "", "");
+    }
+  }
   _capture.loop(_packets, now);
   // Deferred writes: group bursts of adverts / messages into one flash write
   if (_contactsDirty && now - _contactsDirtySince > 10000) saveContacts();
