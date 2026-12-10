@@ -70,6 +70,11 @@ toutes les positions que vous envoyez (annonces, `/meet`, « envoyer ma position
 *Routeurs proches* montre le nœud le plus lointain entendu en direct aujourd'hui, et un bandeau salue chaque nouveau record
 de distance.
 
+**Autour de vous.** `/geo` rejoint le canal de votre zone (son nom est le geohash de la zone, par exemple `#u09tv`,
+environ 5 km de côté ; `/geo 4` pour environ 30 km, `/geo 6` pour environ 1 km) : toute personne proche, y compris
+avec l'application du téléphone, peut le rejoindre. *Réglages → Partage auto* envoie votre position toutes les 15,
+30 ou 60 minutes quand vous bougez (jamais à l'arrêt). Dans le détail d'un message, **M** le joue en morse.
+
 **De l'aide partout.** **Fn+H** sur n'importe quel écran liste ses touches. Sur la carte du trajet d'un message,
 seuls les points du trajet sont dessinés, chacun avec son nom : le trajet reste lisible sur un réseau chargé. Quand la
 batterie est vide, le Cardputer enregistre tout et se met en veille avant de risquer de perdre des données ; le

@@ -230,15 +230,18 @@ void HomeScreen::drawDashboard(App& app, lgfx::LovyanGFX& g, int ox) {
 
   // Identity and radio settings
   RadioStats rs = mesh.radioStats();
-  g.setFont(&fontBold);
-  g.setTextColor(FG);
-  g.drawString(mesh.selfName(), ox + MARGIN, y);
   g.setFont(&fontSmall);
+  snprintf(line, sizeof(line), "%.3f MHz SF%u BW%g", rs.freqMHz, rs.spreadingFactor, rs.bandwidthKHz);
+  const int radioW = g.textWidth(line);
   g.setTextColor(DIM);
   g.setTextDatum(lgfx::top_right);
-  snprintf(line, sizeof(line), "%.3f MHz SF%u BW%g", rs.freqMHz, rs.spreadingFactor, rs.bandwidthKHz);
   g.drawString(line, ox + SCREEN_W - MARGIN, y + 2);
   g.setTextDatum(lgfx::top_left);
+  // A long node name is cut before the radio line (seen on a device screenshot: they overlapped)
+  g.setFont(&fontBold);
+  g.setTextColor(FG);
+  fitText(g, mesh.selfName(), SCREEN_W - 2 * MARGIN - radioW - 6, fitted, sizeof(fitted));
+  g.drawString(fitted, ox + MARGIN, y);
   y += LINE_H + 1;
 
   // Latest conversations (from the in-RAM index: no flash access)

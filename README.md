@@ -62,6 +62,11 @@ magnetic compass points from true north. *Settings → Precision* rounds every p
 "send my position") to about 100 m or 1 km. The *Nearby repeaters* page shows the farthest node heard directly today, and a
 banner celebrates a new distance record.
 
+**Around you.** `/geo` joins the channel of your area (its name is the area's geohash, for example `#u09tv`, about
+5 km across; `/geo 4` for about 30 km, `/geo 6` for about 1 km): anyone nearby, phone app users included, can join it.
+*Settings → Auto share* sends your position every 15, 30 or 60 minutes while you move (never while you stay put).
+In a message's details, **M** plays it in Morse.
+
 **Help everywhere.** **Fn+H** on any screen lists its keys. On a message's route map, only the points of the route are
 drawn, each with its name, so the route stays readable on a busy mesh. When the battery is empty, the Cardputer saves
 everything and goes to sleep before it can lose data; charge it, then press the side button.

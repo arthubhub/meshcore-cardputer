@@ -917,7 +917,7 @@
       "category": "Messaging",
       "priority": 1,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [],
       "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). From bitchat: join a hashtag channel named after the area (geohash, about 20 km to 2 km), from the GPS. An ordinary MeshCore hashtag channel: phone users can join it too."
@@ -988,7 +988,7 @@
       "category": "GPS & map",
       "priority": 2,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": false,
       "depends_on": [
         "RADIO-4"
@@ -1338,7 +1338,7 @@
       "category": "UX",
       "priority": 2,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": false,
       "depends_on": [],
       "details": "A console command streams the framebuffer, and a small script turns it into a PNG. Real-device screenshots for docs and bug reports."
@@ -1470,7 +1470,7 @@
       "category": "UX",
       "priority": 3,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [],
       "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A melody per contact; a Morse mode that plays the text."

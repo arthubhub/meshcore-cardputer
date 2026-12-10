@@ -210,6 +210,7 @@ struct UiSettings {
   char theme[16] = "Dark";          // UI theme by name (core/drivers/Palette.h): a built-in one or a file of the SD card
   uint8_t dstRule = 0xFF;           // summer time, timezone_rules::Rule (core/drivers/TimeZone.h); 0xFF: not chosen yet
   uint8_t positionBlur = 0;         // shared positions rounded (SECURITY-8): 0 exact, 1 to ~100 m, 2 to ~1 km
+  uint8_t autoAdvertMin = 0;        // automatic position sharing while moving (MAP-3): minutes, 0 off (AutoAdvert)
 };
 
 class SettingsService {

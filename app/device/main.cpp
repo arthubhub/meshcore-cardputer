@@ -32,6 +32,7 @@
 #include "SdThemes.h"
 #include "Tca8418Keyboard.h"
 #include "../core/drivers/BatteryGuard.h"
+#include "../core/drivers/ScreenDump.h"
 #include <esp_sleep.h>
 #include <driver/rtc_io.h>
 #if CPADV_MAP
@@ -447,6 +448,40 @@ static void setupConsole() {
   console.add("nodes", "the node archive | fill [n]: test hearings | count | wipe",
               [](const char* a) { meshNode.archiveCommand(a); });
 #endif
+  console.add("shot", "the screen as text lines: python3 tools/device_shot.py makes a PNG", [](const char*) {
+    // UX-3: what the screen shows (the framebuffer), row by row; each line says its row. Written straight to the USB
+    // serial, waiting for each row to leave: the log writer drops what does not fit, a screenshot must not
+    const int w = canvas.width(), h = canvas.height();
+    // The log sets the USB serial to never wait (no PC: nothing blocks), so a full buffer drops bytes: wait for room
+    auto out = [](const char* text) {
+      auto send = [](const uint8_t* p, size_t n) {
+        const uint32_t start = millis();
+        while (n && millis() - start < 2000) {
+          const int room = Serial.availableForWrite();
+          if (room <= 0) { delay(1); continue; }
+          const size_t k = n < (size_t)room ? n : (size_t)room;
+          const size_t sent = Serial.write(p, k);
+          p += sent;
+          n -= sent;
+        }
+      };
+      send((const uint8_t*)text, strlen(text));
+      send((const uint8_t*)"\n", 1);
+    };
+    char head[40];
+    snprintf(head, sizeof(head), "SHOT BEGIN %d %d", w, h);
+    out(head);
+    static uint16_t px[theme::SCREEN_W];
+    static char line[ScreenDump::lineSize(theme::SCREEN_W)];
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w && x < theme::SCREEN_W; x++) px[x] = canvas.readPixel(x, y);
+      ScreenDump::rowLine(y, px, w, line);
+      out(line);
+      meshLoop();                   // the radio keeps being served
+    }
+    snprintf(head, sizeof(head), "SHOT END %d", h);
+    out(head);
+  });
   console.add("reboot", "restart the Cardputer", [](const char*) {
     CPLOG_I("MAIN", "restart requested from the console");
 #if !CPADV_DEMO

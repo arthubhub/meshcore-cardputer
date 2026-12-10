@@ -2,6 +2,8 @@
 // UI application: screen stack, status bar, key routing, redraw scheduling.
 // Portable: runs unchanged on the Cardputer and in the simulator.
 #include "I18n.h"
+#include "drivers/Morse.h"
+#include "drivers/AutoAdvert.h"
 #include "Keys.h"
 #include "Services.h"
 #include "Theme.h"
@@ -64,6 +66,9 @@ public:
   bool takeWakeRequest() { bool w = _wake; _wake = false; return w; }
   // The sound of an event shown by a screen itself (a message in the open conversation), if the silent mode allows it
   void chime(const MeshEvent& ev, SoundKind kind);
+  // Plays a text in Morse (UX-15); any key stops it
+  void playMorse(const char* text) { _morse.start(text, now()); }
+  bool morsePlaying() const { return _morse.active(); }
 
 private:
   void drawStatusBar();
@@ -82,4 +87,7 @@ private:
   char _themeWanted[16] = "";        // the setting last applied (a missing theme falls back to Dark once)
   char _bannerTitle[32] = {};
   char _bannerText[64] = {};
+  MorsePlayer _morse;                // UX-15
+  AutoAdvert _autoAdvert;            // MAP-3, checked with the mesh events (screen on or off)
+  uint32_t _lastAutoCheck = 0;
 };

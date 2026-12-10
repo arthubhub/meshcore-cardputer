@@ -238,6 +238,19 @@ rapides, réactions, minuteurs, effacement par lots sans relire la flash quand r
       messages disparaissent un par un (au plus une écriture flash toutes les 5 s). `/expire off` le coupe ; le réglage
       survit au redémarrage (fichier `/mtimers`). Vérifier qu'aucun « gap » de boucle anormal n'apparaît dans `BEAT`.
 
+## Captures d'écran par USB, canal de zone, partage auto, morse (UX-3, MESSAGING-21, MAP-3, UX-15)
+
+Vérifié par les tests unitaires (base64 des lignes, geohash contre les valeurs de référence, partage auto, timing du
+morse), le simulateur (`scenarios/area_tools.txt`) et, pour UX-3, sur l'appareil le 2026-11-19 (capture réelle de
+l'accueil, y compris juste après un flash). À vérifier sur l'appareil :
+
+- [ ] `python3 tools/device_shot.py -o accueil.png` : un PNG de l'écran (x3). Sur d'autres écrans (carte, conversation).
+- [ ] `/geo` avec un fix GPS : bandeau « Canal de zone #xxxxx », le canal apparaît dans Messages ; un téléphone qui
+      rejoint le même `#xxxxx` reçoit les messages.
+- [ ] Réglages → Partage auto 15 min, marcher : log `automatic advert with position (every 15 min while moving)` une fois
+      au premier fix, puis au plus toutes les 15 min et seulement après 200 m. Rien à l'arrêt.
+- [ ] Détail d'un message → `M` : le texte en morse (son activé) ; une touche l'arrête.
+
 ## Sortie du mode téléphone par la série, batterie vide, carte du trajet, aide Fn+H (SYNC-6, POWER-2, MAP-8, UX-2)
 
 Vérifié par les tests unitaires (UnclaimedSerial, BatteryGuard, HelpLine), le simulateur (`scenarios/shortcuts.txt`,
