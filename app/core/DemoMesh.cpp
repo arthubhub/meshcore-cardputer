@@ -38,7 +38,8 @@ static ConvKey keyFromName(uint8_t kind, const std::string& name) {
 
 DemoMesh::DemoMesh(SystemService& sys, SettingsService& settings, Storage& storage)
     : _sys(sys), _settings(settings), _storage(storage) {
-  _packets.setObserver(&_tracer);
+  _packets.addObserver(&_tracer);
+  _packets.addObserver(&_echoes);
 }
 
 void DemoMesh::begin() {
@@ -258,7 +259,18 @@ bool DemoMesh::sendText(const ConvKey& to, const char* text) {
   if (to.kind == ConvKey::CHANNEL) {
     m.state = MSG_CHANNEL_SENT;
     sentPackets++;
-    recordTx(wire::PL_GRP_TXT, to, true);
+    EchoTracker::Tag echo;
+    echo.key = to;
+    echo.seq = _store.total(to);
+    _echoes.expect(echo);
+    // A payload of its own, as a real (encrypted, dated) channel message has
+    _lastChannelBody = {to.id[0], (uint8_t)echo.seq, (uint8_t)m.ts, (uint8_t)(m.ts >> 8), (uint8_t)strlen(m.text)};
+    {
+      const UiSettings& st = _settings.get();
+      record(wire::ROUTE_FLOOD, wire::PL_GRP_TXT, _lastChannelBody, 0, floodopt::validPathBytes(st.pathHashBytes), 0, true,
+             st.region[0], st.region[0]);
+      addAirtime(600);
+    }
     if (_bot && rnd() % 2 == 0) scheduleReply(to, m.text);   // someone answers on the channel
     return _store.append(to, name.c_str(), m, false) >= 0;
   }
@@ -376,8 +388,38 @@ bool DemoMesh::startDiscovery() {
   return true;
 }
 
+void DemoMesh::echoLast(int repeaters) {
+  // Each copy through another last repeater: paths A1, then A1 B2, then A1 B2 C3...
+  for (int k = 1; k <= repeaters && !_lastChannelBody.empty(); k++) {
+    PacketLog::Frame f;
+    uint8_t path[16];
+    for (int i = 0; i < k && i < 16; i++) path[i] = (uint8_t)(0xA1 + i * 0x11);
+    f.header = wire::header(wire::ROUTE_FLOOD, wire::PL_GRP_TXT);
+    f.pathLen = (uint8_t)(k < 16 ? k : 16);
+    f.path = path;
+    f.payload = _lastChannelBody.data();
+    f.payloadLen = _lastChannelBody.size();
+    f.snr = 5;
+    f.ms = _sys.millis();
+    f.unixTime = nowUnix();
+    _packets.add(f);
+  }
+}
+
 void DemoMesh::tick() {
   uint32_t now = _sys.millis();
+  {
+    EchoTracker::Tag tag;
+    int n = 0;
+    while (_echoes.takeChanged(now, tag, n)) {
+      StoredMsg m;
+      if (!tag.key.valid() || !_store.read(tag.key, tag.seq, m) || !m.outgoing) continue;
+      m.hops = (uint8_t)n;
+      _store.update(tag.key, tag.seq, m);
+      push(MeshEvent::ECHO, tag.key, "", "");
+      logf("channel message %u relayed by %d repeater(s)", (unsigned)tag.seq, n);
+    }
+  }
   if (_bot) botTick();
   const ContactCapacity::Alert full = _capacityAlert.poll((int)_contacts.size(), capacity);
   if (full != ContactCapacity::Alert::None) {

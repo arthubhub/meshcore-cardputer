@@ -21,8 +21,8 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 | Validation & bugs | 4 | · | 3 | 6 |
 | Release & CI | · | · | 5 | 4 |
 | Companion sync | · | 2 | 6 | 1 |
-| Radio tools | 2 | · | 11 | 5 |
-| Messaging | 3 | · | 19 | 2 |
+| Radio tools | 3 | · | 10 | 5 |
+| Messaging | 7 | · | 15 | 2 |
 | GPS & map | 1 | · | 16 | 2 |
 | Connectivity | · | · | 6 | · |
 | Power | · | · | 4 | · |
@@ -34,6 +34,7 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 
 - **[VALIDATION-11](#validation-11)** A full contact list silently refuses new contacts · P0 · S
 - **[VALIDATION-13](#validation-13)** A busy mesh pushes friends out of a full contact list · P0 · L
+- **[RADIO-13](#radio-13)** Mesh echo receipts · P1 · S
 - **[UX-8](#ux-8)** Silent mode: messages without lighting the screen · P1 · S
 - **[MESSAGING-11](#messaging-11)** Update a contact's position from a message · P1 · M
 - **[MESSAGING-13](#messaging-13)** Mention people in messages · P1 · M
@@ -43,8 +44,12 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[RADIO-12](#radio-12)** Live packet tracer: repeaters, senders and paths · P1 · L
 - **[MESSAGING-12](#messaging-12)** Archive of every node heard, beyond the 100 contacts · P1 · XL
 - **[MAP-2](#map-2)** Navigate to a contact or waypoint · P2 · S
+- **[MESSAGING-15](#messaging-15)** IRC-style commands · P2 · S
+- **[MESSAGING-18](#messaging-18)** Airtime cost while typing · P2 · S
 - **[VALIDATION-4](#validation-4)** Large-font glyphs on the compass · P2 · S
 - **[UX-9](#ux-9)** UI themes, built-in and from the SD card · P2 · M
+- **[MESSAGING-19](#messaging-19)** Shorten a long message · P3 · S
+- **[MESSAGING-23](#messaging-23)** Dice, coins and polls · P3 · S
 
 ## Next up
 
@@ -297,7 +302,7 @@ Settings › Phone mode, back with esc ×3; shared radio identity.
 | [RADIO-7](#radio-7) | Temporary repeater mode | P3 | M | Backlog | RADIO-4 |
 | [RADIO-11](#radio-11) | Radio presets outside the EU, and custom values ★ | P1 | M | In progress | · |
 | [RADIO-12](#radio-12) | Live packet tracer: repeaters, senders and paths ★ | P1 | L | In progress | MESSAGING-12 |
-| [RADIO-13](#radio-13) | Mesh echo receipts ★ | P1 | S | Backlog | · |
+| [RADIO-13](#radio-13) | Mesh echo receipts ★ | P1 | S | In progress | · |
 | [RADIO-14](#radio-14) | Direction finding with the IMU ★ | P2 | M | Backlog | RADIO-1, HARDWARE-1 |
 | [RADIO-15](#radio-15) | Packet tracer replay and boards ★ | P3 | M | Backlog | RADIO-12 |
 | [RADIO-16](#radio-16) | Region helper ★ | P2 | S | Backlog | RADIO-10 |
@@ -353,9 +358,9 @@ Requested by the project owner on 2026-11-18: a packet-tracer view with repeater
 
 #### RADIO-13
 
-**Mesh echo receipts** ★ · P1 · S · Backlog
+**Mesh echo receipts** ★ · P1 · S · In progress
 
-From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only, no airtime: count the distinct repeaters heard re-flooding our own channel message or advert and show 'heard by N repeaters' under the bubble (Meshtastic calls it an implicit ACK). The tracer's path handling does most of the work.
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only, no airtime: count the distinct repeaters heard re-flooding our own channel message or advert and show 'heard by N repeaters' under the bubble (Meshtastic calls it an implicit ACK). The tracer's path handling does most of the work. Built 2026-11-19, awaiting a test on a busy mesh: core/drivers/EchoTracker (a packet-log observer, unit-tested) recognises our channel messages and adverts coming back through repeaters by a hash of their payload; a channel bubble shows 'sent · N rpt', written once the echoes stop (3 s); the advert's echoes go to the log. The outgoing message's 'hops' field holds the count (no file format change).
 
 #### RADIO-14
 
@@ -433,15 +438,15 @@ Done: tested on the device on 2026-11-08, works. Settings > Region: free name, '
 | [MESSAGING-12](#messaging-12) | Archive of every node heard, beyond the 100 contacts ★ | P1 | XL | In progress | VALIDATION-11 |
 | [MESSAGING-13](#messaging-13) | Mention people in messages ★ | P1 | M | In progress | · |
 | [MESSAGING-14](#messaging-14) | Search contacts, in memory and on the SD card ★ | P1 | M | Backlog | MESSAGING-12 |
-| [MESSAGING-15](#messaging-15) | IRC-style commands ★ | P2 | S | Backlog | · |
+| [MESSAGING-15](#messaging-15) | IRC-style commands ★ | P2 | S | In progress | · |
 | [MESSAGING-16](#messaging-16) | Reactions to messages ★ | P2 | S | Backlog | MESSAGING-8 |
 | [MESSAGING-17](#messaging-17) | Send when reachable ★ | P2 | M | Backlog | MESSAGING-12 |
-| [MESSAGING-18](#messaging-18) | Airtime cost while typing ★ | P2 | S | Backlog | · |
-| [MESSAGING-19](#messaging-19) | Shorten a long message ★ | P3 | S | Backlog | · |
+| [MESSAGING-18](#messaging-18) | Airtime cost while typing ★ | P2 | S | In progress | · |
+| [MESSAGING-19](#messaging-19) | Shorten a long message ★ | P3 | S | In progress | · |
 | [MESSAGING-20](#messaging-20) | Disappearing messages ★ | P3 | S | Backlog | · |
 | [MESSAGING-21](#messaging-21) | Geohash channels ★ | P1 | S | Backlog | · |
 | [MESSAGING-22](#messaging-22) | Board games over text ★ | P2 | M | Backlog | · |
-| [MESSAGING-23](#messaging-23) | Dice, coins and polls ★ | P3 | S | Backlog | · |
+| [MESSAGING-23](#messaging-23) | Dice, coins and polls ★ | P3 | S | In progress | · |
 | [MESSAGING-24](#messaging-24) | Pixel doodles ★ | P3 | M | Backlog | · |
 | [MESSAGING-9](#messaging-9) | From a message to the sender's profile ★ | P1 | M | Done | VALIDATION-1 |
 | [MESSAGING-10](#messaging-10) | Keep the route of each message ★ | P1 | M | Done | · |
@@ -520,9 +525,9 @@ Requested by the project owner on 2026-11-08: search the contacts by name, among
 
 #### MESSAGING-15
 
-**IRC-style commands** ★ · P2 · S · Backlog
+**IRC-style commands** ★ · P2 · S · In progress
 
-From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /me, /join #channel, /who (recent senders), /msg name text, /nick: a keyboard-first way to drive the messenger, as bitchat does.
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /me, /join #channel, /who (recent senders), /msg name text, /nick: a keyboard-first way to drive the messenger, as bitchat does. Built 2026-11-19, awaiting a test on the device: core/drivers/ChatCommands (unit-tested) parses /me (shown as an action), /join, /leave, /msg (also /msg @[Name with spaces]), /who, /nick, /help; '//' sends a text starting with '/'.
 
 #### MESSAGING-16
 
@@ -538,15 +543,15 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### MESSAGING-18
 
-**Airtime cost while typing** ★ · P2 · S · Backlog
+**Airtime cost while typing** ★ · P2 · S · In progress
 
-From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). The compose line shows the time the message will take on air and its share of the hourly budget (RADIO-4's meter): it teaches restraint.
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). The compose line shows the time the message will take on air and its share of the hourly budget (RADIO-4's meter): it teaches restraint. Built 2026-11-19: core/drivers/LoraAirtime (Semtech's formula, checked against the calculator's values; MeshCore's preamble lengths) and the size of MeshCore's text packets; the compose line shows the seconds and the share of the hourly limit.
 
 #### MESSAGING-19
 
-**Shorten a long message** ★ · P3 · S · Backlog
+**Shorten a long message** ★ · P3 · S · In progress
 
-From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). One key abbreviates the draft SMS-style when it is over the limit (tomorrow -> tmrw); a small built-in table.
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). One key abbreviates the draft SMS-style when it is over the limit (tomorrow -> tmrw); a small built-in table. Built 2026-11-19: core/drivers/Abbreviator, an English and French table, whole words only, mentions and geo: positions untouched; Tab in a conversation.
 
 #### MESSAGING-20
 
@@ -568,9 +573,9 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### MESSAGING-23
 
-**Dice, coins and polls** ★ · P3 · S · Backlog
+**Dice, coins and polls** ★ · P3 · S · In progress
 
-From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /roll 2d6 with a fairness proof, /poll question a|b with the answers counted in the bubble.
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /roll 2d6 with a fairness proof, /poll question a|b with the answers counted in the bubble. Built 2026-11-19, awaiting a test on the device: /roll NdM, /flip, /poll question? a | b | c; votes are messages that are just an option number, one per person (the last counts), counted from the messages on screen and the newer ones in the store. Not done: a fairness proof for the dice (a plain pseudo-random draw).
 
 #### MESSAGING-24
 

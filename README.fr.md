@@ -45,6 +45,12 @@ seulement, préserve la vision de nuit) et Ambre. Vous pouvez ajouter les vôtre
 un dossier `themes` de la carte microSD ([docs/themes](docs/themes/README.md) explique le format, en anglais, avec deux
 exemples).
 
+**Pratique en conversation.** Sous vos messages de canal, *envoyé · 3 rel.* indique combien de routeurs ont été
+entendus le relayer (sans trafic radio en plus). Pendant la saisie, la droite de la ligne montre le temps d'émission du
+message. **Tab** raccourcit un long message (demain → dem1). Les commandes commencent par **/** : `/me salue`,
+`/msg Bob salut`, `/join #rando`, `/leave`, `/who`, `/nick NouveauNom`, `/roll 2d6`, `/flip`, `/poll Midi ? pizza | sushi`
+(les réponses sont comptées sous le sondage) ; `/help` les liste, `//` envoie un texte qui commence par une barre.
+
 Le **mode silencieux** (*Réglages → Mode silencieux*) garde le Cardputer allumé sans rallumer l'écran : *pour moi*
 ne le rallume que pour les messages privés et ceux qui vous taguent, *oui* ne le rallume jamais et ne sonne plus. Les
 messages arrivent quand même et sont comptés ; une cloche dans la barre du haut indique le mode.

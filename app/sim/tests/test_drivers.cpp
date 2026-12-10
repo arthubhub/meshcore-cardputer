@@ -4,6 +4,10 @@
 #include "../../core/KeyMatrix.h"
 #include "../../core/Services.h"
 #include "../../core/drivers/AirtimeMeter.h"
+#include "../../core/drivers/LoraAirtime.h"
+#include "../../core/drivers/EchoTracker.h"
+#include "../../core/drivers/ChatCommands.h"
+#include "../../core/drivers/Abbreviator.h"
 #include "../../core/drivers/Carousel.h"
 #include "../../core/drivers/BucketStore.h"
 #include "../../core/drivers/ContactCapacity.h"
@@ -2990,7 +2994,7 @@ void flood(TrafficTracer& t, uint32_t ms, uint8_t s0, uint8_t s1, std::vector<ui
   f.ms = ms;
   f.tx = tx;
   PacketLog log;                   // the real decoding of the log, as on the device
-  log.setObserver(&t);
+  log.addObserver(&t);
   log.add(f);
 }
 int find(const TrafficTracer& t, uint8_t id0) {
@@ -3062,7 +3066,7 @@ TEST(tracer_merges_short_and_long_ids_and_keeps_its_budget) {
   f.payload = body;
   f.payloadLen = sizeof(body);
   PacketLog log;
-  log.setObserver(&t);
+  log.addObserver(&t);
   log.add(f);
   const int a = find(t, 0xA1);
   CHECK_EQ(t.node(a).idBytes, 2);   // learnt a second byte
@@ -3082,6 +3086,147 @@ TEST(tracer_merges_short_and_long_ids_and_keeps_its_budget) {
   CHECK(t.node(find(t, 0xA1)).lookup == TrafficTracer::Lookup::Ambiguous && !t.node(find(t, 0xA1)).hasPos);
   t.clear();
   CHECK_EQ(t.nodes(), 0);
+}
+
+// ============================================================ Messaging pack A1
+
+TEST(lora_airtime_matches_the_semtech_calculator) {
+  // Reference values of Semtech's calculator: SF7 BW125 CR4/5, 8 preamble symbols, explicit header, CRC on
+  CHECK_EQ(LoraAirtime::micros(10, 125.0f, 7, 5, 8), 41216u);
+  CHECK_EQ(LoraAirtime::micros(51, 125.0f, 7, 5, 8), 102656u);
+  // SF12 BW125: low data rate optimisation on
+  CHECK_EQ(LoraAirtime::micros(10, 125.0f, 12, 5, 8), 991232u);
+  // MeshCore EU/UK Narrow (SF8 BW62.5, 32-symbol preamble): a short channel message is about 0.4 s
+  RadioParams eu;
+  const uint32_t us = LoraAirtime::micros(LoraAirtime::channelPacketBytes(7, 20, false), eu);
+  CHECK(us > 300000 && us < 600000);
+  CHECK(LoraAirtime::directPacketBytes(10) < LoraAirtime::channelPacketBytes(7, 10, false));
+  CHECK(LoraAirtime::channelPacketBytes(7, 10, true) == LoraAirtime::channelPacketBytes(7, 10, false) + 4);
+  CHECK_EQ(LoraAirtime::directPacketBytes(11), 6 + 16);   // 5 + 11 = 16 bytes: one AES block
+  CHECK_EQ(LoraAirtime::directPacketBytes(12), 6 + 32);   // one byte more: two blocks
+}
+
+TEST(abbreviator_shortens_and_keeps_mentions_and_positions) {
+  char t[200] = "See you tomorrow because @[Uncle Bob] said please, geo:43.61,1.33 Thank you!";
+  const int saved = Abbreviator::shorten(t);
+  CHECK(strcmp(t, "Cu tmrw bc @[Uncle Bob] said pls, geo:43.61,1.33 Ty!") == 0);
+  CHECK(saved > 20);
+  char fr[120] = "Rendez-vous demain avec quelqu'un, merci beaucoup";
+  Abbreviator::shorten(fr);
+  CHECK(strcmp(fr, "Rdv dem1 avc qqn, mci bcp") == 0);
+  char none[40] = "ok go";
+  CHECK_EQ(Abbreviator::shorten(none), 0);
+  char inside[40] = "yourself areas";      // only whole words
+  CHECK_EQ(Abbreviator::shorten(inside), 0);
+}
+
+static uint32_t fixedRandom(uint32_t n, void* ctx) {
+  int* next = (int*)ctx;
+  return (uint32_t)(*next)++ % n;
+}
+
+TEST(chat_commands_parse_and_format) {
+  ChatCommand c = ChatCommands::parse("/me waves at the repeater");
+  CHECK(c.kind == ChatCommand::ME);
+  char out[161];
+  int seq = 2;
+  CHECK(ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq));
+  CHECK(strcmp(out, "* waves at the repeater") == 0);
+  CHECK(ChatCommands::isAction(out));
+  CHECK(ChatCommands::parse("hello").kind == ChatCommand::NONE);
+  CHECK(ChatCommands::parse("//not a command").kind == ChatCommand::NONE);
+  c = ChatCommands::parse("/join toulouse");
+  CHECK(c.kind == ChatCommand::JOIN && strcmp(c.arg, "#toulouse") == 0);
+  c = ChatCommands::parse("/JOIN #paris");
+  CHECK(c.kind == ChatCommand::JOIN && strcmp(c.arg, "#paris") == 0);
+  c = ChatCommands::parse("/msg Bob are you there?");
+  CHECK(c.kind == ChatCommand::MSG && strcmp(c.arg, "Bob") == 0 && strcmp(c.text, "are you there?") == 0);
+  c = ChatCommands::parse("/msg @[Uncle Bob] hi");
+  CHECK(c.kind == ChatCommand::MSG && strcmp(c.arg, "Uncle Bob") == 0 && strcmp(c.text, "hi") == 0);
+  CHECK(ChatCommands::parse("/msg Bob").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/nick  New Name ");
+  CHECK(c.kind == ChatCommand::NICK && strcmp(c.arg, "New Name") == 0);
+  c = ChatCommands::parse("/roll 2d6");
+  seq = 2;
+  CHECK(ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq));
+  CHECK(strcmp(out, "[dice] 2d6: 3 + 4 = 7") == 0);
+  CHECK(ChatCommands::parse("/roll 20d6").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/roll");
+  seq = 5;
+  ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq);
+  CHECK(strcmp(out, "[dice] 1d6: 6") == 0);
+  c = ChatCommands::parse("/flip");
+  seq = 1;
+  ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq);
+  CHECK(strcmp(out, "[coin] heads") == 0);
+  c = ChatCommands::parse("/poll Lunch where? pizza | sushi | kebab");
+  CHECK(c.kind == ChatCommand::POLL && c.optionCount == 3 && strcmp(c.text, "Lunch where?") == 0);
+  ChatCommands::format(c, out, sizeof(out), fixedRandom, &seq);
+  CHECK(strcmp(out, "[poll] Lunch where? 1) pizza 2) sushi 3) kebab - reply with a number") == 0);
+  CHECK(ChatCommands::isPoll(out));
+  CHECK_EQ(ChatCommands::pollOptions(out), 3);
+  CHECK_EQ(ChatCommands::pollVote(" 2 ", 3), 2);
+  CHECK_EQ(ChatCommands::pollVote("3!", 3), 3);
+  CHECK_EQ(ChatCommands::pollVote("4", 3), 0);
+  CHECK_EQ(ChatCommands::pollVote("2 please", 3), 0);
+  c = ChatCommands::parse("/poll Coffee | tea");      // no question mark: the question ends at the first bar
+  CHECK(c.kind == ChatCommand::BAD);                  // and then only one option is left
+  CHECK(ChatCommands::parse("/poll Coffee or tea? coffee | tea").optionCount == 2);
+  c = ChatCommands::parse("/dance");
+  CHECK(c.kind == ChatCommand::UNKNOWN && strcmp(c.arg, "/dance") == 0);
+  CHECK(ChatCommands::parse("/help").kind == ChatCommand::HELP);
+}
+
+namespace echo_test {
+void frame(EchoTracker& e, PacketLog& log, uint8_t type, const std::vector<uint8_t>& payload, std::vector<uint8_t> path,
+           bool tx, uint32_t ms) {
+  PacketLogFrame f;
+  f.header = wire::header(wire::ROUTE_FLOOD, type);
+  f.pathLen = (uint8_t)path.size();
+  f.path = path.data();
+  f.payload = payload.data();
+  f.payloadLen = payload.size();
+  f.tx = tx;
+  f.ms = ms;
+  log.add(f);
+  (void)e;
+}
+}  // namespace echo_test
+
+TEST(echo_tracker_counts_the_repeaters_that_relayed_us) {
+  using namespace echo_test;
+  EchoTracker e;
+  PacketLog log;
+  log.addObserver(&e);
+  EchoTracker::Tag t;
+  t.key.kind = ConvKey::CHANNEL;
+  t.key.id[0] = 0x11;
+  t.seq = 7;
+  e.expect(t);
+  const std::vector<uint8_t> msg = {0x11, 0xAA, 0xBB, 0xCC, 0x01, 0x02};
+  frame(e, log, wire::PL_GRP_TXT, msg, {}, true, 1000);            // we send it
+  CHECK_EQ(e.repeaters(t), 0);
+  frame(e, log, wire::PL_GRP_TXT, msg, {0xA1}, false, 1500);       // A1 relays it
+  frame(e, log, wire::PL_GRP_TXT, msg, {0xA1, 0xB2}, false, 1800); // B2 relays A1's copy
+  frame(e, log, wire::PL_GRP_TXT, msg, {0xA1}, false, 2000);       // A1 again: counted once
+  frame(e, log, wire::PL_GRP_TXT, {0x11, 0x99}, {0xC3}, false, 2100);   // somebody else's message
+  CHECK_EQ(e.repeaters(t), 2);
+  EchoTracker::Tag got;
+  int n = 0;
+  CHECK(!e.takeChanged(2500, got, n));                               // echoes still coming in
+  CHECK(e.takeChanged(1800 + EchoTracker::QUIET_MS, got, n));
+  CHECK(got.key == t.key && got.seq == 7 && n == 2);
+  CHECK(!e.takeChanged(9000, got, n));                               // reported once
+  // An advert: its echoes counted on their own
+  EchoTracker::Tag advert;
+  e.expect(advert);
+  const std::vector<uint8_t> adv(40, 0x5A);
+  frame(e, log, wire::PL_ADVERT, adv, {}, true, 10000);
+  frame(e, log, wire::PL_ADVERT, adv, {0xD4}, false, 10500);
+  CHECK_EQ(e.lastAdvertEcho(), 1);
+  // Too late: not counted
+  frame(e, log, wire::PL_GRP_TXT, msg, {0xE5}, false, 1000 + EchoTracker::KEEP_MS + 1);
+  CHECK_EQ(e.repeaters(t), 2);
 }
 
 int main(int argc, char** argv) {

@@ -606,10 +606,10 @@
       "category": "Radio tools",
       "priority": 1,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [],
-      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only, no airtime: count the distinct repeaters heard re-flooding our own channel message or advert and show 'heard by N repeaters' under the bubble (Meshtastic calls it an implicit ACK). The tracer's path handling does most of the work."
+      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only, no airtime: count the distinct repeaters heard re-flooding our own channel message or advert and show 'heard by N repeaters' under the bubble (Meshtastic calls it an implicit ACK). The tracer's path handling does most of the work. Built 2026-11-19, awaiting a test on a busy mesh: core/drivers/EchoTracker (a packet-log observer, unit-tested) recognises our channel messages and adverts coming back through repeaters by a hash of their payload; a channel bubble shows 'sent · N rpt', written once the echoes stop (3 s); the advert's echoes go to the log. The outgoing message's 'hops' field holds the count (no file format change)."
     },
     {
       "id": "RADIO-14",
@@ -847,10 +847,10 @@
       "category": "Messaging",
       "priority": 2,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [],
-      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /me, /join #channel, /who (recent senders), /msg name text, /nick: a keyboard-first way to drive the messenger, as bitchat does."
+      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /me, /join #channel, /who (recent senders), /msg name text, /nick: a keyboard-first way to drive the messenger, as bitchat does. Built 2026-11-19, awaiting a test on the device: core/drivers/ChatCommands (unit-tested) parses /me (shown as an action), /join, /leave, /msg (also /msg @[Name with spaces]), /who, /nick, /help; '//' sends a text starting with '/'."
     },
     {
       "id": "MESSAGING-16",
@@ -884,10 +884,10 @@
       "category": "Messaging",
       "priority": 2,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [],
-      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). The compose line shows the time the message will take on air and its share of the hourly budget (RADIO-4's meter): it teaches restraint."
+      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). The compose line shows the time the message will take on air and its share of the hourly budget (RADIO-4's meter): it teaches restraint. Built 2026-11-19: core/drivers/LoraAirtime (Semtech's formula, checked against the calculator's values; MeshCore's preamble lengths) and the size of MeshCore's text packets; the compose line shows the seconds and the share of the hourly limit."
     },
     {
       "id": "MESSAGING-19",
@@ -895,10 +895,10 @@
       "category": "Messaging",
       "priority": 3,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [],
-      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). One key abbreviates the draft SMS-style when it is over the limit (tomorrow -> tmrw); a small built-in table."
+      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). One key abbreviates the draft SMS-style when it is over the limit (tomorrow -> tmrw); a small built-in table. Built 2026-11-19: core/drivers/Abbreviator, an English and French table, whole words only, mentions and geo: positions untouched; Tab in a conversation."
     },
     {
       "id": "MESSAGING-20",
@@ -939,10 +939,10 @@
       "category": "Messaging",
       "priority": 3,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [],
-      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /roll 2d6 with a fairness proof, /poll question a|b with the answers counted in the bubble."
+      "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). /roll 2d6 with a fairness proof, /poll question a|b with the answers counted in the bubble. Built 2026-11-19, awaiting a test on the device: /roll NdM, /flip, /poll question? a | b | c; votes are messages that are just an option number, one per person (the last counts), counted from the messages on screen and the newer ones in the store. Not done: a fairness proof for the dice (a plain pseudo-random draw)."
     },
     {
       "id": "MESSAGING-24",

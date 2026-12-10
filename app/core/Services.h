@@ -71,6 +71,7 @@ struct MeshEvent {
     CONTACTS_REPLACING,   // the list is full: new contacts now replace the oldest non-favourites
     CONTACTS_BLOCKED,     // full of favourites: a new contact was refused
     MENTION,              // a channel message mentioning my name, "@[name]" (MESSAGING-13): notified like a direct one
+    ECHO,                 // repeaters were heard relaying one of our channel messages (RADIO-13): its count changed
   };
   Type type = NONE;
   ConvKey key;

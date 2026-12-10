@@ -40,7 +40,8 @@ struct StoredMsg {
   uint8_t state = MSG_RECEIVED;
   uint8_t outgoing = 0;
   int8_t snrX4 = 0;         // received: SNR * 4
-  uint8_t hops = 0xFF;      // received: number of hops (0xFF unknown)
+  uint8_t hops = 0xFF;      // received: number of hops (0xFF unknown); our channel messages: repeaters heard relaying
+                            // it (RADIO-13 echo receipts, 0xFF: none yet)
   uint8_t attempt = 0;      // outgoing: send attempts so far
   uint8_t routeType = 0;    // received: wire::Route of the packet
   int16_t rssi = 0;         // received: dBm

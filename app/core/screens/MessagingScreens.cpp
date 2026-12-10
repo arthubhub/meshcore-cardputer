@@ -4,6 +4,11 @@
 #include "RouteScreen.h"
 #include "../Geo.h"
 #include "../drivers/GeoText.h"
+#include "../drivers/Abbreviator.h"
+#include "../drivers/ChatCommands.h"
+#include "../drivers/LoraAirtime.h"
+#include "../drivers/AirtimeMeter.h"
+#include "../drivers/RadioConfig.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -27,7 +32,14 @@ const char* deliveryStatus(const StoredMsg& m, uint16_t* color) {
     case MSG_SENT_DIRECT: return m.attempt > 1 ? tr("resent", "renvoyé") : tr("sent", "envoyé");
     case MSG_DELIVERED: *color = COLOR_OK; return tr("delivered", "reçu");
     case MSG_FAILED: *color = COLOR_BAD; return tr("failed", "échec");
-    case MSG_CHANNEL_SENT: return tr("sent", "envoyé");
+    case MSG_CHANNEL_SENT: {
+      // Echo receipts (RADIO-13): the repeaters heard relaying it
+      static char b[32];
+      if (m.hops == 0xFF) return tr("sent", "envoyé");
+      snprintf(b, sizeof(b), tr("sent \xC2\xB7 %u rpt", "envoyé \xC2\xB7 %u rel."), (unsigned)m.hops);
+      *color = COLOR_OK;
+      return b;
+    }
     default: return "";
   }
 }
@@ -125,6 +137,47 @@ void ChatScreen::open(App& app, const ConvKey& key, const char* name) {
 
 void ChatScreen::onEnter(App& app) { reload(app); }
 
+void ChatScreen::countPollVotes(App& app) {
+  // Each poll shown: the votes of every later message - those on screen and the newer ones in the store when the
+  // view is scrolled up (read one at a time, at most MAX_NEWER) - one per person, the last one counts
+  static constexpr int MAX_NEWER = 30;
+  MessageStore& st = app.services().mesh->messages();
+  for (int i = 0; i < _n; i++) {
+    _tally[i][0] = 0;
+    const int options = ChatCommands::pollOptions(_msgs[i].text);
+    if (!options) continue;
+    struct Voter { char who[24]; int vote; };
+    Voter voters[16];
+    int nv = 0;
+    auto count = [&](const StoredMsg& m) {
+      const int v = ChatCommands::pollVote(m.text, options);
+      if (!v) return;
+      const char* who = m.outgoing ? "\x01me" : (m.sender[0] ? m.sender : _title);
+      for (int k = 0; k < nv; k++) {
+        if (!strcmp(voters[k].who, who)) { voters[k].vote = v; return; }
+      }
+      if (nv < 16) {
+        snprintf(voters[nv].who, sizeof(voters[nv].who), "%s", who);
+        voters[nv++].vote = v;
+      }
+    };
+    for (int j = i + 1; j < _n; j++) count(_msgs[j]);
+    // Sequence numbers count every message ever written: the newest is written - 1, the screen skips _scroll of them
+    const ConvMeta* meta = st.find(_key);
+    const uint32_t written = meta ? meta->total : 0;
+    uint32_t from = written > (uint32_t)_scroll ? written - (uint32_t)_scroll : 0;
+    if (_scroll > MAX_NEWER) from = written - MAX_NEWER;   // the newest MAX_NEWER only
+    for (uint32_t seq = from; seq < written && _scroll > 0; seq++) {
+      StoredMsg m;
+      if (st.read(_key, seq, m)) count(m);
+    }
+    int votes[10] = {};
+    for (int k = 0; k < nv; k++) votes[voters[k].vote]++;
+    size_t o = (size_t)snprintf(_tally[i], sizeof(_tally[i]), "%s", tr("votes:", "votes :"));
+    for (int k = 1; k <= options && o < sizeof(_tally[i]); k++) o += (size_t)snprintf(_tally[i] + o, sizeof(_tally[i]) - o, " %d)%d", k, votes[k]);
+  }
+}
+
 void ChatScreen::reload(App& app) {
   utf8Copy(_selfName, sizeof(_selfName), app.services().mesh->selfName());
   MessageStore& st = app.services().mesh->messages();
@@ -132,6 +185,7 @@ void ChatScreen::reload(App& app) {
   _total = st.total(_key);
   if (_scroll > 0 && (uint32_t)_scroll >= _total) _scroll = _total ? _total - 1 : 0;
   _n = st.loadRecent(_key, _msgs, WINDOW, _scroll);
+  countPollVotes(app);
   _layoutValid = false;
   st.markRead(_key);
 }
@@ -161,6 +215,14 @@ bool ChatScreen::onKey(App& app, const KeyEvent& e) {
       default: break;
     }
   }
+  if (e.code == KeyCode::Tab) {                  // shorten the draft (MESSAGING-19)
+    const int saved = Abbreviator::shorten(_draft);
+    char t[48];
+    if (saved > 0) snprintf(t, sizeof(t), tr("%d characters saved", "%d caractères gagnés"), saved);
+    app.notify(saved > 0 ? t : tr("Nothing to shorten", "Rien à raccourcir"), "", 1500);
+    draftChanged(app);
+    return true;
+  }
   switch (e.code) {
     case KeyCode::Enter: {
       if (_selecting) {
@@ -174,6 +236,10 @@ bool ChatScreen::onKey(App& app, const KeyEvent& e) {
       size_t n = strlen(_draft);
       while (n && _draft[n - 1] == ' ') _draft[--n] = 0;
       if (!n) return true;
+      if (_draft[0] == '/') {                    // a command (MESSAGING-15, MESSAGING-23)
+        if (runCommand(app)) return true;
+      }
+      if (!strncmp(_draft, "//", 2)) memmove(_draft, _draft + 1, strlen(_draft));   // "//text" sends "/text"
       if (app.services().mesh->sendText(_key, _draft)) {
         _draft[0] = 0;
         _scroll = 0;
@@ -212,6 +278,112 @@ bool ChatScreen::onKey(App& app, const KeyEvent& e) {
   }
 }
 
+namespace {
+uint32_t g_rng = 0x9E3779B9u;
+uint32_t commandRandom(uint32_t n, void*) {
+  g_rng ^= g_rng << 13;
+  g_rng ^= g_rng >> 17;
+  g_rng ^= g_rng << 5;
+  return n ? g_rng % n : 0;
+}
+}  // namespace
+
+bool ChatScreen::runCommand(App& app) {
+  MeshService& mesh = *app.services().mesh;
+  const ChatCommand c = ChatCommands::parse(_draft);
+  if (c.kind == ChatCommand::NONE) return false;
+  g_rng ^= app.now() * 2654435761u ^ app.services().sys->status().unixTime;
+  char out[MSG_TEXT_MAX + 1];
+  char t[64];
+  bool sent = false, clear = true;
+  switch (c.kind) {
+    case ChatCommand::ME:
+    case ChatCommand::ROLL:
+    case ChatCommand::FLIP:
+    case ChatCommand::POLL:
+      ChatCommands::format(c, out, sizeof(out), commandRandom, nullptr);
+      sent = mesh.sendText(_key, out);
+      if (!sent) {
+        app.notify(tr("Cannot send", "Envoi impossible"), tr("Radio busy or unknown contact", "Radio occupée ou contact inconnu"), 2500);
+        clear = false;
+      }
+      break;
+    case ChatCommand::JOIN:
+      if (mesh.joinChannel(c.arg)) app.notify(c.arg, tr("Channel joined: see Messages", "Canal rejoint : voir Messages"), 2500);
+      else app.notify(tr("Cannot join", "Impossible de rejoindre"), c.arg, 2500);
+      break;
+    case ChatCommand::LEAVE:
+      if (_key.kind != ConvKey::CHANNEL) {
+        app.notify(tr("Not a channel", "Pas un canal"), tr("/leave works in a channel", "/leave marche dans un canal"), 2000);
+        clear = false;
+        break;
+      }
+      _draft[0] = 0;
+      mesh.leaveChannel(_key);
+      app.pop();
+      return true;
+    case ChatCommand::MSG: {
+      ConvKey to;
+      ContactView v;
+      for (int i = 0; i < mesh.contactCount(); i++) {
+        if (mesh.contactAt(i, v) && MentionText::sameName(v.name, c.arg)) { to = v.key; break; }
+      }
+      if (!to.valid()) {
+        snprintf(t, sizeof(t), tr("No contact '%s'", "Pas de contact « %s »"), c.arg);
+        app.notify(t, "", 2500);
+        clear = false;
+      } else if (mesh.sendText(to, c.text)) {
+        snprintf(t, sizeof(t), tr("Sent to %s", "Envoyé à %s"), v.name);
+        app.notify(t, c.text, 2000);
+      } else {
+        app.notify(tr("Cannot send", "Envoi impossible"), v.name, 2500);
+        clear = false;
+      }
+      break;
+    }
+    case ChatCommand::WHO: {
+      // The senders of the messages loaded here, newest first, once each
+      char names[96] = "";
+      size_t o = 0;
+      for (int i = _n - 1; i >= 0 && o + 2 < sizeof(names); i--) {
+        const char* who = _msgs[i].outgoing ? nullptr : (_msgs[i].sender[0] ? _msgs[i].sender : _title);
+        if (!who || strstr(names, who)) continue;
+        o += (size_t)snprintf(names + o, sizeof(names) - o, "%s%s", o ? ", " : "", who);
+      }
+      app.notify(tr("Recent senders", "Derniers à écrire"), names[0] ? names : tr("nobody yet", "personne encore"), 4000);
+      break;
+    }
+    case ChatCommand::NICK: {
+      UiSettings st = app.services().settings->get();
+      utf8Copy(st.nodeName, sizeof(st.nodeName), c.arg);
+      app.services().settings->save(st);
+      app.notify(tr("Name changed", "Nom changé"), st.nodeName, 2000);
+      break;
+    }
+    case ChatCommand::HELP:
+      app.notify("/me /join /leave /msg /who /nick", "/roll 2d6  /flip  /poll q? a | b", 6000);
+      break;
+    case ChatCommand::UNKNOWN:
+      snprintf(t, sizeof(t), tr("Unknown command %s", "Commande inconnue %s"), c.arg);
+      app.notify(t, tr("/help lists them, // sends a /", "/help les liste, // envoie un /"), 3000);
+      clear = false;
+      break;
+    case ChatCommand::BAD:
+      app.notify(tr("How to use it:", "Utilisation :"), c.error, 3000);
+      clear = false;
+      break;
+    default:
+      return false;
+  }
+  if (clear) {
+    _draft[0] = 0;
+    _picker.close();
+  }
+  if (sent) _scroll = 0;
+  reload(app);
+  return true;
+}
+
 bool ChatScreen::tick(App& app) {
   if (app.now() - _lastBlink >= 500) {
     _lastBlink = app.now();
@@ -230,6 +402,10 @@ bool ChatScreen::onEvent(App& app, const MeshEvent& ev) {
     app.chime(ev, ev.type == MeshEvent::MENTION ? SOUND_DIRECT_MSG : SOUND_CHANNEL_MSG);
     return true;
   }
+  if (ev.type == MeshEvent::ECHO) {              // a sent message's echo count changed: quietly
+    reload(app);
+    return true;
+  }
   if (ev.type == MeshEvent::DELIVERED || ev.type == MeshEvent::FAILED) {
     reload(app);
     if (ev.type == MeshEvent::FAILED) app.chime(ev, SOUND_FAIL);
@@ -246,15 +422,22 @@ void ChatScreen::layout(lgfx::LovyanGFX& g) {
   for (int i = 0; i < _n; i++) {
     const StoredMsg& m = _msgs[i];
     Layout& l = _lay[i];
-    // "@[name]" shows as "@name" on a highlight; "@me" stands out
-    _nSpans[i] = (uint8_t)MentionText::toDisplay(m.text, _disp[i], sizeof(_disp[i]), _spans[i], MAX_SPANS);
-    _meSpans[i] = 0;
+    // "@[name]" shows as "@name" on a highlight; "@me" stands out. "/me" actions read "* Name waves".
+    char prefix[40] = "";
+    const char* src = m.text;
+    _action[i] = ChatCommands::isAction(m.text);
+    if (_action[i]) {
+      const char* who = m.outgoing ? _selfName : (m.sender[0] ? m.sender : _title);
+      snprintf(prefix, sizeof(prefix), "* %s ", who);
+      src = m.text + 2;
+    }
+    char shown[MSG_TEXT_MAX + 1];
+    _nSpans[i] = (uint8_t)MentionText::toDisplay(src, shown, sizeof(shown), _spans[i], MAX_SPANS);
+    snprintf(_disp[i], sizeof(_disp[i]), "%s%s", prefix, shown);
+    const uint16_t shift = (uint16_t)strlen(prefix);
     for (int k = 0; k < _nSpans[i]; k++) {
-      char who[MentionText::NAME_LEN + 1];
-      const MentionSpan& sp = _spans[i][k];
-      memcpy(who, _disp[i] + sp.nameStart, sp.nameLen);
-      who[sp.nameLen] = 0;
-      if (MentionText::sameName(who, _selfName)) _meSpans[i] |= (uint8_t)(1u << k);
+      _spans[i][k].start += shift;
+      _spans[i][k].nameStart += shift;
     }
     g.setFont(&fontText);
     l.lines = wrapText(g, _disp[i], BUBBLE_TEXT_W, l.line, MAX_LINES);
@@ -274,7 +457,7 @@ void ChatScreen::layout(lgfx::LovyanGFX& g) {
     }
     if (w < 60) w = 60;   // room for the time / status line
     l.width = w + 8;
-    l.height = 3 + l.lines * LINE_H + META_H + ((!m.outgoing && m.sender[0]) ? LINE_H : 0);
+    l.height = 3 + l.lines * LINE_H + META_H + ((!m.outgoing && m.sender[0]) ? LINE_H : 0) + (_tally[i][0] ? 11 : 0);
   }
   _layoutValid = true;
 }
@@ -316,6 +499,12 @@ void ChatScreen::drawBubble(App& app, lgfx::LovyanGFX& g, const StoredMsg& m, co
     if (msg >= 0 && msg < _n) drawLine(g, msg, l.line[k], x + 4, ty);
     ty += LINE_H;
   }
+  if (msg >= 0 && msg < _n && _tally[msg][0]) {   // a poll's count
+    g.setFont(&fontSmall);
+    g.setTextColor(COLOR_OK);
+    g.drawString(_tally[msg], x + 4, ty);
+    ty += 11;
+  }
 
   g.setFont(&fontSmall);
   g.setTextColor(statusColor);
@@ -347,7 +536,7 @@ void ChatScreen::drawLine(lgfx::LovyanGFX& g, int msg, const TextLine& line, int
       g.fillRoundRect(x - 1, y, w + 2, LINE_H - 1, 2, me ? MENTION_ME_BG : MENTION_BG);
       g.setTextColor(me ? BG : ACCENT);
     } else {
-      g.setTextColor(FG);
+      g.setTextColor(_action[msg] ? ACCENT : FG);   // an action ("/me") reads in the accent colour
     }
     g.drawString(buf, x, y);
     x += w;
@@ -381,7 +570,7 @@ void ChatScreen::drawPicker(lgfx::LovyanGFX& g) {
   }
 }
 
-void ChatScreen::drawCompose(App&, lgfx::LovyanGFX& g) {
+void ChatScreen::drawCompose(App& app, lgfx::LovyanGFX& g) {
   const int y = CONTENT_Y + CONTENT_H - COMPOSE_H;
   g.fillRect(0, y, SCREEN_W, COMPOSE_H, BG);
   g.drawRoundRect(1, y + 1, SCREEN_W - 2, COMPOSE_H - 1, 3, ACCENT);
@@ -389,7 +578,27 @@ void ChatScreen::drawCompose(App&, lgfx::LovyanGFX& g) {
   size_t len = strlen(_draft);
   int counterW = 0;
   char counter[24];
-  if ((int)len > _maxLen - 40) {
+  if (len && _draft[0] != '/') {
+    // What it will cost on air (MESSAGING-18): the time, and its share of the hourly limit where there is one
+    const RadioParams rp = RadioConfig::of(app.services().settings->get());
+    const int bytes = _key.kind == ConvKey::CHANNEL ? LoraAirtime::channelPacketBytes((int)strlen(_selfName), (int)len, false)
+                                                    : LoraAirtime::directPacketBytes((int)len);
+    const float s = LoraAirtime::micros(bytes, rp) / 1e6f;
+    const float limit = AirtimeMeter::limitPercent(rp.freqMHz);
+    if (limit > 0) snprintf(counter, sizeof(counter), "%.1fs %.2f%%", s, s * 100.0f / (36.0f * limit));
+    else snprintf(counter, sizeof(counter), "%.1fs", s);
+    if ((int)len > _maxLen - 40) {
+      const size_t o = strlen(counter);
+      snprintf(counter + o, sizeof(counter) - o, " %u/%d", (unsigned)len, _maxLen);
+    }
+    g.setFont(&fontSmall);
+    counterW = g.textWidth(counter) + 4;
+    g.setTextColor((int)len >= _maxLen ? COLOR_WARN : DIM);
+    g.setTextDatum(lgfx::top_right);
+    g.drawString(counter, SCREEN_W - 5, y + 4);
+    g.setTextDatum(lgfx::top_left);
+    g.setFont(&fontText);
+  } else if ((int)len > _maxLen - 40) {
     snprintf(counter, sizeof(counter), "%u/%d", (unsigned)len, _maxLen);
     g.setFont(&fontSmall);
     counterW = g.textWidth(counter) + 4;
@@ -401,7 +610,7 @@ void ChatScreen::drawCompose(App&, lgfx::LovyanGFX& g) {
   }
   if (!len) {
     g.setTextColor(DIM);
-    g.drawString(tr("Write a message...", "Écrire un message..."), 6, y + 2);
+    g.drawString(tr("Write a message... (/help)", "Écrire un message... (/help)"), 6, y + 2);
     if (_cursorOn) g.fillRect(5, y + 3, 2, LINE_H - 1, FG);
     return;
   }

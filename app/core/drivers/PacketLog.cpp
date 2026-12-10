@@ -60,6 +60,17 @@ void PacketLog::decode(const Frame& f, PacketRecord& r) {
   }
 }
 
+bool PacketLog::addObserver(PacketObserver* o) {
+  for (PacketObserver*& slot : _observers) {
+    if (slot == o) return true;
+    if (!slot) {
+      slot = o;
+      return true;
+    }
+  }
+  return false;
+}
+
 void PacketLog::add(const Frame& f) {
   PacketRecord r;
   decode(f, r);
@@ -71,7 +82,9 @@ void PacketLog::add(const Frame& f) {
   r.snrX4 = (int8_t)(x4 > 127 ? 127 : x4 < -128 ? -128 : x4);
   _r[_total % CAPACITY] = r;
   _total++;
-  if (_observer) _observer->onPacket(f, r);
+  for (PacketObserver* o : _observers) {
+    if (o) o->onPacket(f, r);
+  }
 }
 
 void PacketLog::clear() { _total = 0; }

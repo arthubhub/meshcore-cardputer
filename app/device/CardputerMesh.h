@@ -15,6 +15,7 @@
 #include "DeviceNodeArchive.h"
 #include "../core/drivers/NodeMatchCache.h"
 #include "../core/drivers/TrafficTracer.h"
+#include "../core/drivers/EchoTracker.h"
 
 // Since MESSAGING-12 the contact table is backed by the node archive (ArchivingChatMesh, DeviceNodeArchive): every node
 // heard is kept on flash, only people enter the table by themselves, and a node outside the table is brought back when
@@ -135,6 +136,7 @@ private:
   void recordPacket(const mesh::Packet& p, int len, bool tx);
   void checkAirtime(uint32_t now);
   void checkContactCapacity();
+  void checkEchoes(uint32_t now);
 
   void loadIdentity();
   void loadContacts();
@@ -154,6 +156,7 @@ private:
   FloodPolicy _floods;
   PacketLog _packets;
   TrafficTracer _tracer;               // fed by _packets (its observer): the live packet tracer
+  EchoTracker _echoes;                 // fed by _packets: repeaters heard relaying what we sent (RADIO-13)
   PacketSdLogger _capture;
   AirtimeMeter _airtime;
   ContactCapacity _capacity;

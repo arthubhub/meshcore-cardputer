@@ -61,6 +61,8 @@ private:
   void drawPicker(lgfx::LovyanGFX& g);
   void drawLine(lgfx::LovyanGFX& g, int msg, const TextLine& line, int x, int y);
   void draftChanged(App& app);        // the "@" suggestions follow the draft
+  bool runCommand(App& app);
+  void countPollVotes(App& app);      // the votes of each poll shown, newer messages of the store included          // "/me", "/join"... (ChatCommands); false: not a command
 
   MessageDetailScreen* _detail = nullptr;
   bool _selecting = false;    // the lowest bubble (the newest of those shown) is selected
@@ -82,6 +84,8 @@ private:
   MentionSpan _spans[WINDOW][MAX_SPANS];
   uint8_t _nSpans[WINDOW] = {};
   uint8_t _meSpans[WINDOW] = {};      // bit per span: it mentions me
+  bool _action[WINDOW] = {};          // "/me" messages, drawn as actions
+  char _tally[WINDOW][40] = {};       // polls: the votes counted in the later messages shown
   MentionPicker _picker;
   char _selfName[32] = {};
 };

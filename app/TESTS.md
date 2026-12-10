@@ -208,6 +208,19 @@ La liste du mode clavier garde 100 contacts. Sur un réseau chargé, elle se rem
 - [ ] La conversation d'un contact remplacé reste dans Messages.
 - [ ] Après un redémarrage, la liste reprend les mêmes 100 contacts.
 
+## Outils de conversation (RADIO-13, MESSAGING-15, -18, -19, -23)
+
+Vérifié dans le simulateur (`scenarios/messaging_tools.txt`) et par les tests unitaires (temps d'émission comparé au
+calculateur de Semtech, raccourcissement, commandes, comptage des échos). À vérifier sur l'appareil :
+
+- [ ] Envoyer un message sur un canal fréquenté : quelques secondes après, la bulle passe à « envoyé · N rel. » en vert.
+      Log : `channel message <n> relayed by N repeater(s) heard`. Après une annonce : `advert relayed by N repeater(s) heard`.
+- [ ] Pendant la saisie : « 0.4s 0.12% » à droite (temps d'émission, part de la limite horaire de 10 %).
+- [ ] `Tab` raccourcit le brouillon (« N caractères gagnés ») ; les @[noms] et positions geo: ne changent pas.
+- [ ] `/me salue` → « * salue » (le téléphone le reçoit tel quel) ; `/roll 2d6`, `/flip`, `/poll Midi ? a | b` puis
+      des réponses « 1 », « 2 » d'autres nœuds : le compte s'affiche sous le sondage, une voix par personne.
+- [ ] `/msg <contact> texte`, `/join #nom`, `/leave` (sur un canal), `/who`, `/nick Nom`, `/help`, une commande inconnue.
+
 ## Traceur radio en direct (RADIO-12)
 
 Vérifié dans le simulateur (`scenarios/tracer.txt` : vide au départ, premier trajet vert, routeur chargé rouge, vue

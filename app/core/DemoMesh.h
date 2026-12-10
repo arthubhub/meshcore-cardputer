@@ -1,5 +1,6 @@
 #pragma once
 #include "drivers/TrafficTracer.h"
+#include "drivers/EchoTracker.h"
 // Fake MeshCore network, portable (std C++ only). Used by:
 //  - the PC simulator, driven step by step by the scenarios (deterministic, bot off);
 //  - the Cardputer demo firmware (no LoRa Cap needed): the bot makes characters talk.
@@ -66,6 +67,8 @@ public:
   const NodeDiscovery& discovery() const override { return _discovery; }
   const PacketLog& packetLog() const override { return _packets; }
   TrafficTracer& tracer() override { return _tracer; }
+  // Simulator: our last channel message heard back through `repeaters` different repeaters (RADIO-13)
+  void echoLast(int repeaters);
   void clearPacketLog() override { _packets.clear(); }
   bool setPacketCapture(bool on) override { _capture = on; return true; }
   bool packetCapture() const override { return _capture; }
@@ -112,6 +115,8 @@ private:
   ContactCapacity _capacityAlert;
   PacketLog _packets;
   TrafficTracer _tracer;               // fed by _packets (its observer)
+  EchoTracker _echoes;                 // fed by _packets: echo receipts (RADIO-13)
+  std::vector<uint8_t> _lastChannelBody;   // what the last channel message carried: `echo` replays it
   bool _capture = false;
   AirtimeMeter _airtime;
   uint32_t _airTotalMs = 0;
