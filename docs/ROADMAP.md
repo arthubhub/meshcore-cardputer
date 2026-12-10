@@ -22,8 +22,8 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 | Release & CI | · | · | 5 | 4 |
 | Companion sync | · | 2 | 6 | 1 |
 | Radio tools | 3 | · | 10 | 5 |
-| Messaging | 7 | · | 15 | 2 |
-| GPS & map | 1 | · | 16 | 2 |
+| Messaging | 10 | · | 12 | 2 |
+| GPS & map | 2 | · | 15 | 2 |
 | Connectivity | · | · | 6 | · |
 | Power | · | · | 4 | · |
 | UX | 3 | 1 | 13 | 1 |
@@ -44,11 +44,15 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[RADIO-12](#radio-12)** Live packet tracer: repeaters, senders and paths · P1 · L
 - **[MESSAGING-12](#messaging-12)** Archive of every node heard, beyond the 100 contacts · P1 · XL
 - **[MAP-2](#map-2)** Navigate to a contact or waypoint · P2 · S
+- **[MAP-14](#map-14)** Meeting points · P2 · S
+- **[MESSAGING-3](#messaging-3)** Quick replies · P2 · S
 - **[MESSAGING-15](#messaging-15)** IRC-style commands · P2 · S
+- **[MESSAGING-16](#messaging-16)** Reactions to messages · P2 · S
 - **[MESSAGING-18](#messaging-18)** Airtime cost while typing · P2 · S
 - **[VALIDATION-4](#validation-4)** Large-font glyphs on the compass · P2 · S
 - **[UX-9](#ux-9)** UI themes, built-in and from the SD card · P2 · M
 - **[MESSAGING-19](#messaging-19)** Shorten a long message · P3 · S
+- **[MESSAGING-20](#messaging-20)** Disappearing messages · P3 · S
 - **[MESSAGING-23](#messaging-23)** Dice, coins and polls · P3 · S
 
 ## Next up
@@ -428,7 +432,7 @@ Done: tested on the device on 2026-11-08, works. Settings > Region: free name, '
 |---|---|---|---|---|---|
 | [MESSAGING-1](#messaging-1) | Show my contact as a QR code | P1 | M | Backlog | · |
 | [MESSAGING-2](#messaging-2) | Share a private channel as QR or text | P2 | S | Backlog | MESSAGING-1 |
-| [MESSAGING-3](#messaging-3) | Quick replies | P2 | S | Backlog | · |
+| [MESSAGING-3](#messaging-3) | Quick replies | P2 | S | In progress | · |
 | [MESSAGING-4](#messaging-4) | Repeater and room server administration | P2 | L | Backlog | VALIDATION-1 |
 | [MESSAGING-5](#messaging-5) | Trace route | P2 | M | Backlog | · |
 | [MESSAGING-6](#messaging-6) | Unread messages on the RGB LED | P2 | S | Backlog | VALIDATION-1 |
@@ -439,11 +443,11 @@ Done: tested on the device on 2026-11-08, works. Settings > Region: free name, '
 | [MESSAGING-13](#messaging-13) | Mention people in messages ★ | P1 | M | In progress | · |
 | [MESSAGING-14](#messaging-14) | Search contacts, in memory and on the SD card ★ | P1 | M | Backlog | MESSAGING-12 |
 | [MESSAGING-15](#messaging-15) | IRC-style commands ★ | P2 | S | In progress | · |
-| [MESSAGING-16](#messaging-16) | Reactions to messages ★ | P2 | S | Backlog | MESSAGING-8 |
+| [MESSAGING-16](#messaging-16) | Reactions to messages ★ | P2 | S | In progress | MESSAGING-8 |
 | [MESSAGING-17](#messaging-17) | Send when reachable ★ | P2 | M | Backlog | MESSAGING-12 |
 | [MESSAGING-18](#messaging-18) | Airtime cost while typing ★ | P2 | S | In progress | · |
 | [MESSAGING-19](#messaging-19) | Shorten a long message ★ | P3 | S | In progress | · |
-| [MESSAGING-20](#messaging-20) | Disappearing messages ★ | P3 | S | Backlog | · |
+| [MESSAGING-20](#messaging-20) | Disappearing messages ★ | P3 | S | In progress | · |
 | [MESSAGING-21](#messaging-21) | Geohash channels ★ | P1 | S | Backlog | · |
 | [MESSAGING-22](#messaging-22) | Board games over text ★ | P2 | M | Backlog | · |
 | [MESSAGING-23](#messaging-23) | Dice, coins and polls ★ | P3 | S | In progress | · |
@@ -465,7 +469,7 @@ Show a joined channel's name and key as a QR code or copyable text, to invite pe
 
 #### MESSAGING-3
 
-**Quick replies** · P2 · S · Backlog
+**Quick replies** · P2 · S · In progress
 
 Fn+1…9 inserts editable canned messages ('On my way', 'OK', 'Call me'), stored in settings. Fast answers with gloves or while walking. Idea list 2026-11-19: variables filled at send time ({pos}, {batt}, {eta}, {time}).
 
@@ -531,7 +535,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### MESSAGING-16
 
-**Reactions to messages** ★ · P2 · S · Backlog · after MESSAGING-8
+**Reactions to messages** ★ · P2 · S · In progress · after MESSAGING-8
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A short reply ('+1 @[name]', 'ok', '<3') shown grouped under the original bubble; plain text for the phone app.
 
@@ -555,7 +559,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### MESSAGING-20
 
-**Disappearing messages** ★ · P3 · S · Backlog
+**Disappearing messages** ★ · P3 · S · In progress
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Per conversation, the messages are deleted from this device after N hours (bitchat-like).
 
@@ -610,7 +614,7 @@ Done: tested on the device on 2026-11-08, works. Each message record now holds i
 | [MAP-11](#map-11) | Repeaters of the archive on the map | P2 | M | Backlog | MESSAGING-12 |
 | [MAP-12](#map-12) | Buddy radar ★ | P1 | M | Backlog | MESSAGING-11 |
 | [MAP-13](#map-13) | Smart beaconing ★ | P2 | M | Backlog | MAP-3 |
-| [MAP-14](#map-14) | Meeting points ★ | P2 | S | Backlog | MAP-2 |
+| [MAP-14](#map-14) | Meeting points ★ | P2 | S | In progress | MAP-2 |
 | [MAP-15](#map-15) | Trackback ★ | P2 | M | Backlog | MAP-1 |
 | [MAP-16](#map-16) | Geofence alerts ★ | P3 | M | Backlog | · |
 | [MAP-17](#map-17) | Offline points of interest ★ | P3 | L | Backlog | · |
@@ -687,7 +691,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### MAP-14
 
-**Meeting points** ★ · P2 · S · Backlog · after MAP-2
+**Meeting points** ★ · P2 · S · In progress · after MAP-2
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Send 'meet here' as a geo: position; recipients navigate to it with an ETA.
 

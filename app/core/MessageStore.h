@@ -84,6 +84,17 @@ public:
   // Loads up to `max` messages, oldest first, ending `skipNewest` messages before the newest.
   int loadRecent(const ConvKey& k, StoredMsg* out, int max, int skipNewest);
   uint32_t total(const ConvKey& k);   // number of messages available (<= MAX_MSGS)
+  // Disappearing messages (MESSAGING-20): erases the text of the messages dated before `cutoffUnix` (their record
+  // stays, empty: an erased message has no text). Messages without a valid date are left alone. At most `budget`
+  // messages erased and 4 x `budget` read per call (each costs a flash access). Returns how many were erased.
+  // `cursor` (in/out) is the first sequence number still to look at, so a later call does not read the same records
+  // again; `nextTs` (out) the date of the first message kept (0: none left to look at).
+  int eraseOlderThan(const ConvKey& k, uint32_t cutoffUnix, int budget, uint32_t& cursor, uint32_t& nextTs);
+  int eraseOlderThan(const ConvKey& k, uint32_t cutoffUnix, int budget) {
+    uint32_t cursor = 0, nextTs = 0;
+    return eraseOlderThan(k, cutoffUnix, budget, cursor, nextTs);
+  }
+  static bool erased(const StoredMsg& m) { return !m.text[0]; }
 
   void markRead(const ConvKey& k);
   void rename(const ConvKey& k, const char* name);

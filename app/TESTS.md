@@ -221,6 +221,23 @@ calculateur de Semtech, raccourcissement, commandes, comptage des échos). À v�
       des réponses « 1 », « 2 » d'autres nœuds : le compte s'affiche sous le sondage, une voix par personne.
 - [ ] `/msg <contact> texte`, `/join #nom`, `/leave` (sur un canal), `/who`, `/nick Nom`, `/help`, une commande inconnue.
 
+## Réactions, réponses rapides, rendez-vous, messages éphémères (MESSAGING-16, -3, MAP-14, MESSAGING-20)
+
+Vérifié dans le simulateur (`scenarios/messaging_tools2.txt`) et par les tests unitaires (variables des réponses
+rapides, réactions, minuteurs, effacement par lots sans relire la flash quand rien n'est dû). À vérifier sur l'appareil :
+
+- [ ] Log au démarrage : `MSG    N conversation timer(s), N quick reply(ies) of the user`.
+- [ ] Dans une conversation, `Fn+;` puis `1` : « +1 » part (sur un canal « +1 @[nom] ») et une pastille apparaît sous le
+      message ; le téléphone d'un autre nœud reçoit le texte tel quel. Une réaction reçue s'affiche aussi en pastille.
+- [ ] `/q` : la liste s'ouvre au-dessus de la saisie ; `2` insère « J'arrive, dans N min environ » (contact avec position),
+      à relire puis Entrée. `/q+ Batterie {batt}` l'ajoute (en vert), `/q- 7` la retire ; les réponses survivent à un
+      redémarrage (fichier `/quick`).
+- [ ] `/meet ici` (avec un fix GPS) envoie « [meet] geo:… ici » ; sans fix : « Pas de position ». Entrée sur un message
+      avec une position : ligne « À pied » avec distance, direction et minutes.
+- [ ] `/expire 30m` : le titre devient « Nom (30m) ». 30 minutes plus tard (horloge réglée par le GPS), les anciens
+      messages disparaissent un par un (au plus une écriture flash toutes les 5 s). `/expire off` le coupe ; le réglage
+      survit au redémarrage (fichier `/mtimers`). Vérifier qu'aucun « gap » de boucle anormal n'apparaît dans `BEAT`.
+
 ## Traceur radio en direct (RADIO-12)
 
 Vérifié dans le simulateur (`scenarios/tracer.txt` : vide au départ, premier trajet vert, routeur chargé rouge, vue

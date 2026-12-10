@@ -51,6 +51,17 @@ message. **Tab** raccourcit un long message (demain → dem1). Les commandes com
 `/msg Bob salut`, `/join #rando`, `/leave`, `/who`, `/nick NouveauNom`, `/roll 2d6`, `/flip`, `/poll Midi ? pizza | sushi`
 (les réponses sont comptées sous le sondage) ; `/help` les liste, `//` envoie un texte qui commence par une barre.
 
+**Répondre en une touche.** Sélectionnez un message (**Fn+;**) et appuyez sur **1** à **4** pour répondre *+1*, *<3*,
+*ok* ou *lol* : la réaction s'affiche en petite pastille sous ce message (l'application du téléphone voit un court
+message ordinaire). `/q` ouvre des réponses toutes prêtes qui se remplissent seules : *J'arrive, dans 12 min environ*
+utilise la distance jusqu'au contact, *Je suis ici* votre position, *Tout va bien à 15:00, batterie 82%* l'heure et la
+batterie. Ajoutez les vôtres avec `/q+ texte` (avec `{pos}`, `{batt}`, `{time}`, `{eta}`, `{name}`) et retirez-les avec
+`/q- numéro`. `/meet près de la fontaine` envoie un point de rendez-vous à votre position GPS ; ouvrez un point de
+rendez-vous (ou tout message avec une position) pour voir à quelle distance il est, dans quelle direction, et le temps de
+marche. `/expire 24h` efface les messages d'une conversation de ce Cardputer au bout de 24 heures (aussi `30m`, `1h`,
+`7d` ; `/expire off` les garde à nouveau) ; le titre affiche alors *(24h)*. Ils ne sont effacés qu'ici, pas sur
+l'appareil de l'autre personne.
+
 Le **mode silencieux** (*Réglages → Mode silencieux*) garde le Cardputer allumé sans rallumer l'écran : *pour moi*
 ne le rallume que pour les messages privés et ceux qui vous taguent, *oui* ne le rallume jamais et ne sonne plus. Les
 messages arrivent quand même et sont comptés ; une cloche dans la barre du haut indique le mode.

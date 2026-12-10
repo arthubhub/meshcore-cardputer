@@ -72,6 +72,7 @@ struct MeshEvent {
     CONTACTS_BLOCKED,     // full of favourites: a new contact was refused
     MENTION,              // a channel message mentioning my name, "@[name]" (MESSAGING-13): notified like a direct one
     ECHO,                 // repeaters were heard relaying one of our channel messages (RADIO-13): its count changed
+    EXPIRED,              // messages of the conversation vanished (its timer, MESSAGING-20)
   };
   Type type = NONE;
   ConvKey key;
@@ -81,6 +82,8 @@ struct MeshEvent {
 
 // A node found from the start of its key (a hop of a route, the sender of a packet)
 class TrafficTracer;
+class ConversationTimers;
+class QuickReplies;
 
 struct NodeMatch {
   ConvKey key;
@@ -147,6 +150,11 @@ public:
   // Live packet tracer: the repeaters and senders of the packets heard in the last 20 minutes (fed by the packet log)
   virtual TrafficTracer& tracer() = 0;
   virtual void clearPacketLog() = 0;
+  // Disappearing messages (MESSAGING-20): the timer of each conversation; the mesh erases what expired, a little at a
+  // time, and sends EXPIRED
+  virtual ConversationTimers& timers() = 0;
+  // Quick replies (MESSAGING-3): built-in and the user's own, kept on the data partition
+  virtual QuickReplies& quickReplies() = 0;
   virtual bool setPacketCapture(bool on) = 0;
   virtual bool packetCapture() const = 0;
 };

@@ -703,7 +703,7 @@
       "category": "Messaging",
       "priority": 2,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": false,
       "depends_on": [],
       "details": "Fn+1…9 inserts editable canned messages ('On my way', 'OK', 'Call me'), stored in settings. Fast answers with gloves or while walking. Idea list 2026-11-19: variables filled at send time ({pos}, {batt}, {eta}, {time})."
@@ -858,7 +858,7 @@
       "category": "Messaging",
       "priority": 2,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [
         "MESSAGING-8"
@@ -906,7 +906,7 @@
       "category": "Messaging",
       "priority": 3,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [],
       "details": "From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Per conversation, the messages are deleted from this device after N hours (bitchat-like)."
@@ -1128,7 +1128,7 @@
       "category": "GPS & map",
       "priority": 2,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [
         "MAP-2"

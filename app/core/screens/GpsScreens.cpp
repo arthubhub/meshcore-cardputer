@@ -6,8 +6,6 @@
 
 using namespace theme;
 
-namespace {
-
 // The number and its unit apart: the unit is written in the normal font (VALIDATION-4: doubled in bold, "m" became a
 // solid block)
 void formatDistance(double m, char* value, size_t n, const char** unit) {
@@ -15,6 +13,8 @@ void formatDistance(double m, char* value, size_t n, const char** unit) {
   else if (m < 10000) { snprintf(value, n, "%.2f", m / 1000); *unit = "km"; }
   else { snprintf(value, n, "%.1f", m / 1000); *unit = "km"; }
 }
+
+namespace {
 
 void formatCoord(double v, bool lat, char* out, size_t n) {
   char hemi = lat ? (v >= 0 ? 'N' : 'S') : (v >= 0 ? 'E' : 'O');

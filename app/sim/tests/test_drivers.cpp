@@ -8,6 +8,9 @@
 #include "../../core/drivers/EchoTracker.h"
 #include "../../core/drivers/ChatCommands.h"
 #include "../../core/drivers/Abbreviator.h"
+#include "../../core/drivers/ConversationTimers.h"
+#include "../../core/drivers/QuickReplies.h"
+#include "../../core/drivers/Reactions.h"
 #include "../../core/drivers/Carousel.h"
 #include "../../core/drivers/BucketStore.h"
 #include "../../core/drivers/ContactCapacity.h"
@@ -3227,6 +3230,235 @@ TEST(echo_tracker_counts_the_repeaters_that_relayed_us) {
   // Too late: not counted
   frame(e, log, wire::PL_GRP_TXT, msg, {0xE5}, false, 1000 + EchoTracker::KEEP_MS + 1);
   CHECK_EQ(e.repeaters(t), 2);
+}
+
+// ============================================================ Pack A2: timers, quick replies, reactions
+
+TEST(store_erase_older_than_keeps_the_frame) {
+  MemoryStorage disk;
+  MessageStore st;
+  st.begin(&disk);
+  const ConvKey k = directConv(40);
+  const uint32_t T = 1700000000;
+  for (int i = 0; i < 5; i++) {
+    StoredMsg m;
+    m.ts = i == 0 ? 1000 : T + i * 3600;     // the first one: no clock when it was written
+    m.outgoing = i & 1;
+    snprintf(m.text, sizeof(m.text), "msg %d", i);
+    CHECK(st.append(k, "Bob", m, false) == i);
+  }
+  // Older than T + 2.5 h: messages 1 and 2 (0 has no valid date and stays)
+  CHECK_EQ(st.eraseOlderThan(k, T + 9000, 10), 2);
+  StoredMsg r;
+  CHECK(st.read(k, 0, r) && !strcmp(r.text, "msg 0"));
+  CHECK(st.read(k, 1, r) && MessageStore::erased(r) && r.ts == T + 3600 && r.outgoing);
+  CHECK(st.read(k, 2, r) && MessageStore::erased(r));
+  CHECK(st.read(k, 3, r) && !strcmp(r.text, "msg 3"));
+  CHECK_EQ(st.eraseOlderThan(k, T + 9000, 10), 0);   // nothing more: already erased ones are skipped
+  // The budget limits one call; the newest erased takes the preview with it
+  CHECK_EQ(st.eraseOlderThan(k, T + 99999, 1), 1);
+  CHECK(st.find(k)->last[0] != 0);
+  CHECK_EQ(st.eraseOlderThan(k, T + 99999, 5), 1);
+  CHECK_EQ(st.find(k)->last[0], 0);
+  CHECK_EQ(st.eraseOlderThan(directConv(41), T + 99999, 5), 0);   // unknown conversation
+}
+
+TEST(timers_parse_format_and_persist) {
+  uint32_t s = 1;
+  CHECK(ConversationTimers::parse("24h", s) && s == 86400);
+  CHECK(ConversationTimers::parse(" 30M ", s) && s == 1800);
+  CHECK(ConversationTimers::parse("7d", s) && s == 7 * 86400);
+  CHECK(ConversationTimers::parse("7j", s) && s == 7 * 86400);
+  CHECK(ConversationTimers::parse("off", s) && s == 0);
+  CHECK(ConversationTimers::parse("non", s) && s == 0);
+  CHECK(!ConversationTimers::parse("31d", s));
+  CHECK(!ConversationTimers::parse("h", s));
+  CHECK(!ConversationTimers::parse("0m", s));
+  CHECK(!ConversationTimers::parse("5x", s));
+  char out[12];
+  ConversationTimers::format(86400, out, sizeof(out));
+  CHECK(!strcmp(out, "24h"));
+  ConversationTimers::format(7 * 86400, out, sizeof(out));
+  CHECK(!strcmp(out, "7d"));
+  ConversationTimers::format(1800, out, sizeof(out));
+  CHECK(!strcmp(out, "30m"));
+
+  MemoryStorage disk;
+  ConversationTimers t;
+  t.begin(&disk);
+  CHECK(t.set(directConv(1), 3600));
+  CHECK(t.set(directConv(2), 86400));
+  CHECK(t.set(directConv(1), 1800));        // replaces
+  CHECK_EQ(t.count(), 2);
+  ConversationTimers again;
+  again.begin(&disk);
+  CHECK_EQ(again.get(directConv(1)), 1800u);
+  CHECK_EQ(again.get(directConv(2)), 86400u);
+  CHECK(again.set(directConv(2), 0));
+  CHECK_EQ(again.count(), 1);
+  for (int i = 0; i < ConversationTimers::MAX - 1; i++) CHECK(again.set(directConv((uint8_t)(100 + i)), 60));
+  CHECK(!again.set(directConv(99), 60));     // full
+  disk.files["/mtimers"][0] ^= 0xFF;         // a damaged file: no timers, nothing erased by mistake
+  ConversationTimers bad;
+  bad.begin(&disk);
+  CHECK_EQ(bad.count(), 0);
+}
+
+TEST(timers_sweep_erases_expired_messages) {
+  MemoryStorage disk;
+  MessageStore st;
+  st.begin(&disk);
+  ConversationTimers t;
+  t.begin(&disk);
+  const uint32_t T = 1700000000;
+  const ConvKey a = directConv(1), b = directConv(2);
+  for (int i = 0; i < 3; i++) {
+    StoredMsg m;
+    m.ts = T + i * 60;
+    strcpy(m.text, "x");
+    st.append(a, "A", m, false);
+    st.append(b, "B", m, false);
+  }
+  CHECK(t.set(a, 3600));
+  CHECK_EQ(t.sweep(st, 0, 10), 0);               // no clock: nothing
+  CHECK_EQ(t.sweep(st, T + 3600 + 30, 10), 1);   // only the first one of A is older than an hour
+  CHECK_EQ(t.sweep(st, T + 7200, 1), 1);         // the budget
+  CHECK_EQ(t.sweep(st, T + 7200, 10), 1);
+  StoredMsg r;
+  CHECK(st.read(b, 0, r) && !MessageStore::erased(r));   // B has no timer
+  st.remove(a);                                  // a deleted conversation loses its timer
+  t.sweep(st, T + 7200, 1);
+  CHECK_EQ(t.get(a), 0u);
+  CHECK_EQ(t.count(), 0);
+}
+
+TEST(timers_sweep_reads_nothing_while_nothing_is_due) {
+  struct Counting : MemoryStorage {
+    int reads = 0;
+    bool read(const char* path, uint32_t off, void* buf, uint32_t len) override {
+      reads++;
+      return MemoryStorage::read(path, off, buf, len);
+    }
+  } disk;
+  MessageStore st;
+  st.begin(&disk);
+  ConversationTimers t;
+  t.begin(&disk);
+  const uint32_t T = 1700000000;
+  const ConvKey a = directConv(1);
+  for (int i = 0; i < 20; i++) {
+    StoredMsg m;
+    m.ts = T + i * 60;
+    strcpy(m.text, "x");
+    st.append(a, "A", m, false);
+  }
+  CHECK(t.set(a, 3600));
+  int erased = 0;
+  for (int i = 0; i < 20; i++) erased += t.sweep(st, T + 3600 + 10 * 60 + 30, 1);   // the first 11 are due
+  CHECK_EQ(erased, 11);
+  const int before = disk.reads;
+  for (int i = 0; i < 50; i++) CHECK_EQ(t.sweep(st, T + 3600 + 10 * 60 + 40, 1), 0);
+  CHECK_EQ(disk.reads, before);                       // waits for the 12th to be due
+  CHECK_EQ(t.sweep(st, T + 3600 + 11 * 60, 1), 0);   // exactly one hour old: not yet
+  CHECK_EQ(t.sweep(st, T + 3600 + 11 * 60 + 1, 1), 1);   // older: now
+  StoredMsg m;
+  m.ts = T + 99999;
+  strcpy(m.text, "new");
+  st.append(a, "A", m, false);
+  CHECK_EQ(t.sweep(st, T + 3600 + 11 * 60 + 1, 1), 0);   // a new message is looked at once, not erased
+  StoredMsg r;
+  CHECK(st.read(a, 20, r) && !strcmp(r.text, "new"));
+}
+
+TEST(chat_commands_expire_meet_quick) {
+  ChatCommand c = ChatCommands::parse("/expire 24h");
+  CHECK(c.kind == ChatCommand::EXPIRE && c.hasNumber && c.number == 86400);
+  c = ChatCommands::parse("/expire");
+  CHECK(c.kind == ChatCommand::EXPIRE && !c.hasNumber);
+  c = ChatCommands::parse("/expire off");
+  CHECK(c.kind == ChatCommand::EXPIRE && c.hasNumber && c.number == 0);
+  CHECK(ChatCommands::parse("/expire soon").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/meet  by the fountain ");
+  CHECK(c.kind == ChatCommand::MEET && !strcmp(c.text, "by the fountain"));
+  char out[100];
+  ChatCommands::formatMeet(48.8566, 2.3522, c.text, out, sizeof(out));
+  CHECK(ChatCommands::isMeet(out));
+  double lat, lon;
+  CHECK(geotext::find(out, lat, lon) && fabs(lat - 48.8566) < 1e-5);
+  CHECK(strstr(out, " by the fountain"));
+  c = ChatCommands::parse("/q");
+  CHECK(c.kind == ChatCommand::QUICK && c.number == 0);
+  c = ChatCommands::parse("/q 3");
+  CHECK(c.kind == ChatCommand::QUICK && c.number == 3);
+  CHECK(ChatCommands::parse("/q x").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/q+ Back at {time}");
+  CHECK(c.kind == ChatCommand::QUICK_ADD && !strcmp(c.text, "Back at {time}"));
+  CHECK(ChatCommands::parse("/q+").kind == ChatCommand::BAD);
+  c = ChatCommands::parse("/q- 2");
+  CHECK(c.kind == ChatCommand::QUICK_DEL && c.number == 2);
+}
+
+TEST(quick_replies_expand_variables) {
+  TemplateContext c;
+  c.hasPos = true;
+  c.lat = 48.8566;
+  c.lon = 2.3522;
+  c.otherHasPos = true;
+  c.otherLat = 48.8656;                      // 1 km north
+  c.otherLon = 2.3522;
+  c.batteryPercent = 82;
+  c.unixTime = 1700000000;                   // 22:13:20 UTC
+  c.utcOffsetMinutes = 60;
+  c.name = "Reca";
+  char out[120];
+  QuickReplies::expand("{name}: {batt} at {time}, {eta} away", c, out, sizeof(out));
+  CHECK(!strcmp(out, "Reca: 82% at 23:13, 12 min away"));
+  QuickReplies::expand("here {pos}", c, out, sizeof(out));
+  CHECK(!strncmp(out, "here geo:48.8566", 16));
+  TemplateContext none;
+  QuickReplies::expand("{pos} {batt} {time} {eta} {name} {other} {", none, out, sizeof(out));
+  CHECK(!strcmp(out, "? ? ? ? ? {other} {"));
+  QuickReplies::expand("{batt}{batt}{batt}", c, out, 6);   // never past the buffer
+  CHECK_EQ(strlen(out), 5u);
+}
+
+TEST(quick_replies_user_templates_persist) {
+  MemoryStorage disk;
+  QuickReplies q;
+  q.begin(&disk);
+  const int builtin = QuickReplies::builtinCount();
+  CHECK_EQ(q.count(), builtin);
+  CHECK(!q.add("   "));
+  CHECK(q.add("At the car park in {eta}"));
+  CHECK(q.add("Second"));
+  QuickReplies again;
+  again.begin(&disk);
+  CHECK_EQ(again.count(), builtin + 2);
+  CHECK(again.isUser(builtin) && !again.isUser(0));
+  CHECK(!strcmp(again.at(builtin), "At the car park in {eta}"));
+  CHECK(again.removeUser(0));
+  CHECK(!strcmp(again.at(builtin), "Second"));
+  CHECK(!again.removeUser(5));
+  for (int i = 0; i < QuickReplies::MAX_USER - 1; i++) CHECK(again.add("t"));
+  CHECK(!again.add("one too many"));
+}
+
+TEST(reactions_parse_and_format) {
+  char target[40], out[60];
+  CHECK_EQ(Reactions::parse("+1", target, sizeof(target)), 0);
+  CHECK_EQ(target[0], 0);
+  CHECK_EQ(Reactions::parse("<3 @[Alice B]", target, sizeof(target)), 1);
+  CHECK(!strcmp(target, "Alice B"));
+  CHECK_EQ(Reactions::parse("lol @[Bob]", target, sizeof(target)), 3);
+  CHECK_EQ(Reactions::parse("ok then", target, sizeof(target)), -1);
+  CHECK_EQ(Reactions::parse("okay", target, sizeof(target)), -1);
+  CHECK_EQ(Reactions::parse("+1 @[Bob] really", target, sizeof(target)), -1);
+  CHECK_EQ(Reactions::parse("+1 @[]", target, sizeof(target)), -1);
+  CHECK_EQ(Reactions::parse("+12", target, sizeof(target)), -1);
+  Reactions::format(1, "Alice", out, sizeof(out));
+  CHECK(!strcmp(out, "<3 @[Alice]"));
+  Reactions::format(2, "", out, sizeof(out));
+  CHECK(!strcmp(out, "ok"));
 }
 
 int main(int argc, char** argv) {

@@ -16,6 +16,8 @@
 #include "../core/drivers/NodeMatchCache.h"
 #include "../core/drivers/TrafficTracer.h"
 #include "../core/drivers/EchoTracker.h"
+#include "../core/drivers/ConversationTimers.h"
+#include "../core/drivers/QuickReplies.h"
 
 // Since MESSAGING-12 the contact table is backed by the node archive (ArchivingChatMesh, DeviceNodeArchive): every node
 // heard is kept on flash, only people enter the table by themselves, and a node outside the table is brought back when
@@ -59,6 +61,8 @@ public:
   const NodeDiscovery& discovery() const override { return _discovery; }
   const PacketLog& packetLog() const override { return _packets; }
   TrafficTracer& tracer() override { return _tracer; }
+  ConversationTimers& timers() override { return _timers; }
+  QuickReplies& quickReplies() override { return _quick; }
   void clearPacketLog() override { _packets.clear(); }
   bool setPacketCapture(bool on) override;
   bool packetCapture() const override { return _capture.active(); }
@@ -157,6 +161,9 @@ private:
   PacketLog _packets;
   TrafficTracer _tracer;               // fed by _packets (its observer): the live packet tracer
   EchoTracker _echoes;                 // fed by _packets: repeaters heard relaying what we sent (RADIO-13)
+  ConversationTimers _timers;          // disappearing messages (MESSAGING-20), swept by the loop
+  QuickReplies _quick;                 // MESSAGING-3
+  uint32_t _lastSweep = 0;
   PacketSdLogger _capture;
   AirtimeMeter _airtime;
   ContactCapacity _capacity;

@@ -1,0 +1,101 @@
+# Messaging pack A2: reactions (MESSAGING-16), quick replies with variables (MESSAGING-3), meeting points (MAP-14),
+# disappearing messages (MESSAGING-20).
+name Raphael
+time 1793541600
+pos 48.8566 2.3522
+battery 82
+contact Bob 1 fav pos 48.8656 2.3522
+contact Alice 2
+rx Bob Lunch at noon?
+wait 3000
+
+key m
+key enter
+expect-screen Bob
+
+# --- Reactions: select Bob's message, 1 = "+1"; shown as a chip under it, not as a bubble
+key fn+;
+shot b00_selected
+key 1
+wait 2500
+expect-last Bob delivered +1
+shot b01_reaction_chip
+key fn+.
+rx Bob <3
+wait 500
+shot b02_two_chips
+
+# --- Quick replies: /q lists them, a number inserts one with its variables filled in
+type /q
+key enter
+shot b03_quick_list
+key 2
+shot b04_quick_inserted
+key enter
+wait 2500
+expect-last Bob delivered On my way, about 12 min
+type /q+ Battery {batt} at {time}
+key enter
+type /q
+key enter
+key fn+.*6
+shot b05_quick_own
+key fn+`
+type /q 7
+key enter
+key enter
+wait 2500
+expect-last Bob delivered Battery 82% at *
+type /q- 7
+key enter
+type /q- 1
+key enter
+shot b06_quick_builtin_kept
+key bksp*5
+
+# --- Meeting points: /meet sends my position; Bob's meeting point gives distance, direction and walk
+type /meet by the fountain
+key enter
+wait 2500
+expect-last Bob delivered [meet] geo:48.856600,2.352200 by the fountain
+rx Bob [meet] geo:48.8656,2.3522 car park
+wait 500
+shot b07_meet_bubbles
+key fn+;
+key enter
+expect-screen Message
+shot b08_meet_detail
+key `
+expect-screen Bob
+
+# --- Disappearing messages: /expire 1h; an hour later the texts vanish, a few at a time
+type /expire 1h
+key enter
+expect-timer Bob 3600
+expect-screen Bob (1h)
+shot b09_timer_title
+type /expire
+key enter
+shot b10_timer_shown
+time 1793545600
+wait 60000
+expect-erased Bob 7
+expect-msgs Bob 7
+shot b11_all_vanished
+rx Bob still there?
+wait 500
+shot b12_new_after_vanish
+type /expire off
+key enter
+expect-timer Bob 0
+expect-screen Bob
+key fn+`
+shot b13_list_preview
+
+# --- French: the quick replies and the detail row
+lang fr
+key enter
+type /q
+key enter
+shot b14_quick_fr
+key fn+`

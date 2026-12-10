@@ -7,17 +7,23 @@
 //   /who                -> who wrote here recently                 /nick Name    this node's name
 //   /roll 2d6           -> "[dice] 2d6: 3 + 5 = 8"                 /flip         -> "[coin] heads"
 //   /poll Lunch? pizza | sushi  -> "[poll] Lunch? 1) pizza 2) sushi - reply with a number"
+//   /expire 24h         -> this conversation's messages vanish from this device after 24 h (/expire off)
+//   /meet note          -> "[meet] geo:lat,lon note": a meeting point at my GPS position
+//   /q                  -> the quick replies (/q 2 inserts the second, /q+ text adds one, /q- 2 removes one)
 //   /help               -> the list
 #include <stddef.h>
 #include <stdint.h>
 
 struct ChatCommand {
-  enum Kind : uint8_t { NONE, ME, JOIN, LEAVE, MSG, WHO, NICK, ROLL, FLIP, POLL, HELP, UNKNOWN, BAD };
+  enum Kind : uint8_t { NONE, ME, JOIN, LEAVE, MSG, WHO, NICK, ROLL, FLIP, POLL, HELP, EXPIRE, MEET, QUICK, QUICK_ADD,
+                       QUICK_DEL, UNKNOWN, BAD };
   Kind kind = NONE;            // NONE: not a command (send the text as it is)
   char arg[64] = {};           // JOIN: "#name"; MSG: the name; NICK: the name; ROLL: "2d6"
   char text[161] = {};         // ME / MSG: the text; POLL: the question
   char options[4][24] = {};    // POLL
   int optionCount = 0;
+  uint32_t number = 0;         // EXPIRE: seconds (0: off); QUICK / QUICK_DEL: the number given (0: none)
+  bool hasNumber = false;      // EXPIRE: a duration was given (without: show the current one)
   const char* error = "";      // BAD: why (English and French through tr() by the screen)
 };
 
@@ -31,6 +37,11 @@ public:
   static bool format(const ChatCommand& c, char* out, size_t n, Random rnd, void* ctx);
   // Parses "NdM" (1-9 dice, 2-100 faces); defaults to 1d6
   static bool dice(const char* spec, int& count, int& faces);
+
+  static constexpr const char* MEET_TAG = "[meet] ";
+  // "[meet] geo:lat,lon note" from a position and a note
+  static void formatMeet(double lat, double lon, const char* note, char* out, size_t n);
+  static bool isMeet(const char* text) { return !strncmpPrefix(text, MEET_TAG); }
 
   static bool isAction(const char* text) { return text[0] == '*' && text[1] == ' '; }
   static bool isPoll(const char* text) { return !strncmpPrefix(text, "[poll] "); }

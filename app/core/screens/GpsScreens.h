@@ -4,6 +4,9 @@
 #include "MessagingScreens.h"
 #include "../drivers/HeadingFilter.h"
 
+// "850" "m" / "2.35" "km": the number and its unit apart
+void formatDistance(double m, char* value, size_t n, const char** unit);
+
 // Compass towards a contact: arrow, distance, bearing, age of the contact's position.
 // No magnetometer on the Cardputer: the arrow is relative to the direction of travel when
 // moving (GPS course, through HeadingFilter), otherwise north is up.

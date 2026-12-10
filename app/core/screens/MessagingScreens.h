@@ -1,4 +1,6 @@
 #pragma once
+#include "../drivers/QuickReplies.h"
+#include "../drivers/Reactions.h"
 #include "../App.h"
 #include "../drivers/Mentions.h"
 #include "../Widgets.h"
@@ -33,10 +35,11 @@ public:
   int selectedPosition() const { return _scroll; }
   void selectAt(int position) { _scroll = position; _selecting = true; }
 
-  const char* title() const override { return _title; }
+  const char* title() const override { return _shownTitle; }
   const char* help() const override {
     if (_picker.open()) return tr("Enter:tag Fn+;.:choose Fn+`:close", "Entrée:taguer Fn+;.:choisir Fn+`:fermer");
-    return _selecting ? tr("Enter:details Fn+;.:move Fn+`:back", "Entrée:détail Fn+;.:bouger Fn+`:retour")
+    if (_quickOpen) return tr("Enter/1-9:insert Fn+;.:choose", "Entrée/1-9:insérer Fn+;.:choisir");
+    return _selecting ? tr("Enter:details 1-4:react Fn+;.:move", "Entrée:détail 1-4:réagir Fn+;.:bouger")
                       : tr("Enter:send @:tag Fn+;:select Fn+`:back", "Entrée:envoi @:tag Fn+;:sél Fn+`:retour");
   }
   bool wantsText() const override { return true; }
@@ -59,15 +62,25 @@ private:
   void drawBubble(App& app, lgfx::LovyanGFX& g, const StoredMsg& m, const Layout& l, int y);
   void drawCompose(App& app, lgfx::LovyanGFX& g);
   void drawPicker(lgfx::LovyanGFX& g);
+  void drawQuick(App& app, lgfx::LovyanGFX& g);
+  void drawChips(lgfx::LovyanGFX& g, int msg, int x, int y);
+  int chipsWidth(lgfx::LovyanGFX& g, int msg);
+  bool hasChips(int msg) const;
+  int reactionTarget(int kept, const StoredMsg& reaction, const char* target) const;
+  TemplateContext templateContext(App& app);
+  bool insertQuick(App& app, int index);   // quick reply `index` (0-based), filled in, becomes the draft
+  bool react(App& app, int kind);           // sends a reaction to the selected message
   void drawLine(lgfx::LovyanGFX& g, int msg, const TextLine& line, int x, int y);
   void draftChanged(App& app);        // the "@" suggestions follow the draft
   bool runCommand(App& app);
-  void countPollVotes(App& app);      // the votes of each poll shown, newer messages of the store included          // "/me", "/join"... (ChatCommands); false: not a command
+  void countPollVotes(App& app);      // the votes of each poll shown, newer messages of the store included
+  bool step(App& app, int delta);     // the selection moves one message, over the ones not shown as bubbles
 
   MessageDetailScreen* _detail = nullptr;
   bool _selecting = false;    // the lowest bubble (the newest of those shown) is selected
   ConvKey _key;
   char _title[32] = {};
+  char _shownTitle[40] = {};  // with the timer of the conversation: "Bob (24h)" (MESSAGING-20)
   StoredMsg _msgs[WINDOW];
   Layout _lay[WINDOW];
   int _n = 0;
@@ -86,6 +99,13 @@ private:
   uint8_t _meSpans[WINDOW] = {};      // bit per span: it mentions me
   bool _action[WINDOW] = {};          // "/me" messages, drawn as actions
   char _tally[WINDOW][40] = {};       // polls: the votes counted in the later messages shown
+  // Reactions (MESSAGING-16): "+1 @[name]" replies shown as chips under the message they answer, not as bubbles.
+  // Only the reactions loaded with the window are counted.
+  uint8_t _react[WINDOW][Reactions::KINDS] = {};
+  bool _newestHidden = false;         // the newest message loaded is not a bubble (a reaction, or erased)
+  // Quick replies (MESSAGING-3): "/q" opens the list above the compose line
+  bool _quickOpen = false;
+  int _quickSel = 0, _quickTop = 0;
   MentionPicker _picker;
   char _selfName[32] = {};
 };
@@ -162,7 +182,7 @@ public:
   void draw(App& app, lgfx::LovyanGFX& g) override;
 
 private:
-  static constexpr int MAX_ROWS = 8;
+  static constexpr int MAX_ROWS = 10;
   enum class Link : uint8_t { None, ByKey, ByName, Self };
   Link findProfile(App& app, ContactView& out, int* matches);
   int fillRows(App& app, const char** labels, char (*values)[48]);
