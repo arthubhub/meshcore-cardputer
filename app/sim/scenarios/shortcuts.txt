@@ -45,3 +45,10 @@ expect-screen Touches
 shot k04_settings_keys_fr
 key `
 expect-screen Réglages
+
+# A long node name stays clear of the radio line on the dashboard (found on a device screenshot, UX-3)
+lang en
+name 92R-M_GIT/arthubhub
+key `
+key `
+shot k05_long_name

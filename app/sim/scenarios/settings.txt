@@ -84,6 +84,12 @@ key /
 expect-setting blur 1
 key ,
 expect-setting blur 0
+# automatic position sharing: every 15 min while moving, then off again
+key .
+key /
+expect-setting autoshare 15
+key ,
+expect-setting autoshare 0
 shot 13_settings_bottom
 
 # Backup without SD card: refused; with a card: saved, then restored after a change

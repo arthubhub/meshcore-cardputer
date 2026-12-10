@@ -22,11 +22,11 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 | Release & CI | · | · | 5 | 4 |
 | Companion sync | 1 | 1 | 6 | 1 |
 | Radio tools | 4 | · | 9 | 5 |
-| Messaging | 10 | · | 12 | 2 |
-| GPS & map | 4 | · | 13 | 2 |
+| Messaging | 11 | · | 11 | 2 |
+| GPS & map | 5 | · | 12 | 2 |
 | Connectivity | · | · | 6 | · |
 | Power | 1 | · | 3 | · |
-| UX | 5 | 1 | 11 | 1 |
+| UX | 7 | 1 | 9 | 1 |
 | Security | 1 | · | 7 | · |
 | Hardware extras | · | · | 4 | · |
 
@@ -35,6 +35,7 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[VALIDATION-11](#validation-11)** A full contact list silently refuses new contacts · P0 · S
 - **[VALIDATION-13](#validation-13)** A busy mesh pushes friends out of a full contact list · P0 · L
 - **[MAP-8](#map-8)** Route view without the other contacts · P1 · S
+- **[MESSAGING-21](#messaging-21)** Geohash channels · P1 · S
 - **[POWER-2](#power-2)** Safe shutdown on critical battery · P1 · S
 - **[RADIO-13](#radio-13)** Mesh echo receipts · P1 · S
 - **[SYNC-6](#sync-6)** Second way out of phone mode · P1 · S
@@ -47,6 +48,7 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[RADIO-12](#radio-12)** Live packet tracer: repeaters, senders and paths · P1 · L
 - **[MESSAGING-12](#messaging-12)** Archive of every node heard, beyond the 100 contacts · P1 · XL
 - **[MAP-2](#map-2)** Navigate to a contact or waypoint · P2 · S
+- **[MAP-3](#map-3)** Automatic position sharing · P2 · S
 - **[MAP-14](#map-14)** Meeting points · P2 · S
 - **[MESSAGING-3](#messaging-3)** Quick replies · P2 · S
 - **[MESSAGING-15](#messaging-15)** IRC-style commands · P2 · S
@@ -54,6 +56,7 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[MESSAGING-18](#messaging-18)** Airtime cost while typing · P2 · S
 - **[SECURITY-8](#security-8)** Blurred location · P2 · S
 - **[UX-2](#ux-2)** Keyboard shortcuts screen · P2 · S
+- **[UX-3](#ux-3)** Screenshots from the device over USB · P2 · S
 - **[UX-6](#ux-6)** Automatic daylight saving time · P2 · S
 - **[VALIDATION-4](#validation-4)** Large-font glyphs on the compass · P2 · S
 - **[VALIDATION-12](#validation-12)** GPS time from stale sentences after a long pause · P2 · S
@@ -63,6 +66,7 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[MESSAGING-20](#messaging-20)** Disappearing messages · P3 · S
 - **[MESSAGING-23](#messaging-23)** Dice, coins and polls · P3 · S
 - **[RADIO-18](#radio-18)** Distance records · P3 · S
+- **[UX-15](#ux-15)** Ringtones and Morse · P3 · S
 
 ## Next up
 
@@ -456,7 +460,7 @@ Done: tested on the device on 2026-11-08, works. Settings > Region: free name, '
 | [MESSAGING-18](#messaging-18) | Airtime cost while typing ★ | P2 | S | In progress | · |
 | [MESSAGING-19](#messaging-19) | Shorten a long message ★ | P3 | S | In progress | · |
 | [MESSAGING-20](#messaging-20) | Disappearing messages ★ | P3 | S | In progress | · |
-| [MESSAGING-21](#messaging-21) | Geohash channels ★ | P1 | S | Backlog | · |
+| [MESSAGING-21](#messaging-21) | Geohash channels ★ | P1 | S | In progress | · |
 | [MESSAGING-22](#messaging-22) | Board games over text ★ | P2 | M | Backlog | · |
 | [MESSAGING-23](#messaging-23) | Dice, coins and polls ★ | P3 | S | In progress | · |
 | [MESSAGING-24](#messaging-24) | Pixel doodles ★ | P3 | M | Backlog | · |
@@ -573,7 +577,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### MESSAGING-21
 
-**Geohash channels** ★ · P1 · S · Backlog
+**Geohash channels** ★ · P1 · S · In progress
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). From bitchat: join a hashtag channel named after the area (geohash, about 20 km to 2 km), from the GPS. An ordinary MeshCore hashtag channel: phone users can join it too.
 
@@ -613,7 +617,7 @@ Done: tested on the device on 2026-11-08, works. Each message record now holds i
 |---|---|---|---|---|---|
 | [MAP-1](#map-1) | GPS track recording (GPX) | P2 | M | Backlog | MAP-6 |
 | [MAP-2](#map-2) | Navigate to a contact or waypoint | P2 | S | In progress | MAP-6, VALIDATION-10 |
-| [MAP-3](#map-3) | Automatic position sharing | P2 | S | Backlog | RADIO-4 |
+| [MAP-3](#map-3) | Automatic position sharing | P2 | S | In progress | RADIO-4 |
 | [MAP-4](#map-4) | Compressed map tiles | P2 | M | Backlog | · |
 | [MAP-5](#map-5) | Heading while standing still | P3 | M | Backlog | · |
 | [MAP-8](#map-8) | Route view without the other contacts ★ | P1 | S | In progress | MAP-7 |
@@ -645,7 +649,7 @@ Built, awaiting a test on the device. On a contact's sheet, K opens the map fram
 
 #### MAP-3
 
-**Automatic position sharing** · P2 · S · Backlog · after RADIO-4
+**Automatic position sharing** · P2 · S · In progress · after RADIO-4
 
 While moving, send an advert with position every N minutes (setting), so friends see you on their maps without pressing anything.
 
@@ -831,7 +835,7 @@ A calibrated discharge curve for the 1500 mAh cell, charging state and an estima
 |---|---|---|---|---|---|
 | [UX-1](#ux-1) | First-boot setup | P1 | M | Next up | · |
 | [UX-2](#ux-2) | Keyboard shortcuts screen | P2 | S | In progress | · |
-| [UX-3](#ux-3) | Screenshots from the device over USB | P2 | S | Backlog | · |
+| [UX-3](#ux-3) | Screenshots from the device over USB | P2 | S | In progress | · |
 | [UX-4](#ux-4) | Larger text option | P3 | M | Backlog | · |
 | [UX-5](#ux-5) | More interface languages | P3 | M | Backlog | · |
 | [UX-6](#ux-6) | Automatic daylight saving time | P2 | S | In progress | · |
@@ -842,7 +846,7 @@ A calibrated discharge curve for the 1500 mAh cell, charging state and an estima
 | [UX-12](#ux-12) | Survival screen ★ | P3 | S | Backlog | · |
 | [UX-13](#ux-13) | Mesh pet ★ | P2 | M | Backlog | · |
 | [UX-14](#ux-14) | Achievements ★ | P3 | S | Backlog | · |
-| [UX-15](#ux-15) | Ringtones and Morse ★ | P3 | S | Backlog | · |
+| [UX-15](#ux-15) | Ringtones and Morse ★ | P3 | S | In progress | · |
 | [UX-16](#ux-16) | Ambient screens ★ | P3 | S | Backlog | · |
 | [UX-17](#ux-17) | Command palette ★ | P3 | S | Backlog | UX-10 |
 | [UX-18](#ux-18) | Interactive tutorial ★ | P3 | S | Backlog | · |
@@ -862,7 +866,7 @@ Fn+H shows every shortcut of the current screen and the navigation convention (;
 
 #### UX-3
 
-**Screenshots from the device over USB** · P2 · S · Backlog
+**Screenshots from the device over USB** · P2 · S · In progress
 
 A console command streams the framebuffer, and a small script turns it into a PNG. Real-device screenshots for docs and bug reports.
 
@@ -928,7 +932,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### UX-15
 
-**Ringtones and Morse** ★ · P3 · S · Backlog
+**Ringtones and Morse** ★ · P3 · S · In progress
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A melody per contact; a Morse mode that plays the text.
 

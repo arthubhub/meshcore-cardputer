@@ -26,6 +26,10 @@
 #include "../../core/drivers/UnclaimedSerial.h"
 #include "../../core/drivers/BatteryGuard.h"
 #include "../../core/drivers/HelpLine.h"
+#include "../../core/drivers/ScreenDump.h"
+#include "../../core/drivers/Geohash.h"
+#include "../../core/drivers/AutoAdvert.h"
+#include "../../core/drivers/Morse.h"
 #include "../../core/Geo.h"
 #include "../../core/drivers/HeadingFilter.h"
 #include "../../core/drivers/FlashFsProbe.h"
@@ -709,6 +713,7 @@ static_assert(offsetof(UiSettings, language) == 42, "fields of the older setting
 static_assert(offsetof(UiSettings, reserved0) == 43, "reserved0 must sit on the old padding byte");
 static_assert(offsetof(UiSettings, pathHashBytes) == 44, "new fields start after the older layout");
 static_assert(offsetof(UiSettings, dstRule) == 104, "UX-6 field appended after theme (104-byte layout)");
+static_assert(offsetof(UiSettings, autoAdvertMin) == 106, "MAP-3 field appended");
 
 TEST(older_settings_files_keep_the_flood_defaults) {
   UiSettings older;
@@ -3434,6 +3439,11 @@ TEST(chat_commands_expire_meet_quick) {
   CHECK(ChatCommands::parse("/q+").kind == ChatCommand::BAD);
   c = ChatCommands::parse("/q- 2");
   CHECK(c.kind == ChatCommand::QUICK_DEL && c.number == 2);
+  c = ChatCommands::parse("/geo");
+  CHECK(c.kind == ChatCommand::GEO && c.number == 5);
+  c = ChatCommands::parse("/geo 6");
+  CHECK(c.kind == ChatCommand::GEO && c.number == 6);
+  CHECK(ChatCommands::parse("/geo 9").kind == ChatCommand::BAD);
 }
 
 TEST(timezone_summer_time_rules) {
@@ -3745,6 +3755,107 @@ TEST(help_line_splits_both_forms) {
   n = HelpLine::split("A:advert+pos B:compass R:restart", it, 2);   // never more than asked
   CHECK_EQ(n, 2);
   CHECK_EQ(HelpLine::split("", it, 12), 0);
+}
+
+TEST(screen_dump_lines) {
+  char out[64];
+  CHECK_EQ(ScreenDump::base64((const uint8_t*)"Man", 3, out), 4u);
+  CHECK(!strcmp(out, "TWFu"));
+  ScreenDump::base64((const uint8_t*)"Ma", 2, out);
+  CHECK(!strcmp(out, "TWE="));
+  ScreenDump::base64((const uint8_t*)"M", 1, out);
+  CHECK(!strcmp(out, "TQ=="));
+  const uint16_t px[3] = {0xF800, 0x07E0, 0x001F};   // red, green, blue: F8 00 07 E0 00 1F
+  std::vector<char> line(ScreenDump::lineSize(3));
+  ScreenDump::rowLine(7, px, 3, line.data());
+  char want[64];
+  const uint8_t bytes[6] = {0xF8, 0x00, 0x07, 0xE0, 0x00, 0x1F};
+  ScreenDump::base64(bytes, 6, want);
+  CHECK(!strncmp(line.data(), "SHOT 7 ", 7) && !strcmp(line.data() + 7, want));
+  // A full 240-pixel row fits its buffer
+  std::vector<uint16_t> row(240, 0xABCD);
+  std::vector<char> big(ScreenDump::lineSize(240));
+  const size_t n = ScreenDump::rowLine(134, row.data(), 240, big.data());
+  CHECK(n < big.size() && n == strlen(big.data()));
+  CHECK_EQ(n, strlen("SHOT 134 ") + 640);
+}
+
+TEST(geohash_known_cells) {
+  char g[13];
+  geohash::encode(57.64911, 10.40744, 11, g);          // the example of geohash.org / Wikipedia
+  CHECK(!strcmp(g, "u4pruydqqvj"));
+  geohash::encode(48.8566, 2.3522, 5, g);              // Paris
+  CHECK(!strcmp(g, "u09tv"));
+  geohash::encode(42.6, -5.6, 5, g);                   // the Wikipedia decoding example "ezs42"
+  CHECK(!strcmp(g, "ezs42"));
+  geohash::encode(-33.8688, 151.2093, 6, g);           // Sydney
+  CHECK(!strcmp(g, "r3gx2f"));
+  geohash::encode(48.8566, 2.3522, 4, g);
+  CHECK(!strcmp(g, "u09t"));
+  geohash::encode(0, 0, 0, g);                         // clamped to one character
+  CHECK_EQ(strlen(g), 1u);
+}
+
+TEST(auto_advert_only_when_moving) {
+  AutoAdvert a;
+  CHECK(!a.due(0, true, 48.85, 2.35, 0));              // off
+  CHECK(!a.due(15, false, 48.85, 2.35, 0));            // no fix
+  CHECK(a.due(15, true, 48.85, 2.35, 1000));           // the first fix
+  a.sent(48.85, 2.35, 1000);
+  CHECK(!a.due(15, true, 48.86, 2.35, 1000 + 10 * 60000));     // moved 1.1 km, but only 10 minutes
+  CHECK(!a.due(15, true, 48.8505, 2.35, 1000 + 20 * 60000));   // 20 minutes, but 55 m: parked
+  CHECK(a.due(15, true, 48.86, 2.35, 1000 + 20 * 60000));      // both
+  a.sent(48.86, 2.35, 1000 + 20 * 60000);
+  CHECK(!a.due(60, true, 48.87, 2.35, 1000 + 50 * 60000));     // a longer interval
+  CHECK_EQ(AutoAdvert::step(0, 1), 15);
+  CHECK_EQ(AutoAdvert::step(60, 1), 0);
+  CHECK_EQ(AutoAdvert::step(0, -1), 60);
+  CHECK_EQ(AutoAdvert::step(7, 1), 15);                 // an unknown value starts from off
+}
+
+TEST(morse_codes_and_timing) {
+  CHECK(!strcmp(Morse::code('s'), "..."));
+  CHECK(!strcmp(Morse::code('O'), "---"));
+  CHECK(!strcmp(Morse::code('7'), "--..."));
+  CHECK(!strcmp(Morse::code('?'), "..--.."));
+  CHECK(Morse::code('#') == nullptr);
+  // "SOS": dot dot dot (letter gap) dash dash dash (letter gap) dot dot dot
+  MorsePlayer p;
+  p.start("SOS", 0);
+  std::vector<std::pair<uint32_t, uint16_t>> beeps;
+  for (uint32_t t = 0; t < 10000; t += 10) {
+    uint16_t ms;
+    if (p.poll(t, ms)) beeps.push_back({t, ms});
+  }
+  CHECK(!p.active());
+  CHECK_EQ(beeps.size(), 9u);
+  const uint32_t U = MorsePlayer::UNIT_MS;
+  CHECK(beeps[0].second == U && beeps[3].second == 3 * U && beeps[8].second == U);
+  CHECK_EQ(beeps[1].first - beeps[0].first, 2 * U);          // a dot, one unit of silence
+  CHECK_EQ(beeps[3].first - beeps[2].first, 4 * U);          // a dot, then three units between letters
+  CHECK_EQ(beeps[6].first - beeps[5].first, 6 * U);          // a dash, then three units
+  // A word gap is seven units; accents play as their letter; unknown characters are skipped
+  MorsePlayer w;
+  w.start("e e", 0);
+  uint32_t first = 0, second = 0;
+  int n = 0;
+  for (uint32_t t = 0; t < 5000; t += 10) {
+    uint16_t ms;
+    if (w.poll(t, ms)) (n++ ? second : first) = t;
+  }
+  CHECK_EQ(n, 2);
+  CHECK_EQ(second - first, 8 * U);
+  MorsePlayer a;
+  a.start("\xC3\xA9#", 0);                                     // "é#": one dot, then nothing
+  int dots = 0;
+  for (uint32_t t = 0; t < 3000; t += 10) {
+    uint16_t ms;
+    if (a.poll(t, ms)) dots++;
+  }
+  CHECK_EQ(dots, 1);
+  MorsePlayer empty;
+  empty.start("", 0);
+  CHECK(!empty.active());
 }
 
 TEST(quick_replies_expand_variables) {

@@ -1,4 +1,5 @@
 #include "MessagingScreens.h"
+#include "../drivers/Geohash.h"
 #include "../drivers/PositionBlur.h"
 #include "../drivers/TimeZone.h"
 #include "GpsScreens.h"
@@ -589,8 +590,27 @@ bool ChatScreen::runCommand(App& app) {
       }
       break;
     }
+    case ChatCommand::GEO: {
+      const DeviceStatus st = app.services().sys->status();
+      if (!st.hasPosition) {
+        app.notify(tr("No position", "Pas de position"), tr("Wait for a GPS fix (outdoors)", "Attendre le fix GPS (en extérieur)"), 2500);
+        clear = false;
+        break;
+      }
+      char name[16] = "#";
+      geohash::encode(st.lat, st.lon, (int)c.number, name + 1);
+      if (mesh.joinChannel(name)) {
+        snprintf(t, sizeof(t), tr("Area channel %s", "Canal de zone %s"), name);
+        char sub[64];
+        snprintf(sub, sizeof(sub), tr("Open to anyone %s around", "Ouvert à tous, %s autour"), geohash::areaLabel((int)c.number));
+        app.notify(t, sub, 3500);
+      } else {
+        app.notify(tr("Cannot join", "Impossible de rejoindre"), name, 2500);
+      }
+      break;
+    }
     case ChatCommand::HELP:
-      app.notify("/me /join /leave /msg /who /nick /q", "/roll /flip /poll /expire 24h /meet", 6000);
+      app.notify("/me /join /leave /msg /who /nick /q /geo", "/roll /flip /poll /expire 24h /meet", 6000);
       break;
     case ChatCommand::UNKNOWN:
       snprintf(t, sizeof(t), tr("Unknown command %s", "Commande inconnue %s"), c.arg);
@@ -1220,6 +1240,11 @@ void MessageDetailScreen::openRoute(App& app) {
 }
 
 bool MessageDetailScreen::onKey(App& app, const KeyEvent& e) {
+  if (e.is('m') && _m.text[0]) {             // UX-15: the message in Morse
+    app.playMorse(_m.text);
+    app.notify(tr("Morse", "Morse"), tr("Any key stops it", "Une touche l'arrête"), 2000);
+    return true;
+  }
   const char* labels[MAX_ROWS];
   char v[MAX_ROWS][48];
   int n = fillRows(app, labels, v);

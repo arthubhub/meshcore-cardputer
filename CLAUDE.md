@@ -54,7 +54,7 @@ with the official BLE companion ("phone mode") shipped in the same flash image (
 | `app/device/` | firmware-only glue: `main.cpp`, `CardputerMesh` (BaseChatMesh), services, SD, serial console |
 | `app/sim/` | PC simulator, fake chips (`fakes/`), unit tests (`tests/`), scenarios (`scenarios/`) |
 | `boards/` | `m5stack_cardputer_adv.json` |
-| `tools/` | `make_dual.py`, `launcher_check.py`, `tiles/`, `update_meshcore.py`, `sync_meshcore_base.py`, `roadmap.py`, `png_compress.py` |
+| `tools/` | `make_dual.py`, `launcher_check.py`, `tiles/`, `update_meshcore.py`, `sync_meshcore_base.py`, `roadmap.py`, `png_compress.py`, `device_shot.py` (screenshot of the device over USB) |
 | `docs/` | `roadmap.json` (source) + `ROADMAP.md` (generated), README screenshots in `images/` |
 
 ## Architecture rules

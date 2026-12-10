@@ -56,7 +56,7 @@
 //   shot <name>                    write <output_dir>/<name>.png
 //   expect-screen <title>          fail (exit 1) if the current screen title differs
 //   expect-unread <n>              fail if the unread counter differs
-//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur (tz in minutes, bools 0/1)
+//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur|autoshare (tz in minutes, bools 0/1)
 //   expect-convs <n>               number of conversations
 //   expect-msgs <conv> <n>         number of stored messages in a conversation (by name)
 //   expect-last <conv> <state> [text...]  state of the newest message: received|pending|sent|delivered|failed|channel
@@ -69,6 +69,7 @@
 //   echo <n>                       our last channel message heard back through n repeaters (echo receipts)
 //   expect-tracer <nodes> [links]  what the live packet tracer holds
 //   expect-timer <conv> <seconds>  the disappearing-messages timer of a conversation (0: none)
+//   expect-beeps <n>               beeps played so far (Morse)
 //   expect-clock <hh:mm>           the local time shown in the top bar (time zone and summer time)
 //   expect-advert-at <lat> <lon>   the position of the last advert sent (3 decimals; blurred location)
 //   expect-record direct|mesh <name> <metres>   the farthest node heard (all time), metres within 1 %
@@ -578,6 +579,7 @@ int main(int argc, char** argv) {
       else if (field == "region") got = s.region;
       else if (field == "dst") got = std::to_string((int)s.dstRule);
       else if (field == "blur") got = std::to_string((int)s.positionBlur);
+      else if (field == "autoshare") got = std::to_string((int)s.autoAdvertMin);
       else got = "<unknown field>";
       if (want != got) { fprintf(stderr, "line %d: FAIL setting %s expected '%s', got '%s'\n", lineNo, field.c_str(), want.c_str(), got.c_str()); g_failures++; }
     } else if (cmd == "expect-convs") {
@@ -659,6 +661,9 @@ int main(int argc, char** argv) {
     } else if (cmd == "expect-sounds") {
       int want = 0; ls >> want;
       if (want != sys.sounds) { fprintf(stderr, "line %d: FAIL expected %d sounds, got %d\n", lineNo, want, sys.sounds); g_failures++; }
+    } else if (cmd == "expect-beeps") {
+      int want = 0; ls >> want;
+      if (want != sys.beeps) { fprintf(stderr, "line %d: FAIL expected %d beeps, got %d\n", lineNo, want, sys.beeps); g_failures++; }
     } else if (cmd == "expect-clock") {
       std::string want; ls >> want;
       const uint32_t u = sys.status().unixTime;

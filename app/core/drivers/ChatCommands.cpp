@@ -1,4 +1,5 @@
 #include "ChatCommands.h"
+#include "Geohash.h"
 #include "ConversationTimers.h"
 #include "GeoText.h"
 #include <ctype.h>
@@ -146,6 +147,15 @@ ChatCommand ChatCommands::parse(const char* draft) {
     char* end;
     const long v = strtol(rest, &end, 10);
     if (need(end != rest && v > 0, "/q- 2 (the number in /q)")) c.number = (uint32_t)v;
+  } else if (!strcmp(name, "geo") || !strcmp(name, "area")) {
+    c.kind = ChatCommand::GEO;
+    c.number = geohash::DEFAULT_PRECISION;
+    if (*rest) {
+      char* end;
+      const long v = strtol(rest, &end, 10);
+      if (need(end != rest && v >= geohash::MIN_PRECISION && v <= geohash::MAX_PRECISION, "/geo 4 (30 km) | 5 (5 km) | 6 (1 km)"))
+        c.number = (uint32_t)v;
+    }
   } else if (!strcmp(name, "help") || !strcmp(name, "?")) {
     c.kind = ChatCommand::HELP;
   } else {

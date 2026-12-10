@@ -76,6 +76,11 @@ void App::handleKey(const KeyEvent& raw) {
   Screen* s = top();
   if (!s) return;
   if (bannerVisible()) _bannerUntil = 0;   // any key dismisses the notification
+  if (_morse.active()) {                   // any key stops the Morse, and does only that
+    _morse.stop();
+    _dirty = true;
+    return;
+  }
   // Fn+H on any screen: its keys
   if (raw.code == KeyCode::Char && (raw.mods & MOD_FN) && (raw.ch == 'h' || raw.ch == 'H') && s != &g_shortcuts) {
     g_shortcuts.show(s);
@@ -99,6 +104,18 @@ void App::notify(const char* title, const char* text, uint32_t ms) {
 }
 
 bool App::pollEvents() {
+  uint16_t toneMs;
+  if (_morse.poll(now(), toneMs)) _svc.sys->beep(700, toneMs);
+  // MAP-3: share the position while moving (once every few seconds is enough to look)
+  if (now() - _lastAutoCheck >= 5000) {
+    _lastAutoCheck = now();
+    const uint8_t every = _svc.settings->get().autoAdvertMin;
+    const DeviceStatus st = _svc.sys->status();
+    if (_autoAdvert.due(every, st.gpsFix && st.hasPosition, st.lat, st.lon, now()) && _svc.mesh->sendAdvert(true, true)) {
+      _autoAdvert.sent(st.lat, st.lon, now());
+      CORE_LOGI("MAP", "automatic advert with position (every %u min while moving)", (unsigned)every);
+    }
+  }
   MeshEvent ev;
   bool any = false;
   int guard = 8;   // bounded work per loop

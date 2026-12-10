@@ -1,0 +1,72 @@
+# Pack D: area channels (MESSAGING-21), automatic position sharing (MAP-3), Morse playback (UX-15).
+# Device screenshots over USB (UX-3) are a console command (tools/device_shot.py), checked on the device.
+name Raphael
+time 1793541600
+pos 48.8566 2.3522
+contact Bob 1
+rx Bob sos
+wait 500
+
+# --- /geo joins the channel of the area: "#" + geohash (5 characters, about 5 km)
+key m
+key enter
+expect-screen Bob
+type /geo
+key enter
+shot d00_geo_joined
+expect-convs 3
+key fn+`
+shot d01_conversations
+key fn+`
+
+# --- Morse: the message details, M plays it (sos = 9 beeps); any key stops a longer one
+key m
+key enter
+key fn+;
+key enter
+expect-screen Message
+shot d02_detail_morse_help
+key m
+wait 4000
+expect-beeps 9
+rx Bob a longer message that plays for a while
+wait 300
+key `
+key fn+`
+key fn+`
+key m
+key enter
+key fn+;
+key enter
+key m
+wait 600
+key .
+wait 3000
+expect-screen Message
+key `
+key fn+`
+key fn+`
+
+# --- Automatic position sharing: on at the first fix, then only after 15 min AND 200 m
+key s
+key .*15
+key /
+expect-setting autoshare 15
+shot d03_auto_share_row
+key `
+gps fix 9
+wait 6000
+expect-adverts-pos 1
+pos 48.8570 2.3522
+gps fix 9
+wait 960000
+expect-adverts-pos 1
+pos 48.8700 2.3522
+gps fix 9
+wait 6000
+expect-adverts-pos 2
+
+# --- French
+lang fr
+key s
+shot d04_auto_share_fr

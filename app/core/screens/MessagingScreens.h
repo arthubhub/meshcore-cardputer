@@ -176,7 +176,7 @@ public:
   void setRouteScreen(RouteScreen* route) { _route = route; }
 
   const char* title() const override { return "Message"; }
-  const char* help() const override { return tr("Enter:profile  T:route  ;.:scroll", "Entrée:profil  T:route  ;.:défiler"); }
+  const char* help() const override { return tr("Enter:profile T:route M:Morse ;.:scroll", "Entrée:profil T:route M:morse ;.:défiler"); }
   void onEnter(App& app) override { _list = ListState(); }
   bool onKey(App& app, const KeyEvent& e) override;
   void draw(App& app, lgfx::LovyanGFX& g) override;

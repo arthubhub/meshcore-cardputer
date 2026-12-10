@@ -42,6 +42,7 @@ public:
   uint16_t batteryMilliVolts() override { return 3600 + st.batteryPercent * 6; }
   const char* firmwareVersion() override { return "sim-dev"; }
   void beep(uint16_t freqHz, uint16_t durationMs) override;
+  int beeps = 0;
   void playSound(SoundKind kind) override;
 
   uint32_t nowUnix() { return st.unixTime ? st.unixTime + virtualMillis / 1000 : 0; }

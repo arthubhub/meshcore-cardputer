@@ -1,4 +1,5 @@
 #include "SettingsScreens.h"
+#include "../drivers/AutoAdvert.h"
 #include "../drivers/PositionBlur.h"
 #include "../drivers/TimeZone.h"
 #include "../drivers/NotifyPolicy.h"
@@ -172,6 +173,7 @@ const char* label(int item) {
     case SettingsScreen::SILENT: return tr("Silent mode", "Mode silencieux");
     case SettingsScreen::SHARE_LOCATION: return tr("Share location", "Partager position");
     case SettingsScreen::LOCATION_BLUR: return tr("  Precision", "  Précision");
+    case SettingsScreen::AUTO_SHARE: return tr("  Auto share", "  Partage auto");
     case SettingsScreen::BACKUP: return tr("Back up to SD", "Sauvegarder sur SD");
     case SettingsScreen::RESTORE: return tr("Restore from SD", "Restaurer depuis SD");
     case SettingsScreen::PACKETS: return tr("Packet log", "Journal radio");
@@ -257,6 +259,11 @@ void SettingsScreen::change(App& app, int item, int delta) {
     case SOUND: s.sound = !s.sound; break;
     case SILENT: s.wakeOn = (uint8_t)((s.wakeOn + delta + WAKE_MODES) % WAKE_MODES); break;
     case SHARE_LOCATION: s.shareLocation = !s.shareLocation; break;
+    case AUTO_SHARE:
+      s.autoAdvertMin = AutoAdvert::step(s.autoAdvertMin, delta);
+      if (s.autoAdvertMin) app.notify(tr("Shared while you move", "Partagée quand tu bouges"),
+                                      tr("Each advert uses the whole mesh", "Chaque annonce occupe tout le réseau"), 3000);
+      break;
     case LOCATION_BLUR: s.positionBlur = (uint8_t)((s.positionBlur + delta + PositionBlur::LEVELS) % PositionBlur::LEVELS); break;
     case LANGUAGE:
       s.language = (uint8_t)((s.language + delta + LANG_COUNT) % LANG_COUNT);
@@ -404,6 +411,10 @@ void SettingsScreen::formatValue(App& app, int item, char* out, size_t n) {
     }
     case SHARE_LOCATION: snprintf(out, n, "%s", s.shareLocation ? tr("yes", "oui") : tr("no", "non")); break;
     case LOCATION_BLUR: snprintf(out, n, "< %s >", PositionBlur::name(s.positionBlur)); break;
+    case AUTO_SHARE:
+      if (s.autoAdvertMin) snprintf(out, n, tr("< every %u min >", "< %u min >"), (unsigned)s.autoAdvertMin);
+      else snprintf(out, n, "< %s >", tr("off", "non"));
+      break;
     case BACKUP:
     case RESTORE: {
       BackupService* b = app.services().backup;
