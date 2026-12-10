@@ -60,10 +60,13 @@
 //   expect-convs <n>               number of conversations
 //   expect-msgs <conv> <n>         number of stored messages in a conversation (by name)
 //   expect-last <conv> <state> [text...]  state of the newest message: received|pending|sent|delivered|failed|channel
+//                                  (a text ending in * only checks the start)
 //   expect-contacts <n>            number of contacts
 //   contacts-max <n>               most contacts kept (100 on the Cardputer)
 //   expect-has-contact <name> 0|1  whether a contact is in the list
 //   expect-sounds <n>              number of notification sounds played so far
+//   expect-echo <conv> <n>         repeaters counted for the newest message of a conversation (echo receipts)
+//   echo <n>                       our last channel message heard back through n repeaters (echo receipts)
 //   expect-tracer <nodes> [links]  what the live packet tracer holds
 //   themes <dir>                   read the theme files (*.txt) of <dir> as if on the SD card (custom themes)
 //   theme <name>                   choose a theme without going through the settings
@@ -609,6 +612,14 @@ int main(int argc, char** argv) {
     } else if (cmd == "expect-nearby") {
       int want = 0; ls >> want;
       if (want != mesh.discovery().count()) { fprintf(stderr, "line %d: FAIL expected %d nearby repeaters, got %d\n", lineNo, want, mesh.discovery().count()); g_failures++; }
+    } else if (cmd == "expect-echo") {
+      std::string conv; int want = 0; ls >> conv >> want;
+      StoredMsg m;
+      ConvKey k = mesh.keyByName(conv);
+      const int got = k.valid() && mesh.messages().loadRecent(k, &m, 1, 0) == 1 ? (m.hops == 0xFF ? 0 : m.hops) : -1;
+      if (got != want) { fprintf(stderr, "line %d: FAIL echo of the last message in %s: expected %d repeaters, got %d\n", lineNo, conv.c_str(), want, got); g_failures++; }
+    } else if (cmd == "echo") {
+      int n = 1; ls >> n; mesh.echoLast(n); runFor(LOOP_MS);
     } else if (cmd == "expect-tracer") {
       int nodes = 0, links = -1; ls >> nodes >> links;
       TrafficTracer& t = mesh.tracer();
@@ -653,7 +664,10 @@ int main(int argc, char** argv) {
         fprintf(stderr, "line %d: FAIL no message in %s\n", lineNo, conv.c_str()); g_failures++;
       } else {
         std::string got = m.state < 7 ? names[m.state] : "?";
-        if (got != state || (!text.empty() && text != m.text)) {
+        // A text ending in "*" only checks the start (random results: dice, coins)
+        const bool prefix = !text.empty() && text.back() == '*';
+        const bool textOk = text.empty() || (prefix ? strncmp(m.text, text.c_str(), text.size() - 1) == 0 : text == m.text);
+        if (got != state || !textOk) {
           fprintf(stderr, "line %d: FAIL last of %s: expected %s '%s', got %s '%s'\n", lineNo, conv.c_str(), state.c_str(), text.c_str(), got.c_str(), m.text);
           g_failures++;
         }

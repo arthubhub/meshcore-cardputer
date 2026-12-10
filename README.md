@@ -39,6 +39,12 @@ the screen warns when a custom frequency is outside that band (the range will be
 only, keeps your night vision) and Amber. You can add your own: a small text file of colours in a `themes` folder on
 the microSD card ([docs/themes](docs/themes/README.md) explains the format and has two examples).
 
+**Handy in a conversation.** Under your channel messages, *sent · 3 rpt* tells how many repeaters were heard
+passing it on (no extra radio traffic). While you type, the right of the line shows how long the message will take on
+air. **Tab** shortens a long message (tomorrow → tmrw). Commands start with **/**: `/me waves`, `/msg Bob hi`,
+`/join #hiking`, `/leave`, `/who`, `/nick NewName`, `/roll 2d6`, `/flip`, `/poll Lunch? pizza | sushi` (answers are counted
+under the poll); `/help` lists them, `//` sends a text starting with a slash.
+
 **Silent mode** (*Settings → Silent mode*) keeps the Cardputer running without lighting up its screen: *for me only*
 wakes it just for private messages and messages that tag you, *on* never wakes it nor beeps. Messages still arrive and
 are counted; a bell in the top bar shows the mode.

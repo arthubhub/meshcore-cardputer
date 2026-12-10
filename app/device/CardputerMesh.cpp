@@ -52,7 +52,8 @@ uint32_t nowUnix() { return rtc_clock.getCurrentTime(); }
 CardputerMesh::CardputerMesh(mesh::Radio& radio, mesh::RNG& rng, mesh::RTCClock& rtc, SimpleMeshTables& tables,
                              DeviceSettings& settings)
     : ArchivingChatMesh(radio, g_millis, rng, rtc, g_packets, tables), _settings(settings) {
-  _packets.setObserver(&_tracer);
+  _packets.addObserver(&_tracer);
+  _packets.addObserver(&_echoes);
 }
 
 // ================================================================ startup / persistence
@@ -374,6 +375,7 @@ bool CardputerMesh::sendAdvert(bool flood, bool withPosition) {
   mesh::Packet* pkt = pos ? createSelfAdvert(selfName(), _gps->state().lat, _gps->state().lon)
                           : createSelfAdvert(selfName());
   if (!pkt) return false;
+  if (flood) _echoes.expect(EchoTracker::Tag());   // its echoes say how far it went
   if (flood) { syncFloods(); _floods.send(*this, pkt); }
   else sendZeroHop(pkt);
   if (pos) CPLOG_I("MESH", "advert sent (%s) as '%s' at %.5f, %.5f", flood ? "flood" : "zero hop", selfName(),
@@ -541,6 +543,10 @@ bool CardputerMesh::sendText(const ConvKey& to, const char* text) {
     int idx = channelIndexFor(to);
     ChannelDetails ch;
     if (idx < 0 || !getChannel(idx, ch)) return false;
+    EchoTracker::Tag echo;                 // the packet about to leave is this message (its sequence: the next one)
+    echo.key = to;
+    echo.seq = _store.total(to);
+    _echoes.expect(echo);
     if (!sendGroupMessage(m.ts, ch.channel, selfName(), m.text, strlen(m.text))) return false;
     m.state = MSG_CHANNEL_SENT;
     return _store.append(to, ch.name, m, false) >= 0;
@@ -855,12 +861,30 @@ void CardputerMesh::archiveTestLoop() {
   }
 }
 
+void CardputerMesh::checkEchoes(uint32_t now) {
+  EchoTracker::Tag tag;
+  int repeaters = 0;
+  while (_echoes.takeChanged(now, tag, repeaters)) {
+    if (!tag.key.valid()) {                // our advert
+      CPLOG_I("MESH", "advert relayed by %d repeater(s) heard", repeaters);
+      continue;
+    }
+    StoredMsg m;
+    if (!_store.read(tag.key, tag.seq, m) || !m.outgoing) continue;
+    m.hops = (uint8_t)(repeaters > 254 ? 254 : repeaters);
+    _store.update(tag.key, tag.seq, m);    // one write once the echoes stopped
+    pushEvent(MeshEvent::ECHO, tag.key, "", "");
+    CPLOG_I("MESH", "channel message %lu relayed by %d repeater(s) heard", (unsigned long)tag.seq, repeaters);
+  }
+}
+
 void CardputerMesh::loop() {
   if (!_started) return;
   archiveTestLoop();
   BaseChatMesh::loop();
   checkPending();
   uint32_t now = millis();
+  checkEchoes(now);
   checkAirtime(now);
   _capture.loop(_packets, now);
   // Deferred writes: group bursts of adverts / messages into one flash write
