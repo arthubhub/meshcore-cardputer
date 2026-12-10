@@ -23,6 +23,9 @@
 #include "../../core/drivers/MagneticModel.h"
 #include "../../core/drivers/SunTimes.h"
 #include "../../core/drivers/DistanceRecords.h"
+#include "../../core/drivers/UnclaimedSerial.h"
+#include "../../core/drivers/BatteryGuard.h"
+#include "../../core/drivers/HelpLine.h"
 #include "../../core/Geo.h"
 #include "../../core/drivers/HeadingFilter.h"
 #include "../../core/drivers/FlashFsProbe.h"
@@ -3660,6 +3663,88 @@ TEST(distance_records_keep_the_farthest) {
   CHECK(!strcmp(out, "12.3 km"));
   DistanceRecords::formatMeters(234567, out, sizeof(out));
   CHECK(!strcmp(out, "235 km"));
+}
+
+TEST(unclaimed_serial_waits_for_input_nobody_reads) {
+  UnclaimedSerial u;
+  CHECK(!u.mayRead(0, 20000));
+  // Within the first 10 s (the rescue console may still start): never, even when nobody reads
+  CHECK(!u.mayRead(5, 1000));
+  CHECK(!u.mayRead(5, 9000));
+  // Someone else reads it (the count changes): not ours
+  CHECK(!u.mayRead(3, 12000));
+  CHECK(!u.mayRead(1, 13000));
+  CHECK(!u.mayRead(0, 13400));
+  // Left unread for 1.5 s after 10 s: ours, for good
+  CHECK(!u.mayRead(16, 20000));
+  CHECK(!u.mayRead(16, 21000));
+  CHECK(u.mayRead(16, 21500));
+  CHECK(u.owned());
+  CHECK(u.mayRead(0, 30000));
+  // Lines
+  const char* text = "  boot standalone \r\n\nhelp\n";
+  int lines = 0;
+  for (const char* p = text; *p; p++) {
+    if (u.feed(*p)) {
+      lines++;
+      CHECK(!strcmp(u.line(), lines == 1 ? "boot standalone" : "help"));
+    }
+  }
+  CHECK_EQ(lines, 2);
+  for (int i = 0; i < 100; i++) u.feed('x');               // too long: cut, never overflows
+  CHECK(u.feed('\n') && strlen(u.line()) == UnclaimedSerial::LINE_LEN);
+}
+
+TEST(battery_guard_shuts_down_only_when_really_empty) {
+  BatteryGuard g;
+  uint32_t t = 0;
+  // Healthy, then transmit dips below the threshold for a few seconds: nothing
+  for (int i = 0; i < 20; i++, t += 5000) CHECK(!g.update(i % 4 ? 3700 : 3250, false, t));
+  // Unknown readings never count
+  for (int i = 0; i < 20; i++, t += 5000) CHECK(!g.update(0, false, t));
+  // Below for 55 s: not yet; 60 s: once
+  const uint32_t start = t;
+  for (; t - start < 60000; t += 5000) CHECK(!g.update(3280, false, t));
+  CHECK(g.low());
+  CHECK(g.update(3280, false, t));
+  CHECK(!g.update(3270, false, t + 5000));                  // asked once
+  // A charger: never, and the count starts again
+  BatteryGuard c;
+  for (uint32_t u = 0; u < 300000; u += 5000) CHECK(!c.update(3200, true, u));
+  CHECK(!c.low());
+  // One good reading in the middle restarts the minute
+  BatteryGuard r;
+  CHECK(!r.update(3290, false, 0));
+  CHECK(!r.update(3290, false, 40000));
+  CHECK(!r.update(3310, false, 45000));
+  CHECK(!r.update(3290, false, 50000));
+  CHECK(!r.update(3290, false, 105000));
+  CHECK(r.update(3290, false, 110000));
+}
+
+TEST(help_line_splits_both_forms) {
+  HelpItem it[12];
+  int n = HelpLine::split("Enter:open N:new J:channel D:delete", it, 12);
+  CHECK_EQ(n, 4);
+  CHECK(!strcmp(it[0].key, "Enter") && !strcmp(it[0].action, "open"));
+  CHECK(!strcmp(it[3].key, "D") && !strcmp(it[3].action, "delete"));
+  n = HelpLine::split("+- zoom  ;,./ move  R frame  ` back", it, 12);
+  CHECK_EQ(n, 4);
+  CHECK(!strcmp(it[1].key, ";,./") && !strcmp(it[1].action, "move"));
+  CHECK(!strcmp(it[3].key, "`") && !strcmp(it[3].action, "back"));
+  n = HelpLine::split("Enter:profile  T:route  ;.:scroll", it, 12);
+  CHECK_EQ(n, 3);
+  CHECK(!strcmp(it[2].key, ";.") && !strcmp(it[2].action, "scroll"));
+  n = HelpLine::split("Enter:send @:tag Fn+;:select Fn+`:back", it, 12);
+  CHECK_EQ(n, 4);
+  CHECK(!strcmp(it[1].key, "@") && !strcmp(it[1].action, "tag"));
+  CHECK(!strcmp(it[2].key, "Fn+;") && !strcmp(it[2].action, "select"));
+  n = HelpLine::split("Entrée : ouvrir", it, 12);     // French spacing: "Entrée : ouvrir" is one item
+  CHECK_EQ(n, 1);
+  CHECK(!strcmp(it[0].key, "Entrée") && !strcmp(it[0].action, "ouvrir"));
+  n = HelpLine::split("A:advert+pos B:compass R:restart", it, 2);   // never more than asked
+  CHECK_EQ(n, 2);
+  CHECK_EQ(HelpLine::split("", it, 12), 0);
 }
 
 TEST(quick_replies_expand_variables) {

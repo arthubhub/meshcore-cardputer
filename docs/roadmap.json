@@ -405,7 +405,7 @@
       "category": "Companion sync",
       "priority": 1,
       "size": "S",
-      "status": "next",
+      "status": "in-progress",
       "requested": false,
       "depends_on": [],
       "details": "Today the only way back from the companion is esc ×3 on the keyboard. If the keyboard chip fails, only a reflash returns. Add a serial command in CardputerBoard::loop ('boot standalone') and a long press on G0 after boot (not at power-on: G0 is the download-mode strap)."
@@ -1048,7 +1048,7 @@
       "category": "GPS & map",
       "priority": 1,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": true,
       "depends_on": [
         "MAP-7"
@@ -1281,7 +1281,7 @@
       "category": "Power",
       "priority": 1,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": false,
       "depends_on": [],
       "details": "Below a critical voltage, flush contacts and messages and enter deep sleep before the brown-out reset can corrupt LittleFS."
@@ -1327,7 +1327,7 @@
       "category": "UX",
       "priority": 2,
       "size": "S",
-      "status": "backlog",
+      "status": "in-progress",
       "requested": false,
       "depends_on": [],
       "details": "Fn+H shows every shortcut of the current screen and the navigation convention (; . , / and `)."

@@ -1,5 +1,6 @@
 #include "App.h"
 #include "drivers/TimeZone.h"
+#include "screens/ShortcutsScreen.h"
 #include "Widgets.h"
 #include "Log.h"
 #include <string.h>
@@ -67,10 +68,20 @@ void App::pop() {
   _dirty = true;
 }
 
+namespace {
+ShortcutsScreen g_shortcuts;   // UX-2, one for the whole UI
+}
+
 void App::handleKey(const KeyEvent& raw) {
   Screen* s = top();
   if (!s) return;
   if (bannerVisible()) _bannerUntil = 0;   // any key dismisses the notification
+  // Fn+H on any screen: its keys
+  if (raw.code == KeyCode::Char && (raw.mods & MOD_FN) && (raw.ch == 'h' || raw.ch == 'H') && s != &g_shortcuts) {
+    g_shortcuts.show(s);
+    push(&g_shortcuts);
+    return;
+  }
   KeyEvent e = s->wantsText() ? raw : toNavigation(raw);
   bool used = s->onKey(*this, e);
   if (!used && e.code == KeyCode::Esc) pop();

@@ -1,9 +1,11 @@
 #include "CardputerBoard.h"
+#include <string.h>
 #include <M5Unified.h>
 #include "CpadvLog.h"
 #include "CpadvHal.h"
 #include "../app/core/drivers/Pi4ioe.h"
 #include "../app/core/drivers/Tca8418.h"
+#include "../app/core/drivers/UnclaimedSerial.h"
 #include "CpadvBoot.h"
 #include "CpadvRadioMonitor.h"
 
@@ -23,6 +25,9 @@ static GpioIn kbInt(11);
 static Tca8418* returnKeys = nullptr;
 static uint8_t escCount = 0;
 static uint32_t firstEscAt = 0;
+// SYNC-6: the second way back, "boot standalone" on the USB serial (for a keyboard that does not answer)
+static bool phoneMode = false;
+static UnclaimedSerial serialCommand;
 
 #ifndef CPADV_FW_NAME
   #define CPADV_FW_NAME "MeshCore Cardputer ADV"
@@ -113,7 +118,41 @@ void CardputerBoard::onBootComplete() {
     static Tca8418 keys(internalI2c(), &kbInt);
     kbInt.begin(true);
     if (keys.begin()) returnKeys = &keys;
-    CPLOG_I("BOOT", "phone mode: press esc (top-left key) 3 times to go back to the keyboard firmware");
+    else CPLOG_W("BOOT", "phone mode: keyboard chip not answering: use the serial command 'boot standalone' to go back");
+    phoneMode = true;
+    CPLOG_I("BOOT", "phone mode: press esc (top-left key) 3 times, or type 'boot standalone' on the serial port, to go back to the keyboard firmware");
+  }
+}
+
+static void backToKeyboardMode() {
+  M5.Display.wakeup();
+  M5.Display.setBrightness(96);
+  M5.Display.fillScreen(TFT_BLACK);
+  M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+  M5.Display.setTextSize(2);
+  M5.Display.setCursor(8, 50);
+  M5.Display.print("Keyboard mode...");
+  M5.Display.setCursor(8, 74);
+  M5.Display.print("Mode clavier...");
+  cpadv::rebootInto(cpadv::Slot::Standalone);
+}
+
+static void pollSerialCommand() {
+  const bool wasOwned = serialCommand.owned();
+  if (!serialCommand.mayRead(Serial.available(), millis())) return;
+  if (!wasOwned) CPLOG_I("BOOT", "serial commands on (nobody else reads the serial port): 'boot standalone', 'help'");
+  for (int n = 0; n < 64 && Serial.available() > 0; n++) {
+    const int c = Serial.read();
+    if (c < 0 || !serialCommand.feed((char)c)) continue;
+    const char* line = serialCommand.line();
+    if (!strcmp(line, "boot standalone") || !strcmp(line, "standalone")) {
+      CPLOG_I("BOOT", "serial command: back to the keyboard firmware");
+      backToKeyboardMode();
+    } else if (!strcmp(line, "help")) {
+      CPLOG_I("BOOT", "phone mode commands: 'boot standalone' (back to the keyboard firmware), 'help'");
+    } else {
+      CPLOG_W("BOOT", "unknown command '%s' (phone mode knows 'boot standalone' and 'help')", line);
+    }
   }
 }
 
@@ -127,16 +166,7 @@ static void pollReturnKeys() {
     escCount++;
     CPLOG_I("BOOT", "esc %u/3", escCount);
     if (escCount >= 3) {
-      M5.Display.wakeup();
-      M5.Display.setBrightness(96);
-      M5.Display.fillScreen(TFT_BLACK);
-      M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
-      M5.Display.setTextSize(2);
-      M5.Display.setCursor(8, 50);
-      M5.Display.print("Keyboard mode...");
-      M5.Display.setCursor(8, 74);
-      M5.Display.print("Mode clavier...");
-      cpadv::rebootInto(cpadv::Slot::Standalone);
+      backToKeyboardMode();
       escCount = 0;
     }
   }
@@ -145,6 +175,7 @@ static void pollReturnKeys() {
 void CardputerBoard::loop() {
   cpadv::logLoop();
   if (returnKeys) pollReturnKeys();
+  if (phoneMode) pollSerialCommand();
   uint32_t now = millis();
   if (_radioMonitor) _radioMonitor->loop(now);
   if (now - _lastHeartbeat < 10000) return;

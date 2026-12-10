@@ -238,6 +238,22 @@ rapides, réactions, minuteurs, effacement par lots sans relire la flash quand r
       messages disparaissent un par un (au plus une écriture flash toutes les 5 s). `/expire off` le coupe ; le réglage
       survit au redémarrage (fichier `/mtimers`). Vérifier qu'aucun « gap » de boucle anormal n'apparaît dans `BEAT`.
 
+## Sortie du mode téléphone par la série, batterie vide, carte du trajet, aide Fn+H (SYNC-6, POWER-2, MAP-8, UX-2)
+
+Vérifié par les tests unitaires (UnclaimedSerial, BatteryGuard, HelpLine), le simulateur (`scenarios/shortcuts.txt`,
+`scenarios/route.txt`) et, pour SYNC-6, sur l'appareil le 2026-11-19 (`boot companion` puis `boot standalone` depuis
+la console : retour au mode clavier en 17 s). À vérifier sur l'appareil :
+
+- [ ] Mode téléphone, clavier débranché ou sans appui : dans un terminal série, plus de 10 s après le démarrage, taper
+      `boot standalone` + Entrée. Log `serial commands on ...` puis `serial command: back to the keyboard firmware`.
+      `help` liste les commandes. Vérifier que la console de secours MeshCore (appui long G0 dans les 8 premières
+      secondes) marche toujours : nos commandes ne prennent la série que si personne d'autre ne la lit.
+- [ ] Batterie : laisser se décharger sans câble (ou alimentation réglable à 3,25 V) : log `battery N mV: below 3300 mV,
+      shutting down in 60 s`, puis écran « Batterie vide », log `deep sleep (wake: G0)`. Au réveil (G0), messages et
+      contacts sont là. **Mesurer le courant en veille** : le GPS et le codec restent peut-être alimentés.
+- [ ] Carte du trajet d'un message : les autres contacts ne sont plus dessinés, chaque point porte son nom une fois.
+- [ ] Fn+H sur l'accueil, le GPS, une conversation (« saisie » : flèches avec Fn) et les réglages en français.
+
 ## Heure d'été, position floutée, soleil, records, horloge GPS (UX-6, SECURITY-8, MAP-18, RADIO-18, VALIDATION-12)
 
 Vérifié dans le simulateur (`scenarios/location_tools.txt`) et par les tests unitaires (dates de changement d'heure

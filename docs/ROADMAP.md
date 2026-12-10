@@ -20,13 +20,13 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 |---|---|---|---|---|
 | Validation & bugs | 5 | · | 2 | 6 |
 | Release & CI | · | · | 5 | 4 |
-| Companion sync | · | 2 | 6 | 1 |
+| Companion sync | 1 | 1 | 6 | 1 |
 | Radio tools | 4 | · | 9 | 5 |
 | Messaging | 10 | · | 12 | 2 |
-| GPS & map | 3 | · | 14 | 2 |
+| GPS & map | 4 | · | 13 | 2 |
 | Connectivity | · | · | 6 | · |
-| Power | · | · | 4 | · |
-| UX | 4 | 1 | 12 | 1 |
+| Power | 1 | · | 3 | · |
+| UX | 5 | 1 | 11 | 1 |
 | Security | 1 | · | 7 | · |
 | Hardware extras | · | · | 4 | · |
 
@@ -34,7 +34,10 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 
 - **[VALIDATION-11](#validation-11)** A full contact list silently refuses new contacts · P0 · S
 - **[VALIDATION-13](#validation-13)** A busy mesh pushes friends out of a full contact list · P0 · L
+- **[MAP-8](#map-8)** Route view without the other contacts · P1 · S
+- **[POWER-2](#power-2)** Safe shutdown on critical battery · P1 · S
 - **[RADIO-13](#radio-13)** Mesh echo receipts · P1 · S
+- **[SYNC-6](#sync-6)** Second way out of phone mode · P1 · S
 - **[UX-8](#ux-8)** Silent mode: messages without lighting the screen · P1 · S
 - **[MESSAGING-11](#messaging-11)** Update a contact's position from a message · P1 · M
 - **[MESSAGING-13](#messaging-13)** Mention people in messages · P1 · M
@@ -50,6 +53,7 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[MESSAGING-16](#messaging-16)** Reactions to messages · P2 · S
 - **[MESSAGING-18](#messaging-18)** Airtime cost while typing · P2 · S
 - **[SECURITY-8](#security-8)** Blurred location · P2 · S
+- **[UX-2](#ux-2)** Keyboard shortcuts screen · P2 · S
 - **[UX-6](#ux-6)** Automatic daylight saving time · P2 · S
 - **[VALIDATION-4](#validation-4)** Large-font glyphs on the compass · P2 · S
 - **[VALIDATION-12](#validation-12)** GPS time from stale sentences after a long pause · P2 · S
@@ -62,7 +66,6 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 
 ## Next up
 
-- **[SYNC-6](#sync-6)** Second way out of phone mode · P1 · S
 - **[SYNC-1](#sync-1)** Share contacts and channels between both modes · P1 · M
 - **[UX-1](#ux-1)** First-boot setup · P1 · M
 
@@ -241,7 +244,7 @@ companion-v1.18.0, weekly update workflow with full checks before anything lands
 | [SYNC-3](#sync-3) | Hand over messages received in phone mode ★ | P2 | M | Backlog | SYNC-1 |
 | [SYNC-4](#sync-4) | Keyboard navigation in phone mode | P2 | M | Backlog | · |
 | [SYNC-5](#sync-5) | One firmware: keyboard UI and phone app at the same time ★ | P3 | XL | Backlog | SYNC-1 |
-| [SYNC-6](#sync-6) | Second way out of phone mode | P1 | S | Next up | · |
+| [SYNC-6](#sync-6) | Second way out of phone mode | P1 | S | In progress | · |
 | [SYNC-8](#sync-8) | Back up to the SD card before switching modes | P2 | S | Backlog | SECURITY-1, VALIDATION-8 |
 | [SYNC-9](#sync-9) | Import a list of nodes from the SD card | P3 | M | Backlog | MESSAGING-12 |
 | [SYNC-7](#sync-7) | Dual-boot image: keyboard mode + phone mode | P1 | L | Done | · |
@@ -278,7 +281,7 @@ The long-term answer to syncing: run the keyboard UI on top of the companion's M
 
 #### SYNC-6
 
-**Second way out of phone mode** · P1 · S · Next up
+**Second way out of phone mode** · P1 · S · In progress
 
 Today the only way back from the companion is esc ×3 on the keyboard. If the keyboard chip fails, only a reflash returns. Add a serial command in CardputerBoard::loop ('boot standalone') and a long press on G0 after boot (not at power-on: G0 is the download-mode strap).
 
@@ -613,7 +616,7 @@ Done: tested on the device on 2026-11-08, works. Each message record now holds i
 | [MAP-3](#map-3) | Automatic position sharing | P2 | S | Backlog | RADIO-4 |
 | [MAP-4](#map-4) | Compressed map tiles | P2 | M | Backlog | · |
 | [MAP-5](#map-5) | Heading while standing still | P3 | M | Backlog | · |
-| [MAP-8](#map-8) | Route view without the other contacts ★ | P1 | S | Backlog | MAP-7 |
+| [MAP-8](#map-8) | Route view without the other contacts ★ | P1 | S | In progress | MAP-7 |
 | [MAP-9](#map-9) | The route of any packet heard ★ | P2 | M | Backlog | MAP-7, RADIO-6 |
 | [MAP-10](#map-10) | Trace routes from the links seen between repeaters ★ | P1 | L | Backlog | MESSAGING-12, MAP-7 |
 | [MAP-11](#map-11) | Repeaters of the archive on the map | P2 | M | Backlog | MESSAGING-12 |
@@ -660,7 +663,7 @@ The BMI270 has no magnetometer, so the compass only knows your heading while mov
 
 #### MAP-8
 
-**Route view without the other contacts** ★ · P1 · S · Backlog · after MAP-7
+**Route view without the other contacts** ★ · P1 · S · In progress · after MAP-7
 
 Requested by the project owner on 2026-11-08: when the map shows a message's route, every known contact is drawn too, and on a busy mesh the route disappears under the markers. While an overlay is shown, hide the contacts layer, or keep only the contacts that are points of the route, named once. MapScreen already draws layers one by one (MAP-6): an overlay can say which of the map's own layers it wants.
 
@@ -794,7 +797,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
 | [POWER-1](#power-1) | Light sleep with radio and keyboard wake-up | P1 | L | Backlog | VALIDATION-1 |
-| [POWER-2](#power-2) | Safe shutdown on critical battery | P1 | S | Backlog | · |
+| [POWER-2](#power-2) | Safe shutdown on critical battery | P1 | S | In progress | · |
 | [POWER-3](#power-3) | Power profiles | P2 | M | Backlog | POWER-1 |
 | [POWER-4](#power-4) | Battery time remaining | P3 | S | Backlog | · |
 
@@ -806,7 +809,7 @@ With the screen off, put the ESP32-S3 in light sleep and wake on LoRa DIO1, the 
 
 #### POWER-2
 
-**Safe shutdown on critical battery** · P1 · S · Backlog
+**Safe shutdown on critical battery** · P1 · S · In progress
 
 Below a critical voltage, flush contacts and messages and enter deep sleep before the brown-out reset can corrupt LittleFS.
 
@@ -827,7 +830,7 @@ A calibrated discharge curve for the 1500 mAh cell, charging state and an estima
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
 | [UX-1](#ux-1) | First-boot setup | P1 | M | Next up | · |
-| [UX-2](#ux-2) | Keyboard shortcuts screen | P2 | S | Backlog | · |
+| [UX-2](#ux-2) | Keyboard shortcuts screen | P2 | S | In progress | · |
 | [UX-3](#ux-3) | Screenshots from the device over USB | P2 | S | Backlog | · |
 | [UX-4](#ux-4) | Larger text option | P3 | M | Backlog | · |
 | [UX-5](#ux-5) | More interface languages | P3 | M | Backlog | · |
@@ -853,7 +856,7 @@ On the very first start: language, node name, region preset (the legal frequency
 
 #### UX-2
 
-**Keyboard shortcuts screen** · P2 · S · Backlog
+**Keyboard shortcuts screen** · P2 · S · In progress
 
 Fn+H shows every shortcut of the current screen and the navigation convention (; . , / and `).
 

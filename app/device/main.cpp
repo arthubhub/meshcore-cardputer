@@ -31,6 +31,9 @@
 #include "SdTiles.h"
 #include "SdThemes.h"
 #include "Tca8418Keyboard.h"
+#include "../core/drivers/BatteryGuard.h"
+#include <esp_sleep.h>
+#include <driver/rtc_io.h>
 #if CPADV_MAP
   #include "../core/screens/MapScreen.h"
 #endif
@@ -111,6 +114,8 @@ static bool screenAsleep = false;
 static uint32_t lastHeapLog = 0;
 static uint32_t lastBatteryCheck = 0;
 static bool lowBatteryWarned = false;
+static BatteryGuard batteryGuard;    // POWER-2
+static uint32_t lastGuardCheck = 0;
 static uint32_t bootAdvertAt = 0;
 static uint8_t appliedBrightness = 0;
 static DeviceBench bench;   // `bench`: storage and ECDH measures (MESSAGING-12); holds the CPU speed it set
@@ -119,6 +124,43 @@ static uint8_t brightnessLevel() {
   static const uint8_t LEVELS[] = {40, 110, 200};
   uint8_t b = settings.get().brightness;
   return LEVELS[b < 3 ? b : 1];
+}
+
+// POWER-2: the battery is empty. Everything is written to flash before a brown-out can cut a write, the radio and the
+// screen are put to sleep, then the ESP32 sleeps until G0 (the side button) or the power switch.
+static void shutdownForBattery(uint16_t mv) {
+  CPLOG_W("POWER", "battery %u mV below %u mV for %lu s, not charging: saving everything and going to sleep",
+          (unsigned)mv, (unsigned)BatteryGuard::CRITICAL_MV, (unsigned long)(BatteryGuard::HOLD_MS / 1000));
+#if CPADV_DEMO
+  meshNode.messages().flush();
+#else
+  meshNode.flush();                 // contacts, messages, node archive
+#endif
+  M5.Display.wakeup();
+  M5.Display.setBrightness(60);
+  M5.Display.fillScreen(TFT_BLACK);
+  M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+  M5.Display.setTextSize(2);
+  M5.Display.setCursor(8, 30);
+  M5.Display.print(tr("Battery empty", "Batterie vide"));
+  M5.Display.setTextSize(1);
+  M5.Display.setCursor(8, 62);
+  M5.Display.print(tr("Messages and contacts are saved.", "Messages et contacts enregistrés."));
+  M5.Display.setCursor(8, 78);
+  M5.Display.print(tr("Charge it, then press the side button", "Recharger, puis appuyer sur le bouton"));
+  M5.Display.setCursor(8, 90);
+  M5.Display.print(tr("(G0) or switch it off and on.", "latéral (G0) ou éteindre / rallumer."));
+  delay(5000);
+#if !CPADV_DEMO
+  radio_driver.powerOff();          // the SX1262 would keep listening (mA) through the deep sleep
+#endif
+  M5.Display.setBrightness(0);
+  M5.Display.sleep();
+  CPLOG_I("POWER", "deep sleep (wake: G0)");
+  Serial.flush();
+  rtc_gpio_pullup_en(GPIO_NUM_0);   // G0 reads high until pressed, also in deep sleep
+  esp_sleep_enable_ext0_wakeup(GPIO_NUM_0, 0);
+  esp_deep_sleep_start();
 }
 
 static void meshLoop() {
@@ -549,6 +591,17 @@ void loop() {
 
   uint16_t timeout = settings.get().screenTimeoutSecs;
   if (timeout && !screenAsleep && millis() - lastActivity > timeout * 1000UL) sleepScreen();
+
+  // POWER-2: an empty battery shuts down cleanly (a reading every 5 s)
+  if (millis() - lastGuardCheck > 5000) {
+    lastGuardCheck = millis();
+    const uint16_t mv = board.getBattMilliVolts();
+    const bool charging = M5.Power.isCharging() == m5::Power_Class::is_charging;
+    const bool wasLow = batteryGuard.low();
+    if (batteryGuard.update(mv, charging, millis())) shutdownForBattery(mv);
+    else if (batteryGuard.low() && !wasLow) CPLOG_W("POWER", "battery %u mV: below %u mV, shutting down in %lu s unless it recovers or charges",
+                                                    (unsigned)mv, (unsigned)BatteryGuard::CRITICAL_MV, (unsigned long)(BatteryGuard::HOLD_MS / 1000));
+  }
 
   // Battery: one warning at 10 %, and the level in the logs for autonomy measurements
   if (millis() - lastBatteryCheck > 30000) {

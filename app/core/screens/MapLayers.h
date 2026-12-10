@@ -35,6 +35,8 @@ public:
   // Shown as an overlay, a layer can add keys to the map and say so on the help line (nullptr: the map's own).
   virtual bool onKey(App& app, const KeyEvent& e) { return false; }
   virtual const char* help() const { return nullptr; }
+  // Shown as an overlay: true when the map's contacts would hide it (MAP-8); the layer then names its own points
+  virtual bool hidesContacts() const { return false; }
 };
 
 class ContactsLayer : public MapLayer {
