@@ -41,7 +41,9 @@ public:
   void draw(App& app, lgfx::LovyanGFX& g) override;
 
 private:
+  static constexpr int ROWS = 10;
   CompassScreen& _compass;
   ConfirmPress _confirm;
+  int _top = 0;                // first row shown (;. scroll: sun and magnetic north are below)
   uint32_t _lastRefresh = 0;
 };

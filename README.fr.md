@@ -62,6 +62,13 @@ marche. `/expire 24h` efface les messages d'une conversation de ce Cardputer au 
 `7d` ; `/expire off` les garde à nouveau) ; le titre affiche alors *(24h)*. Ils ne sont effacés qu'ici, pas sur
 l'appareil de l'autre personne.
 
+**Heure, soleil et lieu.** L'horloge passe seule à l'heure d'été (*Réglages → Heure d'été* : Europe, Amérique du
+Nord ou non ; le fuseau horaire est votre heure d'hiver). L'écran GPS (en descendant) donne le lever et le coucher du
+soleil du jour, et l'écart entre le nord d'une boussole magnétique et le vrai nord. *Réglages → Précision* arrondit
+toutes les positions que vous envoyez (annonces, `/meet`, « envoyer ma position ») à environ 100 m ou 1 km. La page
+*Routeurs proches* montre le nœud le plus lointain entendu en direct aujourd'hui, et un bandeau salue chaque nouveau record
+de distance.
+
 Le **mode silencieux** (*Réglages → Mode silencieux*) garde le Cardputer allumé sans rallumer l'écran : *pour moi*
 ne le rallume que pour les messages privés et ceux qui vous taguent, *oui* ne le rallume jamais et ne sonne plus. Les
 messages arrivent quand même et sont comptés ; une cloche dans la barre du haut indique le mode.

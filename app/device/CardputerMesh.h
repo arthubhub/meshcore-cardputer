@@ -4,6 +4,7 @@
 // phone app normally does: message history, delivery tracking with retries, contacts and
 // channels persistence, and exposes it all to the UI through MeshService.
 #include <Arduino.h>
+#include "../core/drivers/DistanceRecords.h"
 #include "ArchivingChatMesh.h"
 #include <helpers/SimpleMeshTables.h>
 #include "../core/Services.h"
@@ -63,6 +64,7 @@ public:
   TrafficTracer& tracer() override { return _tracer; }
   ConversationTimers& timers() override { return _timers; }
   QuickReplies& quickReplies() override { return _quick; }
+  const DistanceRecords& records() const override { return _records; }
   void clearPacketLog() override { _packets.clear(); }
   bool setPacketCapture(bool on) override;
   bool packetCapture() const override { return _capture.active(); }
@@ -163,7 +165,9 @@ private:
   EchoTracker _echoes;                 // fed by _packets: repeaters heard relaying what we sent (RADIO-13)
   ConversationTimers _timers;          // disappearing messages (MESSAGING-20), swept by the loop
   QuickReplies _quick;                 // MESSAGING-3
+  DistanceRecords _records;            // RADIO-18
   uint32_t _lastSweep = 0;
+  void offerDistance(const char* name, int32_t latE6, int32_t lonE6, int hops);
   PacketSdLogger _capture;
   AirtimeMeter _airtime;
   ContactCapacity _capacity;

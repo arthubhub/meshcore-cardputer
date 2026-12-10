@@ -18,16 +18,16 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 
 | Category | In progress | Next up | Backlog | Done |
 |---|---|---|---|---|
-| Validation & bugs | 4 | · | 3 | 6 |
+| Validation & bugs | 5 | · | 2 | 6 |
 | Release & CI | · | · | 5 | 4 |
 | Companion sync | · | 2 | 6 | 1 |
-| Radio tools | 3 | · | 10 | 5 |
+| Radio tools | 4 | · | 9 | 5 |
 | Messaging | 10 | · | 12 | 2 |
-| GPS & map | 2 | · | 15 | 2 |
+| GPS & map | 3 | · | 14 | 2 |
 | Connectivity | · | · | 6 | · |
 | Power | · | · | 4 | · |
-| UX | 3 | 1 | 13 | 1 |
-| Security | · | · | 8 | · |
+| UX | 4 | 1 | 12 | 1 |
+| Security | 1 | · | 7 | · |
 | Hardware extras | · | · | 4 | · |
 
 ## In progress
@@ -49,11 +49,16 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[MESSAGING-15](#messaging-15)** IRC-style commands · P2 · S
 - **[MESSAGING-16](#messaging-16)** Reactions to messages · P2 · S
 - **[MESSAGING-18](#messaging-18)** Airtime cost while typing · P2 · S
+- **[SECURITY-8](#security-8)** Blurred location · P2 · S
+- **[UX-6](#ux-6)** Automatic daylight saving time · P2 · S
 - **[VALIDATION-4](#validation-4)** Large-font glyphs on the compass · P2 · S
+- **[VALIDATION-12](#validation-12)** GPS time from stale sentences after a long pause · P2 · S
 - **[UX-9](#ux-9)** UI themes, built-in and from the SD card · P2 · M
+- **[MAP-18](#map-18)** Sun, moon and magnetic declination · P3 · S
 - **[MESSAGING-19](#messaging-19)** Shorten a long message · P3 · S
 - **[MESSAGING-20](#messaging-20)** Disappearing messages · P3 · S
 - **[MESSAGING-23](#messaging-23)** Dice, coins and polls · P3 · S
+- **[RADIO-18](#radio-18)** Distance records · P3 · S
 
 ## Next up
 
@@ -72,7 +77,7 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 | [VALIDATION-4](#validation-4) | Large-font glyphs on the compass | P2 | S | In progress | · |
 | [VALIDATION-10](#validation-10) | Find and fix the compass bugs ★ | P1 | M | In progress | VALIDATION-4 |
 | [VALIDATION-11](#validation-11) | A full contact list silently refuses new contacts ★ | P0 | S | In progress | · |
-| [VALIDATION-12](#validation-12) | GPS time from stale sentences after a long pause | P2 | S | Backlog | · |
+| [VALIDATION-12](#validation-12) | GPS time from stale sentences after a long pause | P2 | S | In progress | · |
 | [VALIDATION-13](#validation-13) | A busy mesh pushes friends out of a full contact list ★ | P0 | L | In progress | VALIDATION-11 |
 | [VALIDATION-1](#validation-1) | Validate phases 1–7 on a real Cardputer | P0 | M | Done | · |
 | [VALIDATION-5](#validation-5) | Serial diagnostics: boot-log replay, status line, console | P1 | M | Done | · |
@@ -113,7 +118,7 @@ Built, awaiting a test on the device. Reported by the project owner on 2026-11-0
 
 #### VALIDATION-12
 
-**GPS time from stale sentences after a long pause** · P2 · S · Backlog
+**GPS time from stale sentences after a long pause** · P2 · S · In progress
 
 Seen on 2026-11-08 during the SQLite trial: after loop() was blocked for minutes, the clock was set from the GPS with a drift of -1,183 s, then +1,244 s a minute later. NMEA sentences left in the UART buffer during the pause were taken as the current time (DeviceGps). Only a blocked loop triggers it, but a firmware update or a long SD operation could. Fix: drop the buffered bytes after a long gap, or only set the clock from a sentence read within a second of its arrival; a unit test with GpsLink and the fake GPS UART reproduces it.
 
@@ -311,7 +316,7 @@ Settings › Phone mode, back with esc ×3; shared radio identity.
 | [RADIO-15](#radio-15) | Packet tracer replay and boards ★ | P3 | M | Backlog | RADIO-12 |
 | [RADIO-16](#radio-16) | Region helper ★ | P2 | S | Backlog | RADIO-10 |
 | [RADIO-17](#radio-17) | Meshtastic radar ★ | P3 | L | Backlog | · |
-| [RADIO-18](#radio-18) | Distance records ★ | P3 | S | Backlog | · |
+| [RADIO-18](#radio-18) | Distance records ★ | P3 | S | In progress | · |
 | [RADIO-4](#radio-4) | Airtime and duty-cycle meter | P2 | S | Done | · |
 | [RADIO-6](#radio-6) | Packet sniffer log | P2 | M | Done | · |
 | [RADIO-8](#radio-8) | Nearby repeater search ★ | P1 | M | Done | VALIDATION-1 |
@@ -392,7 +397,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### RADIO-18
 
-**Distance records** ★ · P3 · S · Backlog
+**Distance records** ★ · P3 · S · In progress
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only: the farthest node heard by GPS distance, and a daily card on the dashboard.
 
@@ -618,7 +623,7 @@ Done: tested on the device on 2026-11-08, works. Each message record now holds i
 | [MAP-15](#map-15) | Trackback ★ | P2 | M | Backlog | MAP-1 |
 | [MAP-16](#map-16) | Geofence alerts ★ | P3 | M | Backlog | · |
 | [MAP-17](#map-17) | Offline points of interest ★ | P3 | L | Backlog | · |
-| [MAP-18](#map-18) | Sun, moon and magnetic declination ★ | P3 | S | Backlog | · |
+| [MAP-18](#map-18) | Sun, moon and magnetic declination ★ | P3 | S | In progress | · |
 | [MAP-19](#map-19) | Geocaching over the mesh ★ | P3 | M | Backlog | · |
 | [MAP-6](#map-6) | Zoom beyond the tiles, and map layers ★ | P1 | M | Done | · |
 | [MAP-7](#map-7) | A message's route on the map ★ | P1 | M | Done | MAP-6, MESSAGING-10 |
@@ -715,7 +720,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### MAP-18
 
-**Sun, moon and magnetic declination** ★ · P3 · S · Backlog
+**Sun, moon and magnetic declination** ★ · P3 · S · In progress
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Sunrise, sunset and golden hour from the GPS and the clock; the magnetic declination for a true-north compass.
 
@@ -826,7 +831,7 @@ A calibrated discharge curve for the 1500 mAh cell, charging state and an estima
 | [UX-3](#ux-3) | Screenshots from the device over USB | P2 | S | Backlog | · |
 | [UX-4](#ux-4) | Larger text option | P3 | M | Backlog | · |
 | [UX-5](#ux-5) | More interface languages | P3 | M | Backlog | · |
-| [UX-6](#ux-6) | Automatic daylight saving time | P2 | S | Backlog | · |
+| [UX-6](#ux-6) | Automatic daylight saving time | P2 | S | In progress | · |
 | [UX-8](#ux-8) | Silent mode: messages without lighting the screen ★ | P1 | S | In progress | · |
 | [UX-9](#ux-9) | UI themes, built-in and from the SD card ★ | P2 | M | In progress | · |
 | [UX-10](#ux-10) | Navigation menu: dashboard and sliding pages ★ | P1 | M | In progress | · |
@@ -872,7 +877,7 @@ tr(en, fr) is fine for two languages. A third (German, Spanish) calls for a tabl
 
 #### UX-6
 
-**Automatic daylight saving time** · P2 · S · Backlog
+**Automatic daylight saving time** · P2 · S · In progress
 
 The time zone is a fixed offset (UTC+1 / +2 by hand). Add EU and US DST rules selected from the time-zone setting, so message times are right all year.
 
@@ -959,7 +964,7 @@ English by default, French in Settings › Language / Langue.
 | [SECURITY-5](#security-5) | SOS beacon ★ | P1 | M | Backlog | · |
 | [SECURITY-6](#security-6) | Dead-man check-in ★ | P2 | M | Backlog | · |
 | [SECURITY-7](#security-7) | Panic wipe ★ | P2 | S | Backlog | · |
-| [SECURITY-8](#security-8) | Blurred location ★ | P2 | S | Backlog | · |
+| [SECURITY-8](#security-8) | Blurred location ★ | P2 | S | In progress | · |
 
 #### SECURITY-1
 
@@ -1005,7 +1010,7 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### SECURITY-8
 
-**Blurred location** ★ · P2 · S · Backlog
+**Blurred location** ★ · P2 · S · In progress
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Shared positions rounded to a grid (100 m, 1 km), or shared with favourites only.
 

@@ -1,4 +1,7 @@
 #include "DemoMesh.h"
+#include "Geo.h"
+#include "drivers/TimeZone.h"
+#include "drivers/PositionBlur.h"
 #include "drivers/RadioConfig.h"
 #include "drivers/Mentions.h"
 #include "I18n.h"
@@ -46,6 +49,7 @@ void DemoMesh::begin() {
   _store.begin(&_storage);
   _timers.begin(&_storage);
   _quick.begin(&_storage);
+  _records.begin(&_storage);
   joinChannel("Public");
   _store.flush();
 }
@@ -57,6 +61,7 @@ void DemoMesh::reboot() {
   _store.begin(&_storage);
   _timers.begin(&_storage);
   _quick.begin(&_storage);
+  _records.begin(&_storage);
   logf("reboot: %d conversation(s) reloaded, %d unread", _store.count(), _store.unreadTotal());
 }
 
@@ -149,8 +154,24 @@ void DemoMesh::hear(const std::string& name, float snr) {
   c->heardAtMs = _sys.millis();
   c->v.lastHeard = nowUnix();
   recordRx(wire::PL_ADVERT, k, std::max<int>(0, c->v.hops), snr);
+  if (c->v.hasPos) offerDistance(c->v.name, c->v.latE6, c->v.lonE6, std::max<int>(0, c->v.hops));
   sortContacts();
 }
+
+void DemoMesh::offerDistance(const char* name, int32_t latE6, int32_t lonE6, int hops) {
+  if (!gps || !gps->state().valid || (!latE6 && !lonE6)) return;
+  const uint32_t now = nowUnix();
+  if (now < 1600000000u) return;
+  const double m = geo::distanceM(gps->state().lat, gps->state().lon, latE6 / 1e6, lonE6 / 1e6);
+  const int32_t day = (int32_t)((now + localOffsetMinutes(_settings.get(), now) * 60) / 86400);
+  if (!_records.offer(name, m, hops, now, day)) return;
+  char text[48], d[16];
+  DistanceRecords::formatMeters((uint32_t)(m + 0.5), d, sizeof(d));
+  snprintf(text, sizeof(text), "%s, %s", d, hops ? tr("through the mesh", "par le réseau") : tr("heard directly", "entendu en direct"));
+  logf("distance record: %s at %s (%d hop(s))", name, d, hops);
+  push(MeshEvent::RECORD, ConvKey(), name, text);
+}
+
 
 void DemoMesh::setContactKey(const std::string& name, const std::vector<uint8_t>& keyStart) {
   Contact* c = findMut(keyFromName(ConvKey::DIRECT, name));
@@ -526,7 +547,13 @@ bool DemoMesh::sendAdvert(bool flood, bool withPosition) {
   recordTx(wire::PL_ADVERT, keyFromName(ConvKey::DIRECT, selfName()), flood);
   bool pos = withPosition && gps && gps->state().valid;
   if (pos) advertsWithPosition++;
-  if (pos) logf("advert (%s) with position %.5f, %.5f", flood ? "flood" : "zero hop", gps->state().lat, gps->state().lon);
+  if (pos) {
+    double lat = gps->state().lat, lon = gps->state().lon;
+    PositionBlur::apply(_settings.get(), lat, lon);   // SECURITY-8
+    lastAdvertLat = lat;
+    lastAdvertLon = lon;
+    logf("advert (%s) with position %.5f, %.5f", flood ? "flood" : "zero hop", lat, lon);
+  }
   else logf("advert (%s)", flood ? "flood" : "zero hop");
   return true;
 }

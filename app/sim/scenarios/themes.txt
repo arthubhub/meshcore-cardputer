@@ -11,7 +11,7 @@ themes ../../docs/themes
 
 # --- Settings > Theme cycles: Dark, Light, High contrast, Night, Amber, then the card's Forest and Ocean
 key s
-key .*9
+key .*10
 expect-screen Settings
 shot t00_settings_dark
 key /

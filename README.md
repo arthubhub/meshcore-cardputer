@@ -55,6 +55,12 @@ open a meeting point (or any message with a position) to see how far it is, whic
 `/expire off` keeps them again); the title then shows *(24h)*. It only erases them here, not on the other person's
 device.
 
+**Time, sun and place.** The clock follows summer time by itself (*Settings → Summer time*: Europe, North America or
+off; the time zone is your winter time). The GPS screen (scroll down) shows today's sunrise and sunset and how far a
+magnetic compass points from true north. *Settings → Precision* rounds every position you send (adverts, `/meet`,
+"send my position") to about 100 m or 1 km. The *Nearby repeaters* page shows the farthest node heard directly today, and a
+banner celebrates a new distance record.
+
 **Silent mode** (*Settings → Silent mode*) keeps the Cardputer running without lighting up its screen: *for me only*
 wakes it just for private messages and messages that tag you, *on* never wakes it nor beeps. Messages still arrive and
 are counted; a bell in the top bar shows the mode.

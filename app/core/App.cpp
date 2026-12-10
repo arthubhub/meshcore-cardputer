@@ -1,4 +1,5 @@
 #include "App.h"
+#include "drivers/TimeZone.h"
 #include "Widgets.h"
 #include "Log.h"
 #include <string.h>
@@ -128,6 +129,12 @@ bool App::pollEvents() {
         notify(tr("New contact refused", "Nouveau contact refusé"),
                tr("All are favourites: remove one", "Tous favoris : en retirer un"), 5000);
         break;
+      case MeshEvent::RECORD: {                  // RADIO-18: silent, a banner only
+        char t[64];
+        snprintf(t, sizeof(t), tr("Distance record: %s", "Record de distance : %s"), ev.title);
+        notify(t, ev.text, 4000);
+        break;
+      }
       case MeshEvent::CONTACT_NEW:
         notify(tr("New contact", "Nouveau contact"), ev.title, 2000);
         break;
@@ -217,7 +224,7 @@ void App::drawStatusBar() {
 
   // Left: local time (from GPS / phone), or --:--
   char buf[24];
-  formatClock(st.unixTime, _svc.settings->get().utcOffsetMinutes, buf, sizeof(buf));
+  formatClock(st.unixTime, localOffsetMinutes(_svc.settings->get(), st.unixTime), buf, sizeof(buf));
   _g.setTextColor(FG);
   _g.drawString(buf, 2, 1);
 

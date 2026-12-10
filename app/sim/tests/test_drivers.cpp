@@ -18,6 +18,12 @@
 #include "../../core/drivers/PositionBook.h"
 #include "../../core/drivers/RadioConfig.h"
 #include "../../core/drivers/GeoText.h"
+#include "../../core/drivers/TimeZone.h"
+#include "../../core/drivers/PositionBlur.h"
+#include "../../core/drivers/MagneticModel.h"
+#include "../../core/drivers/SunTimes.h"
+#include "../../core/drivers/DistanceRecords.h"
+#include "../../core/Geo.h"
 #include "../../core/drivers/HeadingFilter.h"
 #include "../../core/drivers/FlashFsProbe.h"
 #include "../../core/drivers/FloodOptions.h"
@@ -450,6 +456,34 @@ TEST(gps_sets_clock_quickly) {
   CHECK_EQ(g.clock.sets, 1);                       // no drift: not set again
 }
 
+TEST(gps_clock_ignores_sentences_buffered_during_a_long_pause) {
+  // VALIDATION-12: loop() blocked for 20 minutes; the UART kept the first sentences of the pause (its buffer then
+  // overflowed). Read afterwards, they must not set the clock 20 minutes back.
+  GpsRig g;
+  g.gps.begin(g.t);
+  g.run(3);
+  g.clock.t = g.unix;                       // the RTC follows real time
+  const int setsBefore = g.clock.sets;
+  for (int i = 0; i < 6; i++) g.uart.sendFix(43.6116, 1.3346, 9, g.unix + i);   // buffered as the pause starts
+  g.unix += 1200;                           // 20 minutes later
+  g.t += 1200 * 1000;
+  g.clock.t = g.unix;
+  uint32_t lowest = g.clock.t;
+  for (int s = 0; s < 70; s++) {            // fresh sentences again, a minute and more
+    g.uart.sendFix(43.6116, 1.3346, 9, g.unix);
+    for (int i = 0; i < 100; i++) {
+      g.gps.loop(g.t);
+      g.t += 10;
+      if (g.clock.t < lowest) lowest = g.clock.t;
+    }
+    g.unix++;
+    g.clock.t = g.unix;
+  }
+  CHECK(lowest + 2 >= g.unix - 70);         // never set back
+  CHECK_EQ(g.clock.sets, setsBefore);       // and the clock was right: nothing to set
+  CHECK(g.gps.state().valid);               // the GPS works on
+}
+
 TEST(gps_byte_budget_bounded) {
   GpsRig g;
   g.gps.begin(g.t);
@@ -671,6 +705,7 @@ TEST(flood_region_names) {
 static_assert(offsetof(UiSettings, language) == 42, "fields of the older settings file moved");
 static_assert(offsetof(UiSettings, reserved0) == 43, "reserved0 must sit on the old padding byte");
 static_assert(offsetof(UiSettings, pathHashBytes) == 44, "new fields start after the older layout");
+static_assert(offsetof(UiSettings, dstRule) == 104, "UX-6 field appended after theme (104-byte layout)");
 
 TEST(older_settings_files_keep_the_flood_defaults) {
   UiSettings older;
@@ -3396,6 +3431,235 @@ TEST(chat_commands_expire_meet_quick) {
   CHECK(ChatCommands::parse("/q+").kind == ChatCommand::BAD);
   c = ChatCommands::parse("/q- 2");
   CHECK(c.kind == ChatCommand::QUICK_DEL && c.number == 2);
+}
+
+TEST(timezone_summer_time_rules) {
+  using namespace timezone_rules;
+  int y; unsigned m, d;
+  civilFromDays(daysFromCivil(2026, 3, 29), y, m, d);
+  CHECK(y == 2026 && m == 3 && d == 29);
+  CHECK_EQ(weekday(daysFromCivil(2026, 3, 29)), 0);             // a Sunday
+  CHECK_EQ(weekday(daysFromCivil(2024, 2, 29)), 4);             // a Thursday (leap day)
+  // Europe 2026: 29 March 01:00 UTC to 25 October 01:00 UTC
+  const uint32_t euStart = (uint32_t)daysFromCivil(2026, 3, 29) * 86400 + 3600;
+  const uint32_t euEnd = (uint32_t)daysFromCivil(2026, 10, 25) * 86400 + 3600;
+  CHECK_EQ(offsetMinutes(EUROPE, 60, euStart - 1), 60);
+  CHECK_EQ(offsetMinutes(EUROPE, 60, euStart), 120);
+  CHECK_EQ(offsetMinutes(EUROPE, 60, euEnd - 1), 120);
+  CHECK_EQ(offsetMinutes(EUROPE, 60, euEnd), 60);
+  CHECK_EQ(offsetMinutes(EUROPE, 0, euStart), 60);              // London: the same instant
+  // North America 2026, New York (UTC-5): 8 March 02:00 EST = 07:00 UTC; 1 November 02:00 EDT = 06:00 UTC
+  const uint32_t usStart = (uint32_t)daysFromCivil(2026, 3, 8) * 86400 + 7 * 3600;
+  const uint32_t usEnd = (uint32_t)daysFromCivil(2026, 11, 1) * 86400 + 6 * 3600;
+  CHECK_EQ(offsetMinutes(NORTH_AMERICA, -300, usStart - 1), -300);
+  CHECK_EQ(offsetMinutes(NORTH_AMERICA, -300, usStart), -240);
+  CHECK_EQ(offsetMinutes(NORTH_AMERICA, -300, usEnd - 1), -240);
+  CHECK_EQ(offsetMinutes(NORTH_AMERICA, -300, usEnd), -300);
+  CHECK_EQ(offsetMinutes(OFF, 60, euStart + 86400), 60);
+  // Settings written before the rule existed: Europe only for UTC+1
+  CHECK_EQ(offsetMinutes(UNSET, 60, euStart + 86400), 120);
+  CHECK_EQ(offsetMinutes(UNSET, 120, euStart + 86400), 120);    // moved to +2 by hand: unchanged
+  CHECK_EQ(offsetMinutes(EUROPE, 60, 1000), 60);                // no clock: no rule
+  // 2100 is not a leap year
+  civilFromDays(daysFromCivil(2100, 3, 1) - 1, y, m, d);
+  CHECK(y == 2100 && m == 2 && d == 28);
+}
+
+TEST(position_blur_snaps_to_a_grid) {
+  double lat = 48.85661, lon = 2.35222;
+  PositionBlur::apply(PositionBlur::EXACT, lat, lon);
+  CHECK(lat == 48.85661 && lon == 2.35222);
+  PositionBlur::apply(PositionBlur::M100, lat, lon);
+  CHECK(fabs(lat - 48.8565) < 1e-9 && fabs(lon - 2.3525) < 1e-9);
+  double a = 48.85691, b = 2.35299;                 // elsewhere in the same cell: the same point
+  PositionBlur::apply(PositionBlur::M100, a, b);
+  CHECK(fabs(a - lat) < 1e-9 && fabs(b - lon) < 1e-9);
+  lat = 48.85661; lon = 2.35222;
+  PositionBlur::apply(PositionBlur::KM1, lat, lon);
+  CHECK(fabs(lat - 48.855) < 1e-9 && fabs(lon - 2.355) < 1e-9);
+  CHECK(geo::distanceM(48.85661, 2.35222, lat, lon) < 1000);
+  lat = -33.86785; lon = -151.20732;                // southern / western: cells do not flip
+  PositionBlur::apply(PositionBlur::M100, lat, lon);
+  CHECK(fabs(lat + 33.8675) < 1e-9 && fabs(lon + 151.2075) < 1e-9);
+  lat = 89.9999;
+  PositionBlur::apply(PositionBlur::KM1, lat, lon);
+  CHECK(lat <= 90);
+}
+
+TEST(magnetic_model_matches_noaa_test_values) {
+  // WMM2025_TestValues.txt (NOAA NCEI): year, altitude km, lat, lon, declination, inclination, X, Y, Z
+  struct V { double year, alt, lat, lon, d, i, x, y, z; };
+  const V values[] = {
+      {2025.000000, 28, 89, -121, -99.77, 88.47, -255.388723, -1482.460628, 56194.288771},
+      {2025.000000, 48, 80, -96, -29.91, 87.77, 1875.982280, -1079.269389, 55623.044051},
+      {2025.000000, 54, 82, 87, 54.89, 87.68, 1324.336929, 1883.428620, 56740.772059},
+      {2025.000000, 65, 43, 93, 0.50, 64.10, 24299.852822, 210.517066, 50037.923998},
+      {2025.000000, 51, -33, 109, -5.49, -67.50, 21737.778822, -2090.274098, -52710.003920},
+      {2025.000000, 39, -59, -8, -15.75, -58.55, 14358.095523, -4049.107540, -24389.086374},
+      {2025.000000, 3, -50, -103, 27.96, -54.89, 19526.532799, 10362.990980, -31437.562789},
+      {2025.000000, 94, -29, -110, 15.74, -38.25, 23275.471080, 6559.046509, -19063.605287},
+      {2025.000000, 66, 14, 143, -0.19, 12.82, 35003.441364, -116.624818, 7966.315182},
+      {2025.000000, 18, 0, 21, 1.29, -26.06, 29274.811882, 659.800118, -14316.722540},
+      {2025.500000, 6, -36, -137, 20.28, -52.11, 23781.930678, 8786.698927, -32577.518648},
+      {2025.500000, 63, 26, 81, 0.51, 41.07, 34802.613433, 308.431881, 30332.056989},
+      {2025.500000, 69, 38, -144, 12.93, 56.97, 22510.804524, 5167.636206, 35525.990264},
+      {2025.500000, 50, -70, -133, 57.21, -71.94, 9021.847823, 14001.865232, -51084.838301},
+      {2025.500000, 8, -52, -75, 14.91, -49.63, 19331.857134, 5147.774727, -23532.664273},
+      {2025.500000, 8, -66, 17, -33.14, -59.55, 15201.438652, -9925.501123, -30881.123197},
+      {2025.500000, 22, -37, 140, 9.28, -68.62, 21404.761773, 3498.897430, -55397.587760},
+      {2025.500000, 40, -12, -129, 10.76, -15.46, 28594.451238, 5432.201489, -8052.525092},
+      {2025.500000, 44, 33, -118, 11.10, 57.89, 23235.835850, 4558.379362, 37727.715752},
+      {2025.500000, 50, -81, -67, 28.13, -67.61, 16132.682326, 8623.494405, -44412.283868},
+      {2026.000000, 74, -57, 3, -22.51, -58.65, 13268.119649, -5498.179626, -23576.062921},
+      {2026.000000, 46, -24, -122, 14.01, -34.17, 25846.118652, 6448.863284, -18080.399376},
+      {2026.000000, 69, 23, 63, 1.17, 35.92, 34558.605297, 708.078839, 25043.405885},
+      {2026.000000, 33, -3, -147, 9.71, -2.12, 30514.086409, 5221.840663, -1146.978999},
+      {2026.000000, 47, -72, -22, -6.32, -61.16, 18280.800055, -2024.105320, -33397.486160},
+      {2026.000000, 62, -14, 99, -1.43, -44.70, 33437.828630, -835.919473, -33100.922253},
+      {2026.000000, 83, 86, -46, -30.61, 86.84, 2582.099403, -1527.839829, 54279.308437},
+      {2026.000000, 82, -64, 87, -81.74, -75.40, 2007.074870, -13829.362571, -53663.514288},
+      {2026.000000, 34, -19, 43, -14.98, -52.33, 19525.694050, -5224.017527, -26182.862330},
+      {2026.000000, 56, -81, 40, -59.77, -68.45, 9000.536024, -15446.900890, -45267.890393},
+      {2026.500000, 14, 0, 80, -3.10, -17.15, 39431.415992, -2133.456168, -12188.838466},
+      {2026.500000, 12, -82, -68, 29.79, -68.07, 16052.819558, 9190.416754, -45940.146795},
+      {2026.500000, 44, -46, -42, -11.36, -54.39, 13863.176808, -2785.834358, -19744.304022},
+      {2026.500000, 43, 17, 52, 1.19, 23.95, 35994.907968, 747.876551, 15990.895993},
+      {2026.500000, 64, 10, 78, -1.53, 7.53, 39427.724480, -1049.971869, 5214.811025},
+      {2026.500000, 12, 33, -145, 11.96, 52.51, 24136.839639, 5112.225422, 32162.934508},
+      {2026.500000, 12, -79, 115, -137.58, -77.37, -9613.650418, -8785.714482, -58104.306533},
+      {2026.500000, 14, -33, -114, 18.12, -44.10, 23393.133584, 7653.110952, -23854.293436},
+      {2026.500000, 19, 29, 66, 2.24, 46.04, 32725.000691, 1278.343380, 33958.454002},
+      {2026.500000, 86, -11, 167, 10.24, -31.60, 32578.377044, 5882.794932, -20368.224196},
+      {2027.000000, 37, -66, -5, -17.22, -59.04, 16390.771268, -5079.626554, -28608.243575},
+      {2027.000000, 67, 72, -115, 13.73, 84.84, 4883.287833, 1192.857435, 55689.615237},
+      {2027.000000, 44, 22, 174, 6.46, 31.89, 28683.972510, 3249.857362, 17961.198575},
+      {2027.000000, 54, 54, 178, 0.63, 65.46, 20615.871559, 225.041793, 45149.631876},
+      {2027.000000, 57, -43, 50, -48.27, -63.13, 11203.748204, -12563.437494, -33221.366617},
+      {2027.000000, 44, -43, -111, 24.31, -52.57, 20471.522067, 9245.505620, -29347.556906},
+      {2027.000000, 12, -63, 178, 57.87, -79.14, 6233.774935, 9925.455386, -61075.730989},
+      {2027.000000, 38, 27, -169, 8.48, 42.66, 25821.061601, 3851.701313, 24058.365347},
+      {2027.000000, 61, 59, -77, -16.48, 78.68, 10437.775689, -3087.391846, 54397.713552},
+      {2027.000000, 67, -47, -32, -13.52, -57.98, 12450.832543, -2994.148743, -20475.298079},
+      {2027.500000, 8, 62, 53, 19.39, 76.67, 12260.425578, 4315.497527, 54849.810218},
+      {2027.500000, 77, -68, -7, -16.19, -59.82, 16578.099495, -4813.676173, -29680.383821},
+      {2027.500000, 98, -5, 159, 7.79, -23.22, 33544.960996, 4589.735713, -14525.780052},
+      {2027.500000, 34, -29, -107, 15.64, -37.45, 23540.396213, 6592.363667, -18723.097084},
+      {2027.500000, 60, 27, 65, 1.85, 42.83, 33062.159421, 1068.555172, 30667.425573},
+      {2027.500000, 73, -72, 95, -102.64, -76.49, -2912.418045, -12984.118939, -55399.217725},
+      {2027.500000, 96, -46, -85, 17.93, -47.37, 18947.658009, 6129.590452, -21631.434316},
+      {2027.500000, 0, -13, -59, -17.49, -15.26, 21365.849306, -6732.560620, -6112.313520},
+      {2027.500000, 16, 66, -178, 0.37, 75.67, 13821.326215, 89.244328, 54092.646409},
+      {2027.500000, 72, -87, 38, -65.44, -70.97, 6926.051596, -15153.941754, -48295.635435},
+      {2028.000000, 49, 20, 167, 5.10, 26.82, 30131.436134, 2689.876669, 15295.611788},
+      {2028.000000, 71, 5, -13, -6.47, -17.66, 28142.647915, -3192.970202, -9017.928693},
+      {2028.000000, 95, 14, 65, -0.51, 17.44, 36932.466767, -329.910612, 11601.180703},
+      {2028.000000, 86, -85, -79, 41.09, -70.25, 12713.115116, 11085.480728, -46988.258092},
+      {2028.000000, 30, -36, -64, -4.65, -40.08, 17341.333537, -1411.102609, -14639.967305},
+      {2028.000000, 75, 79, 125, -18.59, 87.42, 2447.595900, -823.235047, 57308.751756},
+      {2028.000000, 21, 6, -32, -14.34, -8.70, 27567.094260, -7045.034525, -4352.046687},
+      {2028.000000, 1, -76, -75, 29.87, -65.23, 16993.742946, 9761.147808, -42479.847250},
+      {2028.000000, 45, -46, -41, -11.68, -54.96, 13609.973828, -2812.623735, -19816.196211},
+      {2028.000000, 11, -22, -21, -23.24, -57.67, 12430.606447, -5337.987778, -21373.837958},
+      {2028.500000, 28, 54, -120, 15.43, 73.74, 14735.145798, 4066.959949, 52393.678137},
+      {2028.500000, 68, -58, 156, 41.57, -81.52, 6944.959164, 6159.591995, -62264.415929},
+      {2028.500000, 39, -65, -88, 29.45, -60.20, 17946.905687, 10131.662696, -35982.872979},
+      {2028.500000, 27, -23, 81, -13.27, -58.58, 24940.672257, -5883.907569, -41948.733657},
+      {2028.500000, 11, 34, 0, 1.57, 46.77, 29078.234597, 798.434048, 30945.577813},
+      {2028.500000, 72, -62, 65, -67.87, -68.50, 6567.891205, -16150.440331, -44267.327811},
+      {2028.500000, 55, 86, 70, 67.64, 87.57, 901.741754, 2192.139033, 55926.154052},
+      {2028.500000, 59, 32, 163, 0.15, 43.10, 28217.104175, 75.200106, 26405.862611},
+      {2028.500000, 65, 48, 148, -9.55, 61.79, 23365.167010, -3931.047029, 44177.553125},
+      {2028.500000, 95, 30, 28, 4.56, 44.27, 29692.133298, 2367.965026, 29039.808439},
+      {2029.000000, 95, -60, -59, 8.58, -55.17, 17893.018948, 2700.105868, -26011.845842},
+      {2029.000000, 95, -70, 42, -55.06, -64.54, 10426.249753, -14920.796381, -38237.047006},
+      {2029.000000, 50, 87, -154, -73.48, 89.07, 257.877420, -869.484879, 55992.308183},
+      {2029.000000, 58, 32, 19, 4.11, 46.03, 29359.395781, 2108.188210, 30508.465542},
+      {2029.000000, 57, 34, -13, -1.89, 45.74, 28241.863242, -933.225495, 28997.458189},
+      {2029.000000, 38, -76, 49, -64.28, -67.36, 7991.121323, -16588.167977, -44151.303941},
+      {2029.000000, 49, -50, -179, 32.11, -71.33, 15315.042731, 9610.272521, -53522.651338},
+      {2029.000000, 90, -55, -171, 38.65, -72.79, 12821.507915, 10252.398258, -52995.143972},
+      {2029.000000, 41, 42, -19, -4.13, 56.44, 24439.977735, -1762.893879, 36929.897501},
+      {2029.000000, 19, 46, -22, -5.65, 60.89, 22522.142232, -2227.393290, 40651.688191},
+      {2029.500000, 31, 13, -132, 9.04, 31.41, 27795.620707, 4421.061344, 17187.983590},
+      {2029.500000, 93, -2, 158, 7.09, -17.84, 33806.520595, 4207.156292, -10964.647547},
+      {2029.500000, 51, -76, 40, -56.34, -66.22, 10263.650094, -15412.758102, -42018.541264},
+      {2029.500000, 64, 22, -132, 10.23, 43.76, 25601.266218, 4619.955329, 24914.378368},
+      {2029.500000, 26, -65, 55, -63.48, -65.71, 8347.198524, -16728.868464, -41431.528035},
+      {2029.500000, 66, -21, 32, -14.63, -56.68, 15578.335534, -4066.430831, -24494.877642},
+      {2029.500000, 18, 9, -172, 9.24, 15.85, 30520.999126, 4966.941695, 8779.472279},
+      {2029.500000, 63, 88, 26, 36.52, 87.37, 2041.140972, 1511.567287, 55286.620082},
+      {2029.500000, 33, 17, 5, 0.89, 13.77, 34021.976056, 531.446418, 8341.137769},
+      {2029.500000, 77, -18, 138, 4.45, -47.55, 31751.497580, 2472.257962, -34817.395113},
+  };
+  double worst = 0;
+  for (const V& v : values) {
+    const magnetic::Field f = magnetic::compute(v.lat, v.lon, v.alt, v.year);
+    CHECK(fabs(f.declination - v.d) < 0.01);
+    CHECK(fabs(f.inclination - v.i) < 0.01);
+    CHECK(fabs(f.x - v.x) < 1 && fabs(f.y - v.y) < 1 && fabs(f.z - v.z) < 1);
+    if (fabs(f.declination - v.d) > worst) worst = fabs(f.declination - v.d);
+  }
+  CHECK(worst < 0.01);
+  CHECK(magnetic::valid(magnetic::decimalYear(1793541600)));   // 2026-11
+  CHECK(!magnetic::valid(2031.0));
+}
+
+TEST(sun_times_known_places) {
+  using timezone_rules::daysFromCivil;
+  auto at = [](int y, unsigned m, unsigned d, int hh, int mm) { return (uint32_t)(daysFromCivil(y, m, d) * 86400 + hh * 3600 + mm * 60); };
+  auto near = [](uint32_t a, uint32_t b, int s) { return (int64_t)a - (int64_t)b < s && (int64_t)b - (int64_t)a < s; };
+  // Paris, 21 June 2026: sunrise 03:47 UTC, sunset 19:58 UTC (NOAA solar calculator)
+  SunDay d = SunTimes::forDay(48.8566, 2.3522, at(2026, 6, 21, 12, 0));
+  CHECK(d.kind == SunDay::NORMAL);
+  CHECK(near(d.sunrise, at(2026, 6, 21, 3, 47), 120));
+  CHECK(near(d.sunset, at(2026, 6, 21, 19, 58), 120));
+  CHECK(d.goldenEvening > d.noon && d.goldenEvening < d.sunset);
+  // Paris, 21 December 2026: sunrise 07:42 UTC, sunset 15:56 UTC
+  d = SunTimes::forDay(48.8566, 2.3522, at(2026, 12, 21, 0, 0));
+  CHECK(near(d.sunrise, at(2026, 12, 21, 7, 42), 120));
+  CHECK(near(d.sunset, at(2026, 12, 21, 15, 56), 120));
+  // Equator at the equinox: about 12 h of day
+  d = SunTimes::forDay(0, 0, at(2026, 3, 20, 12, 0));
+  CHECK(d.sunset - d.sunrise > 12 * 3600 - 600 && d.sunset - d.sunrise < 12 * 3600 + 900);
+  // Tromso: midnight sun in June, polar night in December
+  CHECK(SunTimes::forDay(69.65, 18.96, at(2026, 6, 21, 12, 0)).kind == SunDay::ALWAYS_UP);
+  CHECK(SunTimes::forDay(69.65, 18.96, at(2026, 12, 21, 12, 0)).kind == SunDay::ALWAYS_DOWN);
+  // Elevation: high at noon in summer, below the horizon at night
+  CHECK(SunTimes::elevation(48.8566, 2.3522, at(2026, 6, 21, 11, 50)) > 60);
+  CHECK(SunTimes::elevation(48.8566, 2.3522, at(2026, 6, 21, 23, 0)) < 0);
+}
+
+TEST(distance_records_keep_the_farthest) {
+  MemoryStorage disk;
+  DistanceRecords r;
+  r.begin(&disk);
+  CHECK(r.offer("Bob", 4200, 0, 1793541600, 20758));        // first one: a record
+  CHECK(!r.offer("Ann", 3000, 0, 1793541700, 20758));       // nearer
+  CHECK(r.offer("Rpt", 12500, 2, 1793541800, 20758));       // through the mesh: its own record
+  CHECK(r.offer("Cim", 9100.4, 0, 1793541900, 20758));
+  CHECK_EQ(r.best(true).meters, 9100u);
+  CHECK(!strcmp(r.best(true).name, "Cim"));
+  CHECK_EQ(r.best(false).meters, 12500u);
+  CHECK_EQ(r.best(false).hops, 2);
+  CHECK(!r.offer("Bad", 5e6, 0, 1793542000, 20758));        // a wrong position
+  CHECK(!r.offer("Zero", 0, 0, 1793542000, 20758));
+  CHECK(r.today(true, 20758) && r.today(true, 20758)->meters == 9100);
+  CHECK(!r.today(true, 20759));                              // the next day
+  CHECK(!r.offer("Ann", 3000, 0, 1793628000, 20759));        // not of all time...
+  CHECK(r.today(true, 20759) && !strcmp(r.today(true, 20759)->name, "Ann"));   // ...but of today
+  CHECK(!r.today(false, 20759));
+  DistanceRecords again;                                     // all-time records survive a restart
+  again.begin(&disk);
+  CHECK_EQ(again.best(true).meters, 9100u);
+  CHECK_EQ(again.best(false).meters, 12500u);
+  CHECK(!again.today(true, 20759));                          // today's are not kept
+  char out[16];
+  DistanceRecords::formatMeters(850, out, sizeof(out));
+  CHECK(!strcmp(out, "850 m"));
+  DistanceRecords::formatMeters(12345, out, sizeof(out));
+  CHECK(!strcmp(out, "12.3 km"));
+  DistanceRecords::formatMeters(234567, out, sizeof(out));
+  CHECK(!strcmp(out, "235 km"));
 }
 
 TEST(quick_replies_expand_variables) {
