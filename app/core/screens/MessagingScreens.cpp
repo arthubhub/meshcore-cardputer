@@ -1,4 +1,6 @@
 #include "MessagingScreens.h"
+#include "../drivers/PositionBlur.h"
+#include "../drivers/TimeZone.h"
 #include "GpsScreens.h"
 #include "MapScreen.h"
 #include "RouteScreen.h"
@@ -17,8 +19,9 @@ using namespace theme;
 
 namespace {
 
-int utcOffset(App& app) { return app.services().settings->get().utcOffsetMinutes; }
 uint32_t nowUnix(App& app) { return app.services().sys->status().unixTime; }
+// The offset of the local time at `at` (summer time included, UX-6); 0: now
+int utcOffset(App& app, uint32_t at = 0) { return localOffsetMinutes(app.services().settings->get(), at ? at : nowUnix(app)); }
 
 void hopsLabel(int8_t hops, char* out, size_t n) {
   if (hops < 0) snprintf(out, n, "%s", tr("path ?", "chemin ?"));
@@ -380,6 +383,7 @@ TemplateContext ChatScreen::templateContext(App& app) {
   c.hasPos = st.hasPosition;
   c.lat = st.lat;
   c.lon = st.lon;
+  PositionBlur::apply(app.services().settings->get(), c.lat, c.lon);   // {pos} is sent: SECURITY-8
   c.batteryPercent = st.batteryPercent;
   c.unixTime = st.unixTime;
   c.utcOffsetMinutes = utcOffset(app);
@@ -535,7 +539,9 @@ bool ChatScreen::runCommand(App& app) {
         break;
       }
       char meet[MSG_TEXT_MAX + 1];
-      ChatCommands::formatMeet(st.lat, st.lon, c.text, meet, sizeof(meet));
+      double lat = st.lat, lon = st.lon;
+      PositionBlur::apply(app.services().settings->get(), lat, lon);   // SECURITY-8
+      ChatCommands::formatMeet(lat, lon, c.text, meet, sizeof(meet));
       utf8Copy(out, (size_t)_maxLen + 1, meet);   // the note is cut to fit, never a character
       sent = mesh.sendText(_key, out);
       if (!sent) {
@@ -696,7 +702,7 @@ void ChatScreen::drawBubble(App& app, lgfx::LovyanGFX& g, const StoredMsg& m, co
   // Meta line first: time, then delivery status (outgoing) or reception quality (incoming).
   // Its width depends on the language and the hop count, so the bubble grows to fit it.
   char when[12], meta[48];
-  formatWhen(m.ts, nowUnix(app), utcOffset(app), when, sizeof(when));
+  formatWhen(m.ts, nowUnix(app), utcOffset(app, m.ts), when, sizeof(when));
   uint16_t statusColor = DIM;
   if (m.outgoing) {
     snprintf(meta, sizeof(meta), "%s \xC2\xB7 %s", when, deliveryStatus(m, &statusColor));
@@ -1132,8 +1138,8 @@ int MessageDetailScreen::fillRows(App& app, const char** labels, char (*v)[48]) 
     if (channel) snprintf(row(tr("Channel", "Canal")), 48, "%s", _convName);
   }
   char clock[12], day[12];
-  formatClock(_m.ts, utcOffset(app), clock, sizeof(clock));
-  formatWhen(_m.ts, _m.ts + 2 * 86400, utcOffset(app), day, sizeof(day));
+  formatClock(_m.ts, utcOffset(app, _m.ts), clock, sizeof(clock));
+  formatWhen(_m.ts, _m.ts + 2 * 86400, utcOffset(app, _m.ts), day, sizeof(day));
   snprintf(row(tr("Time", "Heure")), 48, "%s %s", clockValid(_m.ts) ? day : "", clock);
   if (_m.outgoing) {
     uint16_t color = DIM;
@@ -1335,7 +1341,9 @@ void ContactDetailScreen::sendPosition(App& app, const ContactView& c) {
   }
   _sendArmedUntil = app.now();
   char text[48];
-  geotext::format(st.lat, st.lon, text, sizeof(text));
+  double lat = st.lat, lon = st.lon;
+  PositionBlur::apply(app.services().settings->get(), lat, lon);   // SECURITY-8
+  geotext::format(lat, lon, text, sizeof(text));
   bool ok = app.services().mesh->sendText(c.key, text);
   app.notify(ok ? tr("Position sent", "Position envoyée") : tr("Cannot send", "Envoi impossible"), c.name, 2000);
 }

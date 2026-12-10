@@ -241,6 +241,25 @@ rapides, réactions, minuteurs, effacement par lots sans relire la flash quand r
       messages disparaissent un par un (au plus une écriture flash toutes les 5 s). `/expire off` le coupe ; le réglage
       survit au redémarrage (fichier `/mtimers`). Vérifier qu'aucun « gap » de boucle anormal n'apparaît dans `BEAT`.
 
+## Heure d'été, position floutée, soleil, records, horloge GPS (UX-6, SECURITY-8, MAP-18, RADIO-18, VALIDATION-12)
+
+Vérifié dans le simulateur (`scenarios/location_tools.txt`) et par les tests unitaires (dates de changement d'heure
+UE et Amérique du Nord, grille de floutage, modèle WMM2025 contre les 100 valeurs de test officielles de la NOAA, lever
+et coucher du soleil, records, octets GPS périmés après une pause). À vérifier sur l'appareil :
+
+- [ ] Log au démarrage avec l'ancien fichier de réglages : `settings loaded (104/108 bytes)` ; l'heure affichée reste
+      juste (UTC+1 → règle Europe : heure d'été en juillet, d'hiver en novembre). Réglages → « Heure d'été » : changer
+      la règle change l'heure du bandeau.
+- [ ] Réglages → « Précision : environ 1 km », puis GPS → `A` : log `advert sent ... at 48.xx500, 2.xx500 (precision:
+      about 1 km)` ; le téléphone d'un autre nœud voit la position arrondie. Remettre « exacte ».
+- [ ] GPS (avec fix et heure) : descendre avec `.` : « Lever/couch. » et « Nord magn. » (environ 2° E en France).
+      Comparer le lever/coucher à une appli météo (±2 min).
+- [ ] Une annonce reçue avec position : bandeau « Record de distance : <nom> » la première fois ; log
+      `distance record: <nom> at <d> (<n> hop(s))` ; carte « Routeurs proches » : « Aujourd'hui : … ». Les records survivent au
+      redémarrage (fichier `/records`).
+- [ ] Horloge GPS : après une opération longue (sauvegarde SD, bench), log `loop held N ms: M stale UART bytes dropped`
+      et plus de saut d'horloge de ±20 min (`clock set from GPS (drift ...)`).
+
 ## Traceur radio en direct (RADIO-12)
 
 Vérifié dans le simulateur (`scenarios/tracer.txt` : vide au départ, premier trajet vert, routeur chargé rouge, vue

@@ -1,4 +1,9 @@
 #include "CardputerMesh.h"
+#include <helpers/AdvertDataHelpers.h>
+#include "../core/Geo.h"
+#include "../core/I18n.h"
+#include "../core/drivers/TimeZone.h"
+#include "../core/drivers/PositionBlur.h"
 #include "../core/drivers/RadioConfig.h"
 #include "../core/drivers/Mentions.h"
 #include <CpadvLog.h>
@@ -67,6 +72,7 @@ void CardputerMesh::begin() {
   _store.begin(&_storage);
   _timers.begin(&_storage);
   _quick.begin(&_storage);
+  _records.begin(&_storage);
   CPLOG_I("MSG", "%d conversation timer(s), %d quick reply(ies) of the user", _timers.count(), _quick.userCount());
   // Channels are listed in Messages even before their first message
   for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
@@ -375,14 +381,15 @@ bool CardputerMesh::resetPath(const ConvKey& key) {
 bool CardputerMesh::sendAdvert(bool flood, bool withPosition) {
   if (!_started) return false;
   bool pos = withPosition && _gps && _gps->state().valid;
-  mesh::Packet* pkt = pos ? createSelfAdvert(selfName(), _gps->state().lat, _gps->state().lon)
-                          : createSelfAdvert(selfName());
+  double lat = pos ? _gps->state().lat : 0, lon = pos ? _gps->state().lon : 0;
+  if (pos) PositionBlur::apply(_settings.get(), lat, lon);   // SECURITY-8
+  mesh::Packet* pkt = pos ? createSelfAdvert(selfName(), lat, lon) : createSelfAdvert(selfName());
   if (!pkt) return false;
   if (flood) _echoes.expect(EchoTracker::Tag());   // its echoes say how far it went
   if (flood) { syncFloods(); _floods.send(*this, pkt); }
   else sendZeroHop(pkt);
-  if (pos) CPLOG_I("MESH", "advert sent (%s) as '%s' at %.5f, %.5f", flood ? "flood" : "zero hop", selfName(),
-                         _gps->state().lat, _gps->state().lon);
+  if (pos) CPLOG_I("MESH", "advert sent (%s) as '%s' at %.5f, %.5f (precision: %s)", flood ? "flood" : "zero hop",
+                   selfName(), lat, lon, PositionBlur::name(_settings.get().positionBlur));
   else CPLOG_I("MESH", "advert sent (%s) as '%s'", flood ? "flood" : "zero hop", selfName());
   return true;
 }
@@ -730,7 +737,27 @@ void CardputerMesh::onAdvertRecv(mesh::Packet* packet, const mesh::Identity& id,
   ArchivingChatMesh::onAdvertRecv(packet, id, timestamp, app_data, app_data_len);   // and to the archive
   ContactInfo* c = lookupContactByPubKey(id.pub_key, PUB_KEY_SIZE);
   if (_positions.afterAdvert(before, c, timestamp, app_data, app_data_len)) markContactsDirty();
+  AdvertDataParser advert(app_data, app_data_len);
+  if (advert.isValid() && advert.hasLatLon() && memcmp(id.pub_key, self_id.pub_key, PUB_KEY_SIZE) != 0) {
+    offerDistance(advert.hasName() ? advert.getName() : "?", advert.getIntLat(), advert.getIntLon(), packet->getPathHashCount());
+  }
 }
+
+// RADIO-18: an advert with a position, my GPS fix: is it the farthest node heard?
+void CardputerMesh::offerDistance(const char* name, int32_t latE6, int32_t lonE6, int hops) {
+  if (!_gps || !_gps->state().valid || (!latE6 && !lonE6)) return;
+  const uint32_t now = getRTCClock()->getCurrentTime();
+  if (now < 1600000000u) return;
+  const double m = geo::distanceM(_gps->state().lat, _gps->state().lon, latE6 / 1e6, lonE6 / 1e6);
+  const int32_t day = (int32_t)((now + localOffsetMinutes(_settings.get(), now) * 60) / 86400);
+  if (!_records.offer(name, m, hops, now, day)) return;
+  char text[48], d[16];
+  DistanceRecords::formatMeters((uint32_t)(m + 0.5), d, sizeof(d));
+  snprintf(text, sizeof(text), "%s, %s", d, hops ? tr("through the mesh", "par le réseau") : tr("heard directly", "entendu en direct"));
+  CPLOG_I("MESH", "distance record: %s at %s (%d hop(s))", name, d, hops);
+  pushEvent(MeshEvent::RECORD, ConvKey(), name, text);
+}
+
 
 void CardputerMesh::onDiscoveredContact(ContactInfo& contact, bool is_new, uint8_t, const uint8_t*) {
   _orderDirty = true;

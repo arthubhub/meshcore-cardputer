@@ -56,7 +56,7 @@
 //   shot <name>                    write <output_dir>/<name>.png
 //   expect-screen <title>          fail (exit 1) if the current screen title differs
 //   expect-unread <n>              fail if the unread counter differs
-//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme (tz in minutes, bools 0/1)
+//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur (tz in minutes, bools 0/1)
 //   expect-convs <n>               number of conversations
 //   expect-msgs <conv> <n>         number of stored messages in a conversation (by name)
 //   expect-last <conv> <state> [text...]  state of the newest message: received|pending|sent|delivered|failed|channel
@@ -69,6 +69,9 @@
 //   echo <n>                       our last channel message heard back through n repeaters (echo receipts)
 //   expect-tracer <nodes> [links]  what the live packet tracer holds
 //   expect-timer <conv> <seconds>  the disappearing-messages timer of a conversation (0: none)
+//   expect-clock <hh:mm>           the local time shown in the top bar (time zone and summer time)
+//   expect-advert-at <lat> <lon>   the position of the last advert sent (3 decimals; blurred location)
+//   expect-record direct|mesh <name> <metres>   the farthest node heard (all time), metres within 1 %
 //   expect-erased <conv> <n>       messages of a conversation whose text the timer erased
 //   themes <dir>                   read the theme files (*.txt) of <dir> as if on the SD card (custom themes)
 //   theme <name>                   choose a theme without going through the settings
@@ -98,6 +101,8 @@
 #include "../core/screens/PacketsScreen.h"
 #include "../core/screens/RouteScreen.h"
 #include "../core/DemoGps.h"
+#include "../core/drivers/TimeZone.h"
+#include "../core/drivers/DistanceRecords.h"
 #include "../core/KeyMatrix.h"
 #include "SimServices.h"
 #include "PngWriter.h"
@@ -571,6 +576,8 @@ int main(int argc, char** argv) {
       else if (field == "lang") got = s.language == LANG_FR ? "fr" : "en";
       else if (field == "pathbytes") got = std::to_string(s.pathHashBytes);
       else if (field == "region") got = s.region;
+      else if (field == "dst") got = std::to_string((int)s.dstRule);
+      else if (field == "blur") got = std::to_string((int)s.positionBlur);
       else got = "<unknown field>";
       if (want != got) { fprintf(stderr, "line %d: FAIL setting %s expected '%s', got '%s'\n", lineNo, field.c_str(), want.c_str(), got.c_str()); g_failures++; }
     } else if (cmd == "expect-convs") {
@@ -652,6 +659,25 @@ int main(int argc, char** argv) {
     } else if (cmd == "expect-sounds") {
       int want = 0; ls >> want;
       if (want != sys.sounds) { fprintf(stderr, "line %d: FAIL expected %d sounds, got %d\n", lineNo, want, sys.sounds); g_failures++; }
+    } else if (cmd == "expect-clock") {
+      std::string want; ls >> want;
+      const uint32_t u = sys.status().unixTime;
+      char got[12];
+      formatClock(u, localOffsetMinutes(settings.get(), u), got, sizeof(got));
+      if (want != got) { fprintf(stderr, "line %d: FAIL clock expected %s, got %s\n", lineNo, want.c_str(), got); g_failures++; }
+    } else if (cmd == "expect-advert-at") {
+      double la = 0, lo = 0; ls >> la >> lo;
+      if (fabs(mesh.lastAdvertLat - la) > 0.0005 || fabs(mesh.lastAdvertLon - lo) > 0.0005) {
+        fprintf(stderr, "line %d: FAIL last advert at %.5f, %.5f, expected %.5f, %.5f\n", lineNo, mesh.lastAdvertLat, mesh.lastAdvertLon, la, lo);
+        g_failures++;
+      }
+    } else if (cmd == "expect-record") {
+      std::string kind, name; double m = 0; ls >> kind >> name >> m;
+      const DistanceRecord& r = mesh.records().best(kind == "direct");
+      if (name != r.name || fabs((double)r.meters - m) > m * 0.01) {
+        fprintf(stderr, "line %d: FAIL %s record expected %s %.0f m, got '%s' %u m\n", lineNo, kind.c_str(), name.c_str(), m, r.name, (unsigned)r.meters);
+        g_failures++;
+      }
     } else if (cmd == "expect-timer") {
       std::string conv; long want = 0; ls >> conv >> want;
       ConvKey k = mesh.keyByName(conv);

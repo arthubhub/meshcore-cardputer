@@ -73,6 +73,7 @@ struct MeshEvent {
     MENTION,              // a channel message mentioning my name, "@[name]" (MESSAGING-13): notified like a direct one
     ECHO,                 // repeaters were heard relaying one of our channel messages (RADIO-13): its count changed
     EXPIRED,              // messages of the conversation vanished (its timer, MESSAGING-20)
+    RECORD,               // a new distance record (RADIO-18): title the node, text "12.3 km, heard directly"
   };
   Type type = NONE;
   ConvKey key;
@@ -84,6 +85,7 @@ struct MeshEvent {
 class TrafficTracer;
 class ConversationTimers;
 class QuickReplies;
+class DistanceRecords;
 
 struct NodeMatch {
   ConvKey key;
@@ -155,6 +157,8 @@ public:
   virtual ConversationTimers& timers() = 0;
   // Quick replies (MESSAGING-3): built-in and the user's own, kept on the data partition
   virtual QuickReplies& quickReplies() = 0;
+  // Distance records (RADIO-18): the farthest nodes heard, by GPS distance
+  virtual const DistanceRecords& records() const = 0;
   virtual bool setPacketCapture(bool on) = 0;
   virtual bool packetCapture() const = 0;
 };
@@ -186,7 +190,7 @@ struct UiSettings {
   char nodeName[32] = "Cardputer";
   uint8_t radioPreset = 0;          // index in RADIO_PRESETS (core/RadioPresets.h), RADIO_PRESET_CUSTOM: the custom* values
   int8_t txPowerDbm = 22;
-  int16_t utcOffsetMinutes = 60;    // France: +60 in winter, +120 in summer
+  int16_t utcOffsetMinutes = 60;    // standard (winter) time; France: +60. Summer time: dstRule (UX-6)
   uint16_t screenTimeoutSecs = 60;  // 0 = never
   bool sound = true;
   bool ble = false;                 // unused by the standalone firmware (Bluetooth = companion firmware)
@@ -204,6 +208,8 @@ struct UiSettings {
   uint16_t customBwX100 = 6250;     // kHz x 100
   uint32_t customFreqKHz = 869618;
   char theme[16] = "Dark";          // UI theme by name (core/drivers/Palette.h): a built-in one or a file of the SD card
+  uint8_t dstRule = 0xFF;           // summer time, timezone_rules::Rule (core/drivers/TimeZone.h); 0xFF: not chosen yet
+  uint8_t positionBlur = 0;         // shared positions rounded (SECURITY-8): 0 exact, 1 to ~100 m, 2 to ~1 km
 };
 
 class SettingsService {

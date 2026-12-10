@@ -1,4 +1,5 @@
 #include "PacketsScreen.h"
+#include "../drivers/TimeZone.h"
 #include "../drivers/NodeLookup.h"
 #include <stdio.h>
 #include <string.h>
@@ -9,7 +10,7 @@ namespace {
 
 void formatTime(App& app, const PacketRecord& r, char* out, size_t n) {
   if (clockValid(r.unixTime)) {
-    uint32_t t = r.unixTime + (int32_t)app.services().settings->get().utcOffsetMinutes * 60;
+    uint32_t t = r.unixTime + (int32_t)localOffsetMinutes(app.services().settings->get(), r.unixTime) * 60;
     snprintf(out, n, "%02u:%02u:%02u", (unsigned)(t / 3600 % 24), (unsigned)(t / 60 % 60), (unsigned)(t % 60));
   } else {
     snprintf(out, n, "+%us", (unsigned)(r.ms / 1000));

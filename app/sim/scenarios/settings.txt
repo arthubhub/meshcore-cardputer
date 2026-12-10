@@ -45,6 +45,13 @@ expect-setting tx 19
 key .*3
 key /
 expect-setting tz 120
+# summer time: the rule shown before the change (Europe for UTC+1) is kept, then North America and back
+expect-setting dst 1
+key .
+key /
+expect-setting dst 2
+key ,
+expect-setting dst 1
 key .
 key enter
 expect-setting timeout 120
@@ -71,6 +78,12 @@ expect-setting wake 0
 key .
 key enter
 expect-setting share 1
+# precision of the shared position: about 100 m, then exact again
+key .
+key /
+expect-setting blur 1
+key ,
+expect-setting blur 0
 shot 13_settings_bottom
 
 # Backup without SD card: refused; with a card: saved, then restored after a change
