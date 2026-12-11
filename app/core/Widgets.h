@@ -32,6 +32,10 @@ bool utf8Append(char* s, size_t cap, const char* add);  // false if it does not 
 // Returns false if `base` has no accented forms.
 bool composeAccent(char* s, size_t cap, char base);
 
+// Russian JCUKEN layout on the physical QWERTY keyboard, including Shift.
+// Returns a UTF-8 letter, or nullptr when the key has no Cyrillic mapping.
+const char* cyrillicForKey(char key);
+
 // ---- Time formatting (French) ----
 // Clock considered valid once it is past 2025-01-01 (before that it was never set).
 inline bool clockValid(uint32_t unix) { return unix > 1735689600u; }

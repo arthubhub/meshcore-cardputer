@@ -124,6 +124,44 @@ bool composeAccent(char* s, size_t cap, char base) {
   return utf8Append(s, cap, f);
 }
 
+const char* cyrillicForKey(char key) {
+  struct CyrillicKey {
+    char key;
+    const char* lower;
+    const char* upper;
+  };
+  static const CyrillicKey MAP[] = {
+    {'`', "ё", "Ё"},
+    {'q', "й", "Й"}, {'w', "ц", "Ц"}, {'e', "у", "У"}, {'r', "к", "К"}, {'t', "е", "Е"},
+    {'y', "н", "Н"}, {'u', "г", "Г"}, {'i', "ш", "Ш"}, {'o', "щ", "Щ"}, {'p', "з", "З"},
+    {'[', "х", "Х"}, {']', "ъ", "Ъ"},
+    {'a', "ф", "Ф"}, {'s', "ы", "Ы"}, {'d', "в", "В"}, {'f', "а", "А"}, {'g', "п", "П"},
+    {'h', "р", "Р"}, {'j', "о", "О"}, {'k', "л", "Л"}, {'l', "д", "Д"}, {';', "ж", "Ж"},
+    {'\'', "э", "Э"},
+    {'z', "я", "Я"}, {'x', "ч", "Ч"}, {'c', "с", "С"}, {'v', "м", "М"}, {'b', "и", "И"},
+    {'n', "т", "Т"}, {'m', "ь", "Ь"}, {',', "б", "Б"}, {'.', "ю", "Ю"},
+  };
+  bool isUpper = (key >= 'A' && key <= 'Z') || key == '~' || key == '{' || key == '}' || key == ':' ||
+                 key == '"' || key == '<' || key == '>';
+  if (key >= 'A' && key <= 'Z') key = (char)(key + 32);
+  else {
+    switch (key) {
+      case '~': key = '`'; break;
+      case '{': key = '['; break;
+      case '}': key = ']'; break;
+      case ':': key = ';'; break;
+      case '"': key = '\''; break;
+      case '<': key = ','; break;
+      case '>': key = '.'; break;
+      default: break;
+    }
+  }
+  for (const auto& k : MAP) {
+    if (k.key == key) return isUpper ? k.upper : k.lower;
+  }
+  return nullptr;
+}
+
 // ---------------------------------------------------------------- time formatting
 
 void formatClock(uint32_t unix, int utcOffsetMin, char* out, size_t n) {

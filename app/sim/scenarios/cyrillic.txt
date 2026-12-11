@@ -1,0 +1,42 @@
+# Cyrillic rendering, JCUKEN input, UTF-8 editing and persistence.
+time 1793541600
+rx Алексей Привет! Как дела? Ёжик и Юля читают этот текст.
+expect-unread 1
+wait 3000
+key m
+expect-screen Messages
+key enter
+expect-screen Алексей
+expect-last Алексей received Привет! Как дела? Ёжик и Юля читают этот текст.
+shot 40_cyrillic_received
+
+# Ctrl+Space switches the physical QWERTY keys to Russian JCUKEN.
+key ctrl+space
+key shift+g
+type hbdtn, vbh
+key shift+1
+shot 41_cyrillic_typing
+# One Backspace removes a whole two-byte Cyrillic code point, not one byte.
+type x
+key bksp
+key enter
+expect-last Алексей sent Привет, мир!
+wait 2000
+expect-last Алексей delivered
+shot 42_cyrillic_sent
+
+# Switch back to Latin without disturbing the draft or the conversation.
+key ctrl+space
+type Latin OK
+key enter
+wait 2000
+expect-last Алексей delivered Latin OK
+
+reboot
+expect-screen Home
+expect-msgs Алексей 3
+expect-last Алексей delivered Latin OK
+key m
+key enter
+expect-screen Алексей
+shot 43_cyrillic_after_reboot
