@@ -36,8 +36,9 @@ public:
   const char* title() const override { return _title; }
   const char* help() const override {
     if (_picker.open()) return tr("Enter:tag Fn+;.:choose Fn+`:close", "Entrée:taguer Fn+;.:choisir Fn+`:fermer");
-    return _selecting ? tr("Enter:details Fn+;.:move Fn+`:back", "Entrée:détail Fn+;.:bouger Fn+`:retour")
-                      : tr("Enter:send @:tag Fn+;:select Fn+`:back", "Entrée:envoi @:tag Fn+;:sél Fn+`:retour");
+    if (_selecting) return tr("Enter:details Fn+;.:move Fn+`:back", "Entrée:détail Fn+;.:bouger Fn+`:retour");
+    return _russian ? "RU Enter:send Ctrl+Spc:EN Fn+`:back"
+                    : tr("Enter:send Ctrl+Spc:RU Fn+`:back", "Entrée:envoi Ctrl+Spc:RU Fn+`:retour");
   }
   bool wantsText() const override { return true; }
   void onEnter(App& app) override;
@@ -75,6 +76,7 @@ private:
   char _draft[MSG_TEXT_MAX + 1] = {};
   int _maxLen = MSG_TEXT_MAX;
   bool _cursorOn = true;
+  bool _russian = false;          // Ctrl+Space switches QWERTY <-> Russian JCUKEN
   uint32_t _lastBlink = 0;
   // Mentions (MESSAGING-13): the bubbles show "@name" highlighted instead of "@[name]"
   static constexpr int MAX_SPANS = 4;

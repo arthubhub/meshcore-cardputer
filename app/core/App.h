@@ -12,7 +12,7 @@ class Screen {
 public:
   virtual ~Screen() {}
   virtual const char* title() const = 0;
-  // Key hint shown on the bottom line (UTF-8, Latin-1 range).
+  // Key hint shown on the bottom line (UTF-8).
   virtual const char* help() const { return tr("` back", "` retour"); }
   // true: the screen receives raw characters (text entry), arrows need Fn.
   virtual bool wantsText() const { return false; }

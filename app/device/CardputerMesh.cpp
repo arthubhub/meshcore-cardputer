@@ -685,8 +685,10 @@ void CardputerMesh::onChannelMessageRecv(const mesh::GroupChannel& channel, mesh
   // "sender: message"
   const char* sep = strstr(text, ": ");
   if (sep && sep - text < (int)sizeof(m.sender)) {
-    memcpy(m.sender, text, sep - text);
-    m.sender[sep - text] = 0;
+    size_t senderLen = (size_t)(sep - text);
+    while (senderLen > 0 && (text[senderLen] & 0xC0) == 0x80) senderLen--;   // keep UTF-8 whole at the buffer limit
+    memcpy(m.sender, text, senderLen);
+    m.sender[senderLen] = 0;
     utf8Copy(m.text, sizeof(m.text), sep + 2);
   } else {
     utf8Copy(m.text, sizeof(m.text), text);

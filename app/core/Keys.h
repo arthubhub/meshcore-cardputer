@@ -4,7 +4,7 @@
 
 enum class KeyCode : uint8_t {
   None = 0,
-  Char,       // printable character in KeyEvent::ch (UTF-8 is not produced by the keyboard: ASCII only)
+  Char,       // printable ASCII key in KeyEvent::ch; text screens may translate it to UTF-8
   Enter,
   Backspace,
   Tab,

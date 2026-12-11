@@ -144,6 +144,11 @@ void ChatScreen::draftChanged(App& app) {
 bool ChatScreen::onKey(App& app, const KeyEvent& e) {
   _cursorOn = true;
   _lastBlink = app.now();
+  if (e.code == KeyCode::Char && e.ch == ' ' && (e.mods & MOD_CTRL)) {
+    _russian = !_russian;
+    _selecting = false;
+    return true;
+  }
   if (_picker.open()) {                          // the "@" suggestions take the arrows, Enter, Tab and Esc
     switch (e.code) {
       case KeyCode::Up: _picker.move(-1); return true;
@@ -199,10 +204,16 @@ bool ChatScreen::onKey(App& app, const KeyEvent& e) {
     case KeyCode::Char: {
       _selecting = false;
       size_t cap = _maxLen + 1;
-      if (e.mods & MOD_ALT) composeAccent(_draft, cap, e.ch);
-      else if (e.ch >= 0x20 && e.ch < 0x7F) {
-        char s[2] = {e.ch, 0};
-        utf8Append(_draft, cap, s);
+      if (e.mods & MOD_ALT) {
+        composeAccent(_draft, cap, e.ch);
+      } else {
+        const char* cyrillic = _russian ? cyrillicForKey(e.ch) : nullptr;
+        if (cyrillic) {
+          utf8Append(_draft, cap, cyrillic);
+        } else if (e.ch >= 0x20 && e.ch < 0x7F) {
+          char s[2] = {e.ch, 0};
+          utf8Append(_draft, cap, s);
+        }
       }
       draftChanged(app);
       return true;
