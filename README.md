@@ -287,7 +287,7 @@ server whose terms allow offline use. Note that the public OpenStreetMap tile se
 
 **Ready-made map packs** (OpenStreetMap, free): North America, Europe, Asia and Oceania overviews, the largest US
 states, the capitals and large cities of Europe, and large cities of Asia and Oceania, one zip each:
-**[download them here](https://drive.google.com/)**. Unzip one or more at the root of the microSD card: they all go into
+**[download them here (comming soon)](...pip install git-filter-repo)**. Unzip one or more at the root of the microSD card: they all go into
 the same `tiles` folder and the Cardputer uses them together (an overview, plus the cities you go to). Map data
 © OpenStreetMap contributors.
 
