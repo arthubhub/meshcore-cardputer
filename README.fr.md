@@ -3,6 +3,13 @@
 [![English](https://img.shields.io/badge/lang-English-lightgrey.svg)](README.md)
 [![Français](https://img.shields.io/badge/lang-Fran%C3%A7ais-blue.svg)](README.fr.md)
 
+[![CI](https://github.com/arthubhub/meshcore-cardputer/actions/workflows/cardputer.yml/badge.svg)](https://github.com/arthubhub/meshcore-cardputer/actions/workflows/cardputer.yml)
+[![Release](https://img.shields.io/github/v/release/arthubhub/meshcore-cardputer?include_prereleases&label=release)](https://github.com/arthubhub/meshcore-cardputer/releases)
+[![MeshCore](https://img.shields.io/badge/MeshCore-companion--v1.18.0-00bef0.svg)](https://github.com/meshcore-dev/MeshCore)
+[![M5Stack Cardputer ADV](https://img.shields.io/badge/M5Stack-Cardputer%20ADV%20%2B%20Cap%20LoRa--1262-ff6a00.svg)](https://docs.m5stack.com/)
+
+<p align="center"><img src="docs/images/cardputer_adv_photo.jpg" alt="Un Cardputer ADV avec le Cap LoRa-1262, qui affiche la carte hors ligne de Nantes" width="640"></p>
+
 Un firmware [MeshCore](https://github.com/meshcore-dev/MeshCore) autonome pour le M5Stack Cardputer ADV
 équipé du Cap LoRa-1262. Votre Cardputer devient une messagerie maillée à part entière : vous écrivez et
 lisez vos messages sur son propre clavier et son écran, vous consultez votre position grâce au GPS
@@ -19,11 +26,17 @@ il s'agit d'un seul et même nœud.
 L'interface est en anglais par défaut ; le français se choisit en un réglage
 (*Settings → Language / Langue*).
 
+<p align="center"><img src="docs/images/gallery_fr.png" alt="Neuf écrans du firmware, chacun dans un autre thème" width="100%"></p>
+
+<p align="center"><sub>Captures du simulateur PC (<code>make -C app/sim readme-images</code>), qui exécute le même code d'interface que l'appareil. La carte utilise des tuiles de test synthétiques.</sub></p>
+
 **Premier démarrage.** Un Cardputer neuf demande sa langue, trouve où il est grâce au GPS (ou te laisse choisir ta
 zone dans une liste) et propose le réglage radio légal, le fuseau horaire et l'heure d'été de cet endroit ; tu les
 vérifies et les changes, tu tapes ton nom, et tu peux suivre une visite des touches de deux minutes. Les deux
 reviennent par *Réglages → Configuration de départ* et *Réglages → Visite des touches*. Demande aux gens autour de toi
 quel réglage radio ils utilisent : la proposition n'est qu'un point de départ.
+
+<p align="center"><img src="docs/images/firststart_fr.png" alt="Configuration de départ et visite des touches" width="760"></p>
 
 **Se déplacer.** L'écran d'accueil est un tableau de bord suivi d'une page par partie du Cardputer (messages,
 contacts, GPS, carte, routeurs proches, journal radio, réglages) : **,** et **/** passent d'une page à l'autre,
@@ -34,6 +47,8 @@ directement, comme avant.
 émetteurs des 20 dernières minutes, reliés saut par saut, du vert (peu utilisé) au rouge (chargé). Il commence vide et
 se vide à nouveau quand le réseau se tait. **V** passe d'une carte (les nœuds à leur position, si elle est connue) à un
 flux des émetteurs, à gauche, jusqu'à vous, à droite ; **,** **/** choisissent un nœud pour voir combien il a relayé.
+
+<p align="center"><img src="docs/images/tracer_fr.png" alt="Traceur radio en direct" width="420"></p>
 
 **Taguer quelqu'un.** Dans une conversation, tapez **@** : la liste de vos contacts et des personnes qui ont écrit
 récemment apparaît et se réduit à chaque lettre ; **Entrée** tague le nom en surbrillance. Un message qui vous tague
@@ -52,6 +67,8 @@ seulement, préserve la vision de nuit) et Ambre. Vous pouvez ajouter les vôtre
 un dossier `themes` de la carte microSD ([docs/themes](docs/themes/README.md) explique le format, en anglais, avec deux
 exemples).
 
+<p align="center"><img src="docs/images/themes_fr.png" alt="L'écran d'accueil dans chaque thème" width="100%"></p>
+
 **Pratique en conversation.** Sous vos messages de canal, *envoyé · 3 rel.* indique combien de routeurs ont été
 entendus le relayer (sans trafic radio en plus). Pendant la saisie, la droite de la ligne montre le temps d'émission du
 message. **Tab** raccourcit un long message (demain → dem1). Les commandes commencent par **/** : `/me salue`,
@@ -69,6 +86,8 @@ marche. `/expire 24h` efface les messages d'une conversation de ce Cardputer au 
 `7d` ; `/expire off` les garde à nouveau) ; le titre affiche alors *(24h)*. Ils ne sont effacés qu'ici, pas sur
 l'appareil de l'autre personne.
 
+<p align="center"><img src="docs/images/chat_fr.png" alt="Réactions et point de rendez-vous dans un canal" width="420"></p>
+
 **Heure, soleil et lieu.** L'horloge passe seule à l'heure d'été (*Réglages → Heure d'été* : Europe, Amérique du
 Nord ou non ; le fuseau horaire est votre heure d'hiver). L'écran GPS (en descendant) donne le lever et le coucher du
 soleil du jour, et l'écart entre le nord d'une boussole magnétique et le vrai nord. *Réglages → Précision* arrondit
@@ -81,21 +100,69 @@ environ 5 km de côté ; `/geo 4` pour environ 30 km, `/geo 6` pour environ 1 km
 avec l'application du téléphone, peut le rejoindre. *Réglages → Partage auto* envoie votre position toutes les 15,
 30 ou 60 minutes quand vous bougez (jamais à l'arrêt). Dans le détail d'un message, **M** le joue en morse.
 
+**La batterie et la position d'un contact.** Sur la fiche d'un contact, **T** demande sa télémétrie, comme
+l'application du téléphone : batterie, température de la puce, position et capteurs reviennent en quelques secondes
+(ou *sans réponse* : hors de portée, ou il ne partage rien). La vôtre reste privée tant que vous ne choisissez pas :
+*Réglages → Télémétrie pour* ne répond à personne (par défaut), à vos favoris ou à tous, avec votre batterie et votre
+température, et votre position seulement si *Partager position* est activé (arrondie comme vos annonces).
+
+**Trace du trajet.** **R** sur la fiche d'un contact envoie une trace à travers les relais de son trajet, aller et
+retour, comme le *trace path* de l'application : chaque lien s'affiche avec son signal (SNR), du vert au rouge, et le
+maillon faible d'un trajet se voit tout de suite.
+
+**Des QR codes pour l'application.** Dans *Contacts*, **Q** affiche votre contact en QR code : dans l'application
+MeshCore, *Ajouter un contact → Scanner un QR code*. Dans *Messages*, **Q** sur un canal l'affiche en QR code (avec sa
+clé en texte, à recopier à la main), ou sur une conversation le code du contact. Qui scanne le code d'un canal privé
+peut le lire.
+
+**Trouver un contact.** Dans *Contacts*, **S** puis quelques lettres : n'importe quelle partie du nom, sans tenir
+compte des majuscules ni des accents (*seb* trouve *Sébastien*). Dans *Écrire à…* (nouveau message), tapez
+directement. **`** affiche de nouveau tout le monde.
+
+**S'occuper d'un relais.** **L** sur un relais (*Relais proches*, ou la fiche d'un relais ou d'un salon) demande son mot
+de passe (admin ou invité, tapé là et jamais gardé), puis affiche sa batterie, depuis quand il tourne, ses paquets,
+son temps d'émission et le bruit ; **N** liste les relais qu'il entend avec leur signal, **C** le met à votre heure,
+**A** lui fait envoyer une annonce, **R** deux fois le redémarre.
+
+**Sécurité** (page *Sécurité*, ou **O**). **SOS** : **Entrée** deux fois envoie votre position exacte à vos favoris
+(et à un canal si vous en choisissez un), à nouveau toutes les quelques minutes jusqu'à l'arrêt, même après un
+redémarrage ; **SOS** reste affiché en rouge en haut. Un SOS reçu de n'importe qui déclenche une alarme, même en mode
+silencieux. **Veille après** 1 à 24 heures : si aucune touche n'a été pressée depuis, le Cardputer demande *Tout va
+bien ?* pendant cinq minutes, puis prévient vos favoris de sa dernière position. Un message privé resté sans réponse
+**attend** désormais (*en attente*) et repart tout seul dès que son contact est entendu. *Sauvegarder sur SD* demande
+une phrase secrète : avec, la sauvegarde (votre clé privée) est chiffrée (AES-256-GCM) ; sans, elle reste en clair
+comme avant.
+
+**Batterie et mouvement.** *Réglages → Système* indique l'autonomie restante, estimée d'après la baisse de la batterie
+sur la dernière heure (*mesure en cours...* le premier quart d'heure, *en charge* sur secteur). *Économie batterie*
+règle d'un coup l'écran à 15 s, une luminosité faible et pas de partage automatique, et remet vos réglages quand on
+l'enlève. *Mouvement* (dernière ligne des réglages) : soulever ou secouer le Cardputer allume l'écran ; posé à
+l'envers, il reste muet et éteint (un SOS sonne quand même).
+
+**Traces et exports.** Sur l'écran GPS, **T** enregistre votre trace sur la carte microSD
+(`/tracks/<date>-<heure>.gpx`, un point tous les 10 m, *TRK* en haut de l'écran) ; le fichier s'ouvre dans toute appli
+de cartes, même si la batterie lâche en route, et le parcours s'affiche sur la carte du Cardputer. *Réglages → Exporter sur SD* écrit vos contacts en tableau
+(`/export/contacts.csv`) et chaque conversation en fichier texte (`/export/messages/`). Ces fichiers ne sont pas
+chiffrés : gardez la carte pour vous.
+
+**Test de portée et chercheur de signal.** Dans *Relais proches*, **G** sur un relais lance un test de portée :
+toutes les 10, 30 ou 60 s, une sonde dit comment il vous entend et comment vous l'entendez, avec votre position et la
+distance, dans un fichier CSV de la carte (`/rangetest/`), et un point sur la carte là où chaque sonde est partie (une
+croix si perdue) ; éloignez-vous et voyez où la liaison faiblit. **G** sur la fiche d'une personne fait de même avec
+elle (elle doit vous autoriser sa télémétrie). **F** ouvre
+le chercheur de signal : le signal de chaque paquet de ce relais en jauge avec son maximum, la dernière minute en
+barres, et un bip qui accélère à mesure que vous approchez ; **P** le fait répondre.
+
 **De l'aide partout.** **Fn+H** sur n'importe quel écran liste ses touches. Sur la carte du trajet d'un message,
 seuls les points du trajet sont dessinés, chacun avec son nom : le trajet reste lisible sur un réseau chargé. Quand la
 batterie est vide, le Cardputer enregistre tout et se met en veille avant de risquer de perdre des données ; le
 recharger, puis appuyer sur le bouton latéral.
 
+<p align="center"><img src="docs/images/route_fr.png" alt="Le trajet d'un message sur la carte" width="420"></p>
+
 Le **mode silencieux** (*Réglages → Mode silencieux*) garde le Cardputer allumé sans rallumer l'écran : *pour moi*
 ne le rallume que pour les messages privés et ceux qui vous taguent, *oui* ne le rallume jamais et ne sonne plus. Les
 messages arrivent quand même et sont comptés ; une cloche dans la barre du haut indique le mode.
-
-<table>
-<tr><td align="center" width="33%"><img src="docs/images/readme_fr_home.png" alt="Accueil : derniers messages et voisins" width="100%"><br><sub>Accueil : derniers messages et voisins</sub></td><td align="center" width="33%"><img src="docs/images/readme_fr_chat.png" alt="Conversation avec accusés de réception" width="100%"><br><sub>Conversation avec accusés de réception</sub></td><td align="center" width="33%"><img src="docs/images/readme_fr_gps.png" alt="État du GPS" width="100%"><br><sub>État du GPS</sub></td></tr>
-<tr><td align="center" width="33%"><img src="docs/images/readme_fr_compass.png" alt="Boussole pointant vers un contact" width="100%"><br><sub>Boussole pointant vers un contact</sub></td><td align="center" width="33%"><img src="docs/images/readme_fr_map.png" alt="Carte hors ligne avec les contacts" width="100%"><br><sub>Carte hors ligne avec les contacts</sub></td><td align="center" width="33%"><img src="docs/images/readme_fr_settings.png" alt="Réglages, avec le choix de la langue" width="100%"><br><sub>Réglages, avec le choix de la langue</sub></td></tr>
-</table>
-
-<sub>Captures du simulateur PC (`make -C app/sim readme-images`), qui exécute le même code d'interface que l'appareil. La carte utilise des tuiles de test synthétiques.</sub>
 
 ## Ce qu'il vous faut
 
@@ -154,6 +221,9 @@ Le journal série est pensé pour faciliter le diagnostic sur le terrain : le jo
 réaffiché dès qu'un moniteur se connecte, une ligne d'état résume la situation toutes les dix secondes,
 et le firmware autonome propose une petite console. Tapez `help` pour lister ses commandes (événements
 bruts du clavier, trames GPS brutes, scan du bus I2C, etc.).
+Après un plantage ou un redémarrage forcé par le chien de garde, les dernières lignes du journal survivent :
+le démarrage suivant les affiche, indique « Redémarré après un problème » à l'écran et range le rapport dans
+`/crash/` sur la carte SD (console `crash`).
 
 Si vous avez oublié `--recursive`, lancez `git submodule update --init` avant de compiler.
 
@@ -176,6 +246,14 @@ directement, une fois en faisant passer chaque appui par le contrôleur de clavi
 des nœuds et un routeur sur une radio simulée : paquets avec une région, identifiants de 1 à 3 octets, messages
 qui trouvent leur route. Il a besoin des bibliothèques installées par PlatformIO
 (`pio pkg install -e cardputer_adv_standalone`).
+
+`make -C app/sim asan` rejoue les tests unitaires, les tests réseau et toutes les sessions avec AddressSanitizer
+et UndefinedBehaviorSanitizer, et les tests soumettent chaque analyseur à des milliers d'entrées aléatoires ou
+abîmées (trames GPS, commandes de discussion, fichiers de packs de cartes, paquets reçus, coupures de courant en
+pleine écriture).
+Sur un vrai Cardputer, `python3 tools/soak.py --minutes 30` tape des touches au hasard par USB pendant une
+demi-heure en surveillant redémarrages et mémoire ; une protection garde la radio muette et vos réglages et
+contacts intacts pendant ce temps.
 
 La radio, le codec audio et la batterie ne sont pas émulés : il faut toujours un véritable appareil pour
 les valider.
@@ -231,6 +309,12 @@ Les cartes sont stockées sur la microSD sous forme de tuiles brutes que le Card
 décodage. Le convertisseur de `tools/tiles/` les fabrique à partir d'un fichier MBTiles (exporté depuis
 QGIS, par exemple) ou d'un serveur de tuiles dont les conditions autorisent l'usage hors ligne, ce qui
 n'est pas le cas des serveurs publics d'OpenStreetMap. Voir [`tools/tiles/README.md`](tools/tiles/README.md).
+
+**Packs de cartes prêts à l'emploi** (OpenStreetMap, gratuits) : vues d'ensemble de l'Amérique du Nord, de l'Europe, de
+l'Asie et de l'Océanie, les plus grands États américains, les capitales et grandes villes d'Europe, et de grandes villes
+d'Asie et d'Océanie, un zip chacun : **[à télécharger ici](https://drive.google.com/)**. Dézipper un ou plusieurs packs
+à la racine de la carte microSD : ils vont tous dans le même dossier `tiles` et le Cardputer les utilise ensemble (une
+vue d'ensemble, plus les villes où l'on va). Données cartographiques © les contributeurs d'OpenStreetMap.
 
 ## Feuille de route
 

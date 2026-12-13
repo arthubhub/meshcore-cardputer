@@ -199,3 +199,20 @@ int wrapText(lgfx::LovyanGFX& g, const char* text, int width, TextLine* lines, i
   }
   return count;
 }
+
+int drawWrapped(lgfx::LovyanGFX& g, const char* text, int x, int y, int width, uint16_t color, int maxLines) {
+  if (!text || maxLines <= 0) return 0;
+  g.setFont(&fontText);
+  g.setTextColor(color);
+  g.setTextDatum(lgfx::top_left);
+  TextLine tl[6];
+  const int n = wrapText(g, text, width, tl, maxLines < 6 ? maxLines : 6);
+  for (int i = 0; i < n; i++) {
+    char buf[96];
+    const size_t len = tl[i].len < sizeof(buf) - 1 ? tl[i].len : sizeof(buf) - 1;
+    memcpy(buf, text + tl[i].start, len);
+    buf[len] = 0;
+    g.drawString(buf, x, y + i * theme::LINE_H);
+  }
+  return n;
+}

@@ -1,0 +1,13 @@
+{
+  "name": "cardputer-tiles",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Raster map tiles for the Cardputer from OpenStreetMap data (Protomaps basemap), see tools/tiles/README.md",
+  "license": "MIT",
+  "dependencies": {
+    "@maplibre/maplibre-gl-native": "6.4.1",
+    "@protomaps/basemaps": "5.7.2",
+    "pmtiles": "4.5.0"
+  }
+}

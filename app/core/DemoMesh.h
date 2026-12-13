@@ -4,6 +4,10 @@
 #include "drivers/EchoTracker.h"
 #include "drivers/ConversationTimers.h"
 #include "drivers/QuickReplies.h"
+#include "drivers/Telemetry.h"
+#include "drivers/TraceRoute.h"
+#include "drivers/RepeaterAdmin.h"
+#include "drivers/ReachQueue.h"
 // Fake MeshCore network, portable (std C++ only). Used by:
 //  - the PC simulator, driven step by step by the scenarios (deterministic, bot off);
 //  - the Cardputer demo firmware (no LoRa Cap needed): the bot makes characters talk.
@@ -32,6 +36,9 @@ public:
   void clearNearby();
   // A packet heard on the air, for the packet log: payload type name, as in PacketLog::typeName ("ADV", "TXT"...).
   void hearPacket(const std::string& type, const std::string& from, int hops, float snr, const std::string& region);
+  // Telemetry: a contact that never answers (its default answer: battery, temperature, position if known)
+  void setTelemetrySilent(const std::string& name, bool silent);
+  int waitingCount() const { return _reach.count(); }
   void addAirtime(uint32_t ms);   // transmit time, as if the radio had sent that long
   void reboot();              // flush + reload the message store from the files
   void tick();                // advances the fake network (ACKs, retries, demo bot)
@@ -68,6 +75,20 @@ public:
   int neighbours(NeighbourInfo* out, int max) override;
   RadioStats radioStats() override;
   bool startDiscovery() override;
+  bool requestTelemetry(const ConvKey& key) override;
+  const telemetry::Request* telemetryRequest() const override { return &_telemetry; }
+  bool startTrace(const ConvKey& key) override;
+  bool probeRepeater(const ConvKey& node) override;
+  bool probeLost = false;   // scenario hook: the probes get no answer
+  bool selfPublicKey(uint8_t* out32) override;
+  bool adminLogin(const ConvKey& node, const char* password) override;
+  bool adminAsk(uint8_t what) override;
+  bool adminCommand(const char* cli) override;
+  const repadmin::Session* adminSession() const override { return &_admin; }
+  int demoReboots = 0, demoAdverts = 0;   // what the fake repeater was told to do (scenarios)
+  bool channelSecret(const ConvKey& key, char* name, size_t n, uint8_t* secret16) override;
+  const traceroute::Request* traceRequest() const override { return &_trace; }
+  void setTraceSnr(float worst) { _traceWorst = worst; }   // scenario hook: the SNR of the weakest link
   const NodeDiscovery& discovery() const override { return _discovery; }
   const PacketLog& packetLog() const override { return _packets; }
   TrafficTracer& tracer() override { return _tracer; }
@@ -123,6 +144,19 @@ private:
   PacketLog _packets;
   TrafficTracer _tracer;               // fed by _packets (its observer)
   EchoTracker _echoes;                 // fed by _packets: echo receipts (RADIO-13)
+  telemetry::Request _telemetry;
+  traceroute::Request _trace;
+  repadmin::Session _admin;
+  ReachQueue _reach;           // MESSAGING-17: messages waiting for their contact
+  void reachHeard(const ConvKey& k);
+  struct AdminReply { uint32_t at = 0; int kind = 0; std::vector<uint8_t> data; std::string text; };   // 1 login 2 response 3 text
+  AdminReply _adminReply;
+  uint32_t _traceAnswerAt = 0;
+  traceroute::Result _traceAnswer;
+  float _traceWorst = -4.0f;
+  bool _traceDrop = false;
+  uint32_t _telemetryAnswerAt = 0;   // 0: no answer coming
+  std::vector<std::string> _telemetrySilent;
   ConversationTimers _timers;          // disappearing messages (MESSAGING-20), swept by the loop
   QuickReplies _quick;                 // MESSAGING-3
   DistanceRecords _records;            // RADIO-18

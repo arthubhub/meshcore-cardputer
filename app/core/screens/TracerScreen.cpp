@@ -341,7 +341,7 @@ void TracerScreen::draw(App& app, lgfx::LovyanGFX& g) {
     g.drawFastVLine(bx, ky + 2, 5, DIM);
     g.drawFastVLine(bx + 29, ky + 2, 5, DIM);
   } else if (!map) {
-    g.drawString(tr("<- hops to me", "<- sauts vers moi"), SCREEN_W - MARGIN, ky);
+    g.drawString(tr("<- hops to me", "<- sauts"), SCREEN_W - MARGIN, ky);
   }
   g.setTextDatum(lgfx::top_left);
 }

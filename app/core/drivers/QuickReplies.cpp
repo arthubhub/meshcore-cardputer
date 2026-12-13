@@ -2,6 +2,7 @@
 #include "../Geo.h"
 #include "../I18n.h"
 #include "../hal/Storage.h"
+#include "SoakGuard.h"
 #include "GeoText.h"
 #include <stdio.h>
 #include <string.h>
@@ -48,6 +49,7 @@ bool QuickReplies::save() {
 }
 
 bool QuickReplies::add(const char* text) {
+  if (soak::refuse("quick reply add")) return false;
   while (*text == ' ') text++;
   if (!*text || _n >= MAX_USER) return false;
   snprintf(_user[_n], sizeof(_user[_n]), "%s", text);
@@ -56,6 +58,7 @@ bool QuickReplies::add(const char* text) {
 }
 
 bool QuickReplies::removeUser(int k) {
+  if (soak::refuse("quick reply remove")) return false;
   if (k < 0 || k >= _n) return false;
   for (int i = k; i + 1 < _n; i++) memcpy(_user[i], _user[i + 1], sizeof(_user[i]));
   _n--;

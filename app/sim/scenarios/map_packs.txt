@@ -1,0 +1,44 @@
+# Map packs (downloadable, several unzipped into the same /tiles): a region at zoom 9-12 and a city at 13-15, no
+# info.txt. The zoom levels come from the folders; a tile missing at a zoom (outside the city) is taken from the
+# region, enlarged.
+name Raphael
+time 1793541600
+pos 43.6116 1.3346
+gps fix 9
+tiles build/mappacks
+key k
+wait 300
+expect-screen Map
+expect-zoom 12
+expect-map-missing 0
+shot mp1_region_z12
+
+# Into the city: its own zoom 15 tiles
+key =*3
+wait 300
+expect-zoom 15
+expect-map-missing 0
+shot mp2_city_z15
+
+# Panning out of the city at zoom 14: the region's zoom 12 tiles, enlarged x4, fill the screen
+key -
+key /*8
+wait 300
+expect-zoom 14
+expect-map-missing 0
+shot mp3_outside_city_z14
+
+# At zoom 15, three levels above the region: no x8 blocks, the map says it is outside
+key =
+wait 300
+expect-zoom 15
+expect-map-missing 2
+shot mp4_outside_city_z15
+
+# Back on me, zoomed out to the region's widest level
+key 0
+key -*6
+wait 300
+expect-zoom 9
+expect-map-missing 0
+shot mp5_region_z9

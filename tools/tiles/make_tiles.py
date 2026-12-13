@@ -6,6 +6,8 @@ Cardputer reads row by row straight from the SD card, without decoding:
 
     <out>/tiles/<z>/<x>/<y>.bin     131072 bytes each
     <out>/tiles/info.txt            "lat lon zmin zmax" (default view)
+    <out>/tiles/packs/<NAME>.txt    the same, with --pack NAME, instead of info.txt: several packs can then be
+                                    unzipped into the same /tiles of the SD card (the firmware reads them all)
 
 Copy the <out>/tiles folder to the root of the SD card (FAT32).
 
@@ -140,6 +142,7 @@ def main():
     ap.add_argument("--user-agent", default="cardputer-meshcore-tiles/1.0 (personal offline use)")
     ap.add_argument("--delay", type=float, default=0.5, help="seconds between downloads (default 0.5)")
     ap.add_argument("--max-tiles", type=int, default=5000, help="safety limit (default 5000)")
+    ap.add_argument("--pack", help="write tiles/packs/<PACK>.txt instead of tiles/info.txt (a pack among others)")
     a = ap.parse_args()
 
     if "-" in a.zooms:
@@ -193,8 +196,13 @@ def main():
         if done % 25 == 0:
             print(f"  {done}/{len(jobs)}")
     os.makedirs(base, exist_ok=True)
-    with open(os.path.join(base, "info.txt"), "w") as f:
-        f.write(f"{lat:.6f} {lon:.6f} {zmin} {zmax}\n")
+    if a.pack:
+        os.makedirs(os.path.join(base, "packs"), exist_ok=True)
+        with open(os.path.join(base, "packs", f"{a.pack}.txt"), "w") as f:
+            f.write(f"{lat:.6f} {lon:.6f} {zmin} {zmax}\n{a.pack}\n")
+    else:
+        with open(os.path.join(base, "info.txt"), "w") as f:
+            f.write(f"{lat:.6f} {lon:.6f} {zmin} {zmax}\n")
     if missing:
         print(f"warning: {missing} tiles of the zone are not in {a.mbtiles} (outside its area or zoom levels)")
     print(f"done: {done} written, {skipped} already there -> copy '{base}' to the SD card root")

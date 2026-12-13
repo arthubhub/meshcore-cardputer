@@ -169,7 +169,8 @@ void MapScreen::drawTiles(App& app, lgfx::LovyanGFX& g, double left, double top,
   _grid.begin(left, top, _view.z);
   TileBlit b;
   while (_grid.next(b)) {
-    if (!t || !_raster.draw(*t, b, rows)) {
+    // A tile missing at this zoom (outside a city pack, say) is taken from a less detailed pack, enlarged
+    if (!t || !_raster.drawWithFallback(*t, b, rows)) {
       missing++;
       const int y = CONTENT_Y + b.screenY;
       g.fillRect(b.screenX, y, b.w, b.h, GRID_BG);
@@ -220,6 +221,8 @@ void MapScreen::draw(App& app, lgfx::LovyanGFX& g) {
   int missing = 0;
   drawTiles(app, g, left, top, missing);
   MapCanvas canvas(app, g, MapProjection(_view.z, left, top, MAP_W, MAP_H), CONTENT_Y);
+  _trail.draw(canvas);      // MAP-1
+  _coverage.draw(canvas);   // RADIO-3
   if (!_overlay || !_overlay->hidesContacts()) _contacts.draw(canvas);   // a route stays readable on a busy mesh
   if (_overlay) _overlay->draw(canvas);
   _own.draw(canvas);
@@ -237,5 +240,6 @@ void MapScreen::draw(App& app, lgfx::LovyanGFX& g) {
     g.setTextColor(DIM);
     g.drawString(tr("outside the map", "hors zone"), 4, CONTENT_Y + 1);
   }
+  _missing = missing;
   _renderMs = app.now() - t0;
 }

@@ -163,12 +163,21 @@ int32_t MessageStore::append(const ConvKey& k, const char* name, const StoredMsg
   return (int32_t)seq;
 }
 
+// A record read from the flash is shown on screen: whatever the file holds (damaged, or written by something else), its
+// strings end inside their arrays. The route needs nothing: PathView never reads past the bytes it holds.
+void MessageStore::sanitize(StoredMsg& m) {
+  m.text[MSG_TEXT_MAX] = 0;
+  m.sender[sizeof(m.sender) - 1] = 0;
+}
+
 bool MessageStore::read(const ConvKey& k, uint32_t seq, StoredMsg& out) {
   const ConvMeta* c = find(k);
   if (!c || seq >= c->total || seq + MAX_MSGS < c->total) return false;   // unknown or overwritten
   char path[24];
   k.path(path, sizeof(path));
-  return _st->read(path, slotOffset(seq), &out, sizeof(out));
+  if (!_st->read(path, slotOffset(seq), &out, sizeof(out))) return false;
+  sanitize(out);
+  return true;
 }
 
 bool MessageStore::update(const ConvKey& k, uint32_t seq, const StoredMsg& m) {
@@ -235,14 +244,11 @@ int MessageStore::loadRecent(const ConvKey& k, StoredMsg* out, int max, int skip
     uint32_t slot = seq % MAX_MSGS;
     uint32_t chunk = n - done;
     if (slot + chunk > (uint32_t)MAX_MSGS) chunk = MAX_MSGS - slot;
-    if (!_st->read(path, slotOffset(seq), &out[done], chunk * sizeof(StoredMsg))) return done;
+    if (!_st->read(path, slotOffset(seq), &out[done], chunk * sizeof(StoredMsg))) break;
     done += chunk;
   }
-  for (uint32_t i = 0; i < n; i++) {
-    out[i].text[MSG_TEXT_MAX] = 0;
-    out[i].sender[sizeof(out[i].sender) - 1] = 0;
-  }
-  return n;
+  for (uint32_t i = 0; i < done; i++) sanitize(out[i]);   // also what was read before a failed read
+  return done;
 }
 
 void MessageStore::markRead(const ConvKey& k) {

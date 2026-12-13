@@ -1,5 +1,6 @@
 #include "ConversationTimers.h"
 #include "../hal/Storage.h"
+#include "SoakGuard.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +37,7 @@ uint32_t ConversationTimers::get(const ConvKey& k) const {
 }
 
 bool ConversationTimers::set(const ConvKey& k, uint32_t seconds) {
+  if (soak::refuse("conversation timer")) return false;
   if (seconds > MAX_SECONDS) seconds = MAX_SECONDS;
   for (int i = 0; i < _n; i++) {
     if (!(_e[i].key == k)) continue;

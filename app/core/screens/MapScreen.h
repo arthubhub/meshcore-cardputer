@@ -24,6 +24,7 @@ public:
   int zoom() const { return _view.z; }
   // Last render duration, for the logs / system screen.
   uint32_t lastRenderMs() const { return _renderMs; }
+  int lastMissingTiles() const { return _missing; }   // tiles left empty at the last drawing (after the fallback)
 
 private:
   struct View {
@@ -44,6 +45,8 @@ private:
   TileGrid _grid;
   TileRasterizer _raster;
   ContactsLayer _contacts;
+  TrackLayer _trail;
+  CoverageLayer _coverage;
   OwnPositionLayer _own;
   MapLayer* _overlay = nullptr;
   bool _frameOverlay = false;
@@ -55,4 +58,5 @@ private:
   double _lastOwnX = -1, _lastOwnY = -1;
   uint32_t _lastCheck = 0;
   uint32_t _renderMs = 0;
+  int _missing = 0;
 };

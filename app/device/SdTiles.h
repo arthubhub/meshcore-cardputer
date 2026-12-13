@@ -11,7 +11,9 @@
 #if CPADV_MAP
 class SdTiles : public TileSource {
 public:
-  bool begin();   // mounts the card and reads /tiles/info.txt; false without card or tiles
+  // Mounts the card and looks at /tiles: the zoom folders of every pack unzipped there, the first view from
+  // /tiles/info.txt or a pack description (/tiles/packs/*.txt). False without card or tiles.
+  bool begin();
   bool available() override { return _ok; }
   bool zoomRange(int& zmin, int& zmax) override { zmin = _zmin; zmax = _zmax; return _ok; }
   bool hint(double& lat, double& lon) override { lat = _lat; lon = _lon; return _ok; }

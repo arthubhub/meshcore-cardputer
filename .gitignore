@@ -18,4 +18,5 @@ compile_commands.json
 venv/
 platformio.local.ini
 app/sim/build/
+app/sim/build-asan/
 __pycache__/

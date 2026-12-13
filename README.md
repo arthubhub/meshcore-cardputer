@@ -3,6 +3,13 @@
 [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.md)
 [![Français](https://img.shields.io/badge/lang-Fran%C3%A7ais-lightgrey.svg)](README.fr.md)
 
+[![CI](https://github.com/arthubhub/meshcore-cardputer/actions/workflows/cardputer.yml/badge.svg)](https://github.com/arthubhub/meshcore-cardputer/actions/workflows/cardputer.yml)
+[![Release](https://img.shields.io/github/v/release/arthubhub/meshcore-cardputer?include_prereleases&label=release)](https://github.com/arthubhub/meshcore-cardputer/releases)
+[![MeshCore](https://img.shields.io/badge/MeshCore-companion--v1.18.0-00bef0.svg)](https://github.com/meshcore-dev/MeshCore)
+[![M5Stack Cardputer ADV](https://img.shields.io/badge/M5Stack-Cardputer%20ADV%20%2B%20Cap%20LoRa--1262-ff6a00.svg)](https://docs.m5stack.com/)
+
+<p align="center"><img src="docs/images/cardputer_adv_photo.jpg" alt="A Cardputer ADV with the Cap LoRa-1262, showing the offline map of Nantes" width="640"></p>
+
 A standalone [MeshCore](https://github.com/meshcore-dev/MeshCore) firmware for the M5Stack Cardputer ADV
 fitted with the Cap LoRa-1262. Your Cardputer becomes a self-contained mesh messenger: you type and read
 messages on its own keyboard and screen, check your position on the built-in GPS, find your contacts with
@@ -16,11 +23,17 @@ share the same radio identity, so the rest of the mesh sees a single node.
 
 The interface is in English by default; French is one setting away (*Settings → Language / Langue*).
 
+<p align="center"><img src="docs/images/gallery_en.png" alt="Nine screens of the firmware, each in another theme" width="100%"></p>
+
+<p align="center"><sub>Screenshots from the PC simulator (<code>make -C app/sim readme-images</code>), which runs the same interface code as the device. The map uses synthetic test tiles.</sub></p>
+
 **First start.** A new Cardputer asks for its language, finds where it is from the GPS (or lets you pick your area
 from a list), and suggests the legal radio preset, time zone and summer time for that place; you check and change
 them, type your name, and can take a two-minute tour of the keys. Both come back from *Settings → First-start setup*
 and *Settings → Tour of the keys*. Ask the people around you which radio preset they use: the suggestion is only a
 starting point.
+
+<p align="center"><img src="docs/images/firststart_en.png" alt="First-start setup and the tour of the keys" width="760"></p>
 
 **Getting around.** The home screen is a dashboard followed by one page per part of the Cardputer (messages, contacts,
 GPS, map, nearby repeaters, packet log, settings): **,** and **/** slide from page to page, **Enter** opens, and **.**
@@ -30,6 +43,8 @@ lists them all. The letters shown on each page (M, C, G, K, N, P, S) open their 
 last 20 minutes, linked hop by hop, from green (little used) to red (busy). It starts blank and empties again on a quiet
 mesh. **V** switches between a map (nodes at their position, when known) and a flow from the senders on the left to you
 on the right; **,** **/** select a node to see how much it relayed.
+
+<p align="center"><img src="docs/images/tracer_en.png" alt="Live packet tracer" width="420"></p>
 
 **Tagging people.** In a conversation, type **@**: a list of your contacts and of the people who wrote recently
 appears and narrows as you type; press **Enter** to tag the highlighted name. A message that tags you stands out in
@@ -45,6 +60,8 @@ the screen warns when a custom frequency is outside that band (the range will be
 **Themes.** *Settings → Theme* switches between Dark (the default), Light (for sunlight), High contrast, Night (red
 only, keeps your night vision) and Amber. You can add your own: a small text file of colours in a `themes` folder on
 the microSD card ([docs/themes](docs/themes/README.md) explains the format and has two examples).
+
+<p align="center"><img src="docs/images/themes_en.png" alt="The home screen in every theme" width="100%"></p>
 
 **Handy in a conversation.** Under your channel messages, *sent · 3 rpt* tells how many repeaters were heard
 passing it on (no extra radio traffic). While you type, the right of the line shows how long the message will take on
@@ -62,6 +79,8 @@ open a meeting point (or any message with a position) to see how far it is, whic
 `/expire off` keeps them again); the title then shows *(24h)*. It only erases them here, not on the other person's
 device.
 
+<p align="center"><img src="docs/images/chat_en.png" alt="Reactions and a meeting point in a channel" width="420"></p>
+
 **Time, sun and place.** The clock follows summer time by itself (*Settings → Summer time*: Europe, North America or
 off; the time zone is your winter time). The GPS screen (scroll down) shows today's sunrise and sunset and how far a
 magnetic compass points from true north. *Settings → Precision* rounds every position you send (adverts, `/meet`,
@@ -73,20 +92,63 @@ banner celebrates a new distance record.
 *Settings → Auto share* sends your position every 15, 30 or 60 minutes while you move (never while you stay put).
 In a message's details, **M** plays it in Morse.
 
+**A contact's battery and position.** On a contact's sheet, **T** asks for its telemetry, as the phone app does: battery,
+chip temperature, position and sensors come back within seconds (or *no answer*: out of range, or it shares nothing).
+Your own stays private until you choose: *Settings → Telemetry to* answers nobody (the default), your favourites or
+everyone, with your battery and temperature, plus your position only when *Share location* is on (rounded like your
+adverts).
+
+**Trace route.** **R** on a contact's sheet sends a trace through the repeaters of its route and back, as the phone
+app's *trace path*: each link is listed with its signal (SNR), from green to red, so the weak hop of a route stands out.
+
+**QR codes for the phone app.** In *Contacts*, **Q** shows your contact as a QR code: in the MeshCore app, *Add contact →
+Scan QR code*. In *Messages*, **Q** on a channel shows it as a QR code (with its key in text, to type by hand), or on a
+conversation the contact's own code. Anyone who scans a private channel's code can read it.
+
+**Finding a contact.** In *Contacts*, **S** then a few letters: any part of the name, capitals and accents ignored
+(*seb* finds *Sébastien*). In *Write to…* (new message), just type. **`** shows everyone again.
+
+**Looking after a repeater.** **L** on a repeater (*Nearby repeaters*, or the sheet of a repeater or room) asks for its
+password (admin or guest, typed there and never kept), then shows its battery, how long it has been running, its
+packets, its transmit time and noise; **N** lists the repeaters it hears with their signal, **C** sets its clock to
+yours, **A** makes it advertise, **R** twice restarts it.
+
+**Safety** (page *Safety*, or **O**). **SOS**: **Enter** twice sends your exact position to your favourites (and a
+channel if you pick one), again every few minutes until you stop it, even after a restart; **SOS** stays red in the
+top bar. An SOS received from anyone sets off an alarm, even in silent mode. **Check-in after** 1 to 24 hours: when no
+key has been pressed for that long, the Cardputer asks *Are you OK?* for five minutes, then tells your favourites where
+it last was. A private message that gets no answer now **waits** (*waits for them*) and goes again by itself as soon as
+its contact is heard. *Back up to SD* asks for a passphrase: with one, the backup (your private key) is encrypted
+(AES-256-GCM); without, it stays plain as before.
+
+**Battery and motion.** *Settings → System* shows the time left, estimated from how fast the battery went down over
+the last hour (*measuring...* during the first quarter of an hour, *charging* when plugged in). *Battery saver* sets a
+15 s screen, low brightness and no automatic sharing in one go, and puts your settings back when turned off.
+*Motion* (the last row of the settings): pick the Cardputer up or shake it to light the screen; lay it face down and it
+stays quiet and dark (an SOS still sounds).
+
+**Tracks and exports.** On the GPS screen, **T** records your track to the microSD card (`/tracks/<date>-<time>.gpx`,
+a point every 10 m, *TRK* in the top bar); the file opens in any map app, even if the battery dies on the way, and the
+walk is drawn on the Cardputer's own map.
+*Settings → Export to SD* writes your contacts as a spreadsheet (`/export/contacts.csv`) and each conversation as a
+text file (`/export/messages/`). These files are not encrypted: keep the card to yourself.
+
+**Range test and signal finder.** In *Nearby repeaters*, **G** on a repeater starts a range test: every 10, 30 or
+60 s a probe tells how well it hears you and how well you hear it, with your position and the distance, in a CSV file
+on the card (`/rangetest/`), and a dot on the map where each probe went (a cross when lost); walk away and see where the
+link fades. **G** on a person's contact sheet does the same with that person (it must allow you its telemetry). **F** opens the signal finder: the signal of each
+packet from that repeater as a gauge with its peak, the last minute as bars, and a beep that speeds up as you get
+closer; **P** makes it answer.
+
 **Help everywhere.** **Fn+H** on any screen lists its keys. On a message's route map, only the points of the route are
 drawn, each with its name, so the route stays readable on a busy mesh. When the battery is empty, the Cardputer saves
 everything and goes to sleep before it can lose data; charge it, then press the side button.
 
+<p align="center"><img src="docs/images/route_en.png" alt="The route of a message on the map" width="420"></p>
+
 **Silent mode** (*Settings → Silent mode*) keeps the Cardputer running without lighting up its screen: *for me only*
 wakes it just for private messages and messages that tag you, *on* never wakes it nor beeps. Messages still arrive and
 are counted; a bell in the top bar shows the mode.
-
-<table>
-<tr><td align="center" width="33%"><img src="docs/images/readme_en_home.png" alt="Home: latest messages and neighbours" width="100%"><br><sub>Home: latest messages and neighbours</sub></td><td align="center" width="33%"><img src="docs/images/readme_en_chat.png" alt="Chat with delivery receipts" width="100%"><br><sub>Chat with delivery receipts</sub></td><td align="center" width="33%"><img src="docs/images/readme_en_gps.png" alt="GPS status" width="100%"><br><sub>GPS status</sub></td></tr>
-<tr><td align="center" width="33%"><img src="docs/images/readme_en_compass.png" alt="Compass pointing to a contact" width="100%"><br><sub>Compass pointing to a contact</sub></td><td align="center" width="33%"><img src="docs/images/readme_en_map.png" alt="Offline map with contacts" width="100%"><br><sub>Offline map with contacts</sub></td><td align="center" width="33%"><img src="docs/images/readme_en_settings.png" alt="Settings, with the language switch" width="100%"><br><sub>Settings, with the language switch</sub></td></tr>
-</table>
-
-<sub>Screenshots from the PC simulator (`make -C app/sim readme-images`), which runs the same interface code as the device. The map uses synthetic test tiles.</sub>
 
 ## What you need
 
@@ -144,6 +206,8 @@ pio device monitor -b 115200
 The log is designed to make field debugging painless: the boot log is replayed as soon as a monitor
 connects, a one-line status report is printed every ten seconds, and the standalone firmware has a small
 console — type `help` to list its commands (raw keyboard events, raw GPS sentences, I2C scan, and so on).
+After a crash or a watchdog reset, the last log lines survive the restart: the next boot prints them, says
+"Restarted after a problem" on screen and saves the report in `/crash/` on the SD card (console `crash`).
 
 If you forgot `--recursive`, run `git submodule update --init` before building.
 
@@ -164,6 +228,12 @@ injected directly, once with every key press going through the emulated keyboard
 `make -C app/sim wire` compiles MeshCore's real network code on the PC, unchanged, and makes nodes and a repeater
 talk over a simulated radio: packets with a region, IDs of 1 to 3 bytes, messages finding their route. It needs the
 libraries PlatformIO installs (`pio pkg install -e cardputer_adv_standalone`).
+
+`make -C app/sim asan` runs the unit tests, the network tests and every session again with AddressSanitizer and
+UndefinedBehaviorSanitizer, and the tests feed every parser thousands of random and damaged inputs (GPS sentences,
+chat commands, map pack files, packets from the air, power cuts in the middle of a write).
+On a real Cardputer, `python3 tools/soak.py --minutes 30` types random keys over USB for half an hour while it
+watches restarts and memory; a guard keeps the radio silent and your settings and contacts unchanged meanwhile.
 
 The radio, the audio codec and the battery are not emulated; those still need a real device.
 
@@ -214,6 +284,12 @@ Maps are stored on the microSD card as raw tiles the Cardputer can draw without 
 in `tools/tiles/` builds them from an MBTiles file (for instance one exported from QGIS) or from a tile
 server whose terms allow offline use. Note that the public OpenStreetMap tile servers do not. See
 [`tools/tiles/README.md`](tools/tiles/README.md).
+
+**Ready-made map packs** (OpenStreetMap, free): North America, Europe, Asia and Oceania overviews, the largest US
+states, the capitals and large cities of Europe, and large cities of Asia and Oceania, one zip each:
+**[download them here](https://drive.google.com/)**. Unzip one or more at the root of the microSD card: they all go into
+the same `tiles` folder and the Cardputer uses them together (an overview, plus the cities you go to). Map data
+© OpenStreetMap contributors.
 
 ## Roadmap
 

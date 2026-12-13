@@ -1,0 +1,63 @@
+# Contact search (MESSAGING-14, batch B4): S in Contacts, then type; case and accents ignored, any part of the name.
+# In the "Write to..." picker, typing searches at once. ; . still move, ` stops the search.
+name Cardputer
+time 1793541600
+contact Sébastien 1
+contact Gaëlle 2
+contact Bob 1
+contact Élodie 0
+contact Robert 3
+contact Gaston 1
+
+key c
+expect-screen Contacts (6)
+key s
+expect-screen Search: _ (6)
+type seb
+expect-screen Search: seb_ (1)
+shot s1_search_seb
+key enter
+expect-screen Contact
+key `
+expect-screen Search: seb_ (1)
+# any part of the name: "ob" finds Bob and Robert; "elo" finds Élodie
+key bksp
+key bksp
+key bksp
+type OB
+expect-screen Search: OB_ (2)
+key .
+shot s2_search_ob
+key bksp
+key bksp
+type elo
+expect-screen Search: elo_ (1)
+# nobody
+type x
+expect-screen Search: elox_ (0)
+shot s3_nobody
+# ` stops the search: everyone again, letters are shortcuts again
+key `
+expect-screen Contacts (6)
+key `
+
+# --- "Write to...": typing searches at once
+key m
+key n
+expect-screen Write to... (6)
+type ga
+expect-screen Search: ga_ (2)
+shot s4_write_to_ga
+key .
+key enter
+expect-screen Gaston
+key fn+`
+key `
+
+# --- French
+lang fr
+key c
+key s
+type ELO
+expect-screen Cherche : ELO_ (1)
+shot s5_search_fr

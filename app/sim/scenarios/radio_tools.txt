@@ -1,0 +1,81 @@
+# Radio in the field (batch G): range test (RADIO-3) and signal finder (RADIO-1) on a repeater in direct range, from
+# Nearby repeaters (G and F). A probe is a TRACE through that repeater alone: both directions' SNR in one exchange.
+name Cardputer
+time 1793541600
+pos 47.21840 -1.55360
+contact Pic 0 repeater pos 47.23000 -1.54000
+contact Bob 2 fav pos 47.22500 -1.55000
+nearby Pic 6.5 -2.5
+
+key n
+wait 3000
+expect-nearby 1
+# --- Range test: every 10 s, a CSV line per probe on the SD card
+sd on
+key g
+expect-screen Range test
+shot g1_range_ready
+key ,
+key enter
+wait 1500
+expect-range 1 1
+pos 47.22000 -1.55200
+wait 10000
+expect-range 2 2
+shot g2_range_running
+expect-sd-file /rangetest/*_pic.csv time_utc,latitude,longitude,distance_m,answered,snr_up_db,snr_down_db
+expect-sd-file /rangetest/*_pic.csv ,47.218400,-1.553600,1649,1,
+expect-sd-file /rangetest/*_pic.csv ,1,
+# out of range: the probes go unanswered
+pos 47.22200 -1.55000
+probe-lost 1
+wait 20500
+expect-range 4 2
+expect-sd-file /rangetest/*_pic.csv ,0,,
+shot g3_range_lost
+probe-lost 0
+key enter
+key `
+# the probes on the map: dots where answered, crosses where lost
+key `
+key k
+key =
+shot g8_coverage_map
+key `
+key n
+
+# --- Signal finder: packets heard from it, and a probe
+key f
+expect-screen Signal finder
+shot g4_finder_waiting
+pkt ADV Pic 0 4.5
+pkt TXT Pic 0 5.0
+pkt ADV Bob 0 9.0
+wait 300
+expect-signal 2
+key p
+wait 1000
+expect-signal 3
+shot g5_finder
+key `
+lang fr
+key f
+shot g6_finder_fr
+key `
+key g
+shot g7_range_fr
+key `
+key `
+
+# --- With a person (G on its contact sheet): the probe is a telemetry request; how it heard us is not measured
+key c
+key s
+type bob
+key enter
+key g
+expect-screen Test de portée
+key enter
+wait 3500
+expect-range 1 1
+shot g9_range_person_fr
+expect-sd-file /rangetest/*_bob.csv ,1,,

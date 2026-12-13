@@ -1,6 +1,7 @@
 #include "SettingsScreens.h"
 #include "../drivers/AutoAdvert.h"
 #include "../drivers/PositionBlur.h"
+#include "../drivers/Telemetry.h"
 #include "../drivers/TimeZone.h"
 #include "../drivers/NotifyPolicy.h"
 #include "PacketsScreen.h"
@@ -21,6 +22,7 @@ void TextInputScreen::setup(const char* title, const char* initial, size_t maxBy
   _done = done;
   _ctx = ctx;
   _cursorOn = true;
+  _masked = false;
 }
 
 bool TextInputScreen::onKey(App& app, const KeyEvent& e) {
@@ -29,6 +31,7 @@ bool TextInputScreen::onKey(App& app, const KeyEvent& e) {
   switch (e.code) {
     case KeyCode::Enter:
       if (_done) _done(app, _buf, _ctx);
+      if (_masked) memset(_buf, 0, sizeof(_buf));   // a passphrase does not stay in memory
       app.pop();
       return true;
     case KeyCode::Backspace:
@@ -67,7 +70,13 @@ void TextInputScreen::draw(App&, lgfx::LovyanGFX& g) {
   g.setTextColor(FG);
   // Show the end of the text if it is wider than the box
   const int maxW = SCREEN_W - 2 * MARGIN - 12;
-  const char* p = _buf;
+  char stars[sizeof(_buf)];
+  if (_masked) {   // one star per character
+    size_t k = 0;
+    for (const char* q = _buf; *q && k + 1 < sizeof(stars); q++) if ((*q & 0xC0) != 0x80) stars[k++] = '*';
+    stars[k] = 0;
+  }
+  const char* p = _masked ? stars : _buf;
   while (*p && g.textWidth(p) > maxW) {
     p++;
     while ((*p & 0xC0) == 0x80) p++;
@@ -91,7 +100,7 @@ void TextInputScreen::draw(App&, lgfx::LovyanGFX& g) {
 // ---------------------------------------------------------------- SystemScreen
 
 namespace {
-constexpr int SYSTEM_ROWS = 13;
+constexpr int SYSTEM_ROWS = 14;
 }
 
 bool SystemScreen::onKey(App&, const KeyEvent& e) {
@@ -112,7 +121,7 @@ void SystemScreen::draw(App& app, lgfx::LovyanGFX& g) {
   char v[SYSTEM_ROWS][40];
   const char* labels[SYSTEM_ROWS] = {"Version", tr("Free memory", "Mémoire libre"), tr("Lowest memory", "Mémoire min"),
                                      tr("Uptime", "Allumé depuis"), tr("Battery", "Batterie"),
-                                     tr("Packets received", "Paquets reçus"), tr("Packets sent", "Paquets émis"),
+                                     tr("Time left", "Autonomie restante"), tr("Packets received", "Paquets reçus"), tr("Packets sent", "Paquets émis"),
                                      tr("Radio errors", "Erreurs radio"), tr("Last RSSI", "Dernier RSSI"),
                                      tr("Last SNR", "Dernier SNR"), tr("Transmit, 1 h", "Émission, 1 h"), "Radio",
                                      tr("SD card", "Carte SD")};
@@ -124,21 +133,26 @@ void SystemScreen::draw(App& app, lgfx::LovyanGFX& g) {
   int pct = sys.status().batteryPercent;
   if (pct >= 0) snprintf(v[4], 40, "%d %% (%u mV)", pct, (unsigned)sys.batteryMilliVolts());
   else snprintf(v[4], 40, "%u mV", (unsigned)sys.batteryMilliVolts());
-  snprintf(v[5], 40, "%u", (unsigned)rs.rxPackets);
-  snprintf(v[6], 40, "%u", (unsigned)rs.txPackets);
-  snprintf(v[7], 40, "%u", (unsigned)rs.rxErrors);
-  snprintf(v[8], 40, "%.0f dBm", rs.lastRssi);
-  snprintf(v[9], 40, "%.1f dB", rs.lastSnr);
+  const int left = app.battery().minutesLeft();   // POWER-4: from the trend of the last hour
+  if (sys.status().charging) snprintf(v[5], 40, "%s", tr("charging", "en charge"));
+  else if (left >= 0) snprintf(v[5], 40, tr("about %d h %02d", "environ %d h %02d"), left / 60, left % 60);
+  else if (app.battery().samples() < BatteryEstimator::MIN_SAMPLES) snprintf(v[5], 40, "%s", tr("measuring...", "mesure en cours..."));
+  else snprintf(v[5], 40, "%s", tr("steady", "stable"));
+  snprintf(v[6], 40, "%u", (unsigned)rs.rxPackets);
+  snprintf(v[7], 40, "%u", (unsigned)rs.txPackets);
+  snprintf(v[8], 40, "%u", (unsigned)rs.rxErrors);
+  snprintf(v[9], 40, "%.0f dBm", rs.lastRssi);
+  snprintf(v[10], 40, "%.1f dB", rs.lastSnr);
   if (rs.txAirLimitPercent > 0) {
-    snprintf(v[10], 40, "%us  %.2f %% / %g %%", (unsigned)(rs.txAirMsHour / 1000), rs.txAirPercent, rs.txAirLimitPercent);
+    snprintf(v[11], 40, "%us  %.2f %% / %g %%", (unsigned)(rs.txAirMsHour / 1000), rs.txAirPercent, rs.txAirLimitPercent);
   } else {
-    snprintf(v[10], 40, "%us  %.2f %%", (unsigned)(rs.txAirMsHour / 1000), rs.txAirPercent);
+    snprintf(v[11], 40, "%us  %.2f %%", (unsigned)(rs.txAirMsHour / 1000), rs.txAirPercent);
   }
-  snprintf(v[11], 40, "%.3f SF%u", rs.freqMHz, rs.spreadingFactor);
+  snprintf(v[12], 40, "%.3f SF%u", rs.freqMHz, rs.spreadingFactor);
   BackupService* bk = app.services().backup;
   TileSource* tl = app.services().tiles;
-  if (!bk || !bk->available()) snprintf(v[12], 40, "%s", tr("missing", "absente"));
-  else snprintf(v[12], 40, "ok%s", tl ? (tl->available() ? tr(", map ok", ", carte ok") : tr(", no map", ", sans carte")) : "");
+  if (!bk || !bk->available()) snprintf(v[13], 40, "%s", tr("missing", "absente"));
+  else snprintf(v[13], 40, "ok%s", tl ? (tl->available() ? tr(", map ok", ", carte ok") : tr(", no map", ", sans carte")) : "");
 
   _list.clamp(SYSTEM_ROWS, LIST_VISIBLE_ROWS);
   for (int i = 0; i < LIST_VISIBLE_ROWS && _list.top + i < SYSTEM_ROWS; i++) {
@@ -168,12 +182,14 @@ const char* label(int item) {
     case SettingsScreen::SUMMER_TIME: return tr("  Summer time", "  Heure d'été");
     case SettingsScreen::SCREEN_TIMEOUT: return tr("Screen timeout", "Veille écran");
     case SettingsScreen::BRIGHTNESS: return tr("Brightness", "Luminosité");
+    case SettingsScreen::SAVER: return tr("Battery saver", "Économie batterie");
     case SettingsScreen::THEME: return tr("Theme", "Thème");
     case SettingsScreen::SOUND: return tr("Sound", "Son");
     case SettingsScreen::SILENT: return tr("Silent mode", "Mode silencieux");
     case SettingsScreen::SHARE_LOCATION: return tr("Share location", "Partager position");
     case SettingsScreen::LOCATION_BLUR: return tr("  Precision", "  Précision");
     case SettingsScreen::AUTO_SHARE: return tr("  Auto share", "  Partage auto");
+    case SettingsScreen::TELEMETRY: return tr("Telemetry to", "Télémétrie pour");
     case SettingsScreen::BACKUP: return tr("Back up to SD", "Sauvegarder sur SD");
     case SettingsScreen::RESTORE: return tr("Restore from SD", "Restaurer depuis SD");
     case SettingsScreen::PACKETS: return tr("Packet log", "Journal radio");
@@ -181,6 +197,8 @@ const char* label(int item) {
     case SettingsScreen::SYSTEM: return tr("System", "Système");
     case SettingsScreen::SETUP_AGAIN: return tr("First-start setup", "Configuration de départ");
     case SettingsScreen::TOUR: return tr("Tour of the keys", "Visite des touches");
+    case SettingsScreen::MOTION: return tr("Motion", "Mouvement");
+    case SettingsScreen::EXPORT: return tr("Export to SD", "Exporter sur SD");
     default: return "";
   }
 }
@@ -188,11 +206,22 @@ const char* label(int item) {
 
 void SettingsScreen::onEnter(App&) {}
 
+void SettingsScreen::onBackupPass(App& app, const char* text, void*) {
+  char msg[64];
+  const bool ok = app.services().backup->exportConfig(text, msg, sizeof(msg));
+  app.notify(ok ? tr("Backup done", "Sauvegarde faite") : tr("Failed", "Échec"), msg, 4000);
+}
+
+void SettingsScreen::onRestorePass(App& app, const char* text, void*) {
+  char msg[64];
+  const bool ok = app.services().backup->importConfig(text, msg, sizeof(msg));
+  app.notify(ok ? tr("Configuration restored", "Configuration restaurée") : tr("Failed", "Échec"), msg, 4000);
+}
+
 void SettingsScreen::onNameDone(App& app, const char* text, void*) {
   if (!*text) return;   // empty name: keep the old one
   UiSettings s = app.services().settings->get();
-  strncpy(s.nodeName, text, sizeof(s.nodeName) - 1);
-  s.nodeName[sizeof(s.nodeName) - 1] = 0;
+  utf8Copy(s.nodeName, sizeof(s.nodeName), text);   // never half a character (found by the QR test, B3)
   app.services().settings->save(s);
 }
 
@@ -255,6 +284,26 @@ void SettingsScreen::change(App& app, int item, int delta) {
       }
       break;
     case BRIGHTNESS: s.brightness = (s.brightness + delta + 3) % 3; break;
+    case MOTION: s.motion = (uint8_t)((s.motion + delta + 3) % 3); break;
+    case SAVER:   // POWER-3: a few settings at once, and back as they were
+      if (!s.saver) {
+        s.saverPrevTimeout = s.screenTimeoutSecs;
+        s.saverPrevBrightness = s.brightness;
+        s.saverPrevAutoShare = s.autoAdvertMin;
+        s.screenTimeoutSecs = 15;
+        s.brightness = 0;
+        s.autoAdvertMin = 0;
+        s.saver = 1;
+        app.notify(tr("Battery saver on", "Économie batterie activée"),
+                   tr("Screen 15 s, dim, no auto share", "Écran 15 s, faible, sans auto"), 3000);
+      } else {
+        s.screenTimeoutSecs = s.saverPrevTimeout;
+        s.brightness = s.saverPrevBrightness % 3;
+        s.autoAdvertMin = s.saverPrevAutoShare;
+        s.saver = 0;
+        app.notify(tr("Battery saver off", "Économie batterie désactivée"), tr("Settings as before", "Réglages comme avant"), 2500);
+      }
+      break;
     case THEME:   // built-in themes, then those of the SD card (/themes/*.txt)
       snprintf(s.theme, sizeof(s.theme), "%s", app.themes().step(s.theme, delta));
       break;
@@ -267,6 +316,12 @@ void SettingsScreen::change(App& app, int item, int delta) {
                                       tr("Each advert uses the whole mesh", "Chaque annonce occupe tout le réseau"), 3000);
       break;
     case LOCATION_BLUR: s.positionBlur = (uint8_t)((s.positionBlur + delta + PositionBlur::LEVELS) % PositionBlur::LEVELS); break;
+    case TELEMETRY:   // who may ask our battery, temperature (and position, if shared): nobody / favourites / everyone
+      s.telemetryMode = (uint8_t)((s.telemetryMode % telemetry::MODES + delta + telemetry::MODES) % telemetry::MODES);
+      if (s.telemetryMode) app.notify(tr("Battery and temperature", "Batterie et température"),
+                                      s.shareLocation ? tr("and your position (blurred)", "et ta position (floutée)")
+                                                      : tr("Position: only if shared", "Position : si partagée"), 3000);
+      break;
     case LANGUAGE:
       s.language = (uint8_t)((s.language + delta + LANG_COUNT) % LANG_COUNT);
       i18n::set(s.language);   // immediately, for the redraw that follows
@@ -328,6 +383,10 @@ bool SettingsScreen::onKey(App& app, const KeyEvent& e) {
         _confirmItem = -1;
         app.notify(tr("Phone mode", "Mode téléphone"), tr("To come back: press esc 3 times", "Retour : touche esc 3 fois"), 5000);
         sys->requestCompanionBoot();
+      } else if (_list.sel == EXPORT) {   // CONNECTIVITY-6
+        char msg[64];
+        const bool ok = app.exportToSd(msg, sizeof(msg));
+        app.notify(ok ? tr("Exported to /export", "Exporté dans /export") : tr("Failed", "Échec"), msg, 4000);
       } else if (_list.sel == BACKUP || _list.sel == RESTORE) {
         BackupService* b = app.services().backup;
         if (!b || !b->available()) {
@@ -343,10 +402,18 @@ bool SettingsScreen::onKey(App& app, const KeyEvent& e) {
           return true;
         }
         _confirmItem = -1;
-        char msg[64];
-        bool ok = restore ? b->importConfig(msg, sizeof(msg)) : b->exportConfig(msg, sizeof(msg));
-        app.notify(ok ? (restore ? tr("Configuration restored", "Configuration restaurée") : tr("Backup done", "Sauvegarde faite"))
-                      : tr("Failed", "Échec"), msg, 3500);
+        // SECURITY-1: a passphrase encrypts the backup (empty: plain, as before); an encrypted one asks for it
+        if (!restore) {
+          _input.setup(tr("Passphrase, or empty", "Phrase, ou vide"), "", 31, onBackupPass, this);
+          _input.setMasked(true);
+          app.push(&_input);
+        } else if (b->backupKind() == 2) {
+          _input.setup(tr("Backup passphrase", "Phrase de la sauvegarde"), "", 31, onRestorePass, this);
+          _input.setMasked(true);
+          app.push(&_input);
+        } else {
+          onRestorePass(app, "", this);
+        }
       } else {
         change(app, _list.sel, +1);
       }
@@ -395,6 +462,7 @@ void SettingsScreen::formatValue(App& app, int item, char* out, size_t n) {
       snprintf(out, n, "< %s >", L[s.brightness < 3 ? s.brightness : 1]);
       break;
     }
+    case SAVER: snprintf(out, n, "< %s >", s.saver ? tr("on", "oui") : tr("off", "non")); break;
     case THEME: {
       const Palette& t = app.themes().find(s.theme);
       // The built-in names in the UI language; a theme file keeps its own
@@ -417,6 +485,7 @@ void SettingsScreen::formatValue(App& app, int item, char* out, size_t n) {
     }
     case SHARE_LOCATION: snprintf(out, n, "%s", s.shareLocation ? tr("yes", "oui") : tr("no", "non")); break;
     case LOCATION_BLUR: snprintf(out, n, "< %s >", PositionBlur::name(s.positionBlur)); break;
+    case TELEMETRY: snprintf(out, n, "< %s >", telemetry::modeName(s.telemetryMode)); break;
     case AUTO_SHARE:
       if (s.autoAdvertMin) snprintf(out, n, tr("< every %u min >", "< %u min >"), (unsigned)s.autoAdvertMin);
       else snprintf(out, n, "< %s >", tr("off", "non"));
@@ -432,6 +501,13 @@ void SettingsScreen::formatValue(App& app, int item, char* out, size_t n) {
     case SYSTEM: snprintf(out, n, ">"); break;
     case SETUP_AGAIN: snprintf(out, n, ">"); break;
     case TOUR: snprintf(out, n, ">"); break;
+    case EXPORT: snprintf(out, n, "%s", app.services().sdFiles && app.services().backup && app.services().backup->available() ? ">" : tr("(no SD)", "(pas de SD)")); break;
+    case MOTION: {
+      const char* L[] = {tr("off", "non"), tr("wake", "réveil"), tr("wake + quiet", "réveil + muet")};
+      if (!app.services().sys->hasMotionSensor()) snprintf(out, n, "%s", tr("(no sensor)", "(pas de capteur)"));
+      else snprintf(out, n, "< %s >", L[s.motion < 3 ? s.motion : 2]);
+      break;
+    }
   }
 }
 

@@ -1,0 +1,41 @@
+# Battery time left (POWER-4, batch E1): estimated from the trend of the last hour, shown in Settings > System.
+name Cardputer
+time 1793541600
+battery 90
+wait 600000
+expect-battery-left -1 -1
+battery 89
+wait 300000
+battery 88
+wait 300000
+battery 87
+wait 300000
+battery 86
+wait 300000
+battery 85
+wait 300000
+battery 84
+wait 300000
+battery 83
+wait 300000
+battery 82
+wait 300000
+battery 81
+wait 300000
+# 1 % per 5 min = 12 %/h: about 6 h 45 to empty from 81 %
+expect-battery-left 300 600
+key s
+key ;*5
+key enter
+expect-screen System
+shot e1_system_time_left
+key `
+key `
+# plugged in: no estimate
+battery 81 charging
+wait 20000
+expect-battery-left -1 -1
+lang fr
+key s
+key enter
+shot e2_system_charging_fr

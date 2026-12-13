@@ -1,56 +1,40 @@
 #!/usr/bin/env python3
-"""Cover image for the M5Burner listing (RELEASE-3): real English screenshots of the simulator on a dark card.
+"""Cover image for the M5Burner listing (RELEASE-3): the real device, and screens of the firmware in several themes.
 
-    make -C app/sim run            # the screenshots (build/shots/) - the README ones are in docs/images/
+    make -C app/sim readme-images          # the screenshots (scenarios/readme_gallery_en.txt) in docs/images/
     python3 tools/m5burner_cover.py [-o docs/images/m5burner_cover.png]
 
-1920x1080 (16:9). Screenshots are scaled to exactly 2x the 240x135 screen with nearest-neighbour, so the pixel font stays
-sharp. The text says what the firmware is - built on MeshCore - without MeshCore's logo: this is not an official
-MeshCore image.
+1920x1080 (16:9). Left: the photo of a Cardputer ADV + Cap LoRa-1262 running the firmware (docs/images/
+cardputer_adv_photo.jpg). Right: three screens in Cardputer-like frames (tools/readme_gallery.py), fanned out. The text
+says what the firmware is - built on MeshCore - without MeshCore's logo: this is not an official MeshCore image.
 """
 import argparse
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import readme_gallery as rg  # noqa: E402  (the frames and fonts of the README images)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHOTS = os.path.join(ROOT, "app", "sim", "build", "shots")
 IMAGES = os.path.join(ROOT, "docs", "images")
-FONTS = "/usr/share/fonts/truetype/noto"
+PHOTO = os.path.join(IMAGES, "cardputer_adv_photo.jpg")
 
 W, H = 1920, 1080
-SCREEN = (240, 135)        # the Cardputer's display; shots are saved 3x
-SCALE = 2
-BG_TOP, BG_BOTTOM = (10, 14, 24), (16, 26, 40)
+BG_TOP, BG_BOTTOM = (9, 13, 22), (18, 30, 46)
 ACCENT = (0, 190, 255)     # the cyan of the firmware's own UI (theme::ACCENT)
-TEXT, DIM = (236, 242, 248), (140, 156, 176)
-FRAME = (38, 50, 68)
+TEXT, DIM = (238, 243, 248), (150, 166, 186)
 
-# (file, caption): what a Cardputer owner should see first
-PANELS = [
-    (os.path.join(IMAGES, "readme_en_home.png"), "Home: messages and neighbours"),
-    (os.path.join(IMAGES, "readme_en_chat.png"), "Chat on the keyboard, delivery receipts"),
-    (os.path.join(IMAGES, "readme_en_map.png"), "Offline maps from the SD card"),
-    (os.path.join(SHOTS, "c2_compass_walking.png"), "GPS compass towards a contact"),
-    (os.path.join(SHOTS, "n2_nearby_found.png"), "Repeaters in radio range"),
-    (os.path.join(SHOTS, "p2_list.png"), "Packet log and radio tools"),
+# Three screens, three themes: what the firmware does, and that it can look the way you like
+FAN = ["readme_en_g2_chat_light.png", "readme_en_g3_flow_ocean.png", "readme_en_g4_compass_amber.png"]
+POINTS = [
+    "Messages on the keyboard, no phone needed",
+    "GPS, compass, offline maps, message routes",
+    "Live packet tracer and radio tools",
+    "Themes, English and French",
+    "Phone mode for the MeshCore app (dual boot)",
 ]
-
-
-def font(name, size):
-    path = os.path.join(FONTS, name)
-    if not os.path.exists(path):
-        sys.exit(f"missing font {path}")
-    return ImageFont.truetype(path, size)
-
-
-def screenshot(path):
-    if not os.path.exists(path):
-        sys.exit(f"missing screenshot {path}: run `make -C app/sim run` first")
-    img = Image.open(path).convert("RGB")
-    native = img.resize(SCREEN, Image.NEAREST)          # back to one pixel per screen pixel
-    return native.resize((SCREEN[0] * SCALE, SCREEN[1] * SCALE), Image.NEAREST)
 
 
 def gradient():
@@ -59,17 +43,31 @@ def gradient():
     for y in range(H):
         t = y / (H - 1)
         d.line([(0, y), (W, y)], fill=tuple(int(a + (b - a) * t) for a, b in zip(BG_TOP, BG_BOTTOM)))
-    return img
+    return img.convert("RGBA")
 
 
-def mesh_pattern(d):
-    """Faint nodes and links in the top right corner: a mesh, not a logo."""
-    nodes = [(1500, 90), (1640, 60), (1760, 130), (1690, 210), (1560, 200), (1840, 60), (1860, 220)]
+def mesh_pattern(d, ox, oy):
+    """Faint nodes and links: a mesh, not a logo."""
+    nodes = [(0, 40), (140, 10), (260, 80), (190, 160), (60, 150), (340, 10), (360, 170)]
     links = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 0), (1, 5), (2, 6), (3, 6), (0, 3)]
+    nodes = [(x + ox, y + oy) for x, y in nodes]
     for a, b in links:
-        d.line([nodes[a], nodes[b]], fill=(30, 70, 100), width=3)
+        d.line([nodes[a], nodes[b]], fill=(28, 66, 96, 255), width=3)
     for x, y in nodes:
-        d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=(20, 110, 160), outline=ACCENT, width=2)
+        d.ellipse([x - 8, y - 8, x + 8, y + 8], fill=(18, 100, 150, 255), outline=ACCENT, width=2)
+
+
+def photo(size, radius=34):
+    if not os.path.exists(PHOTO):
+        sys.exit(f"missing {PHOTO}")
+    img = Image.open(PHOTO).convert("RGB").resize(size, Image.LANCZOS)
+    margin = 40
+    out = Image.new("RGBA", (size[0] + 2 * margin, size[1] + 2 * margin), (0, 0, 0, 0))
+    shadow = Image.new("RGBA", out.size, (0, 0, 0, 0))
+    shadow.paste((0, 0, 0, 160), (margin + 6, margin + 16), rg.rounded_mask(size, radius))
+    out = Image.alpha_composite(out, shadow.filter(ImageFilter.GaussianBlur(22)))
+    out.paste(img, (margin, margin), rg.rounded_mask(size, radius))
+    return out
 
 
 def main():
@@ -79,34 +77,36 @@ def main():
 
     img = gradient()
     d = ImageDraw.Draw(img)
-    mesh_pattern(d)
+    mesh_pattern(d, 1500, 40)
 
-    title, sub, small = font("NotoSans-Bold.ttf", 78), font("NotoSans-Regular.ttf", 36), font("NotoSans-Regular.ttf", 27)
-    d.text((90, 64), "Cardputer Mesh", font=title, fill=TEXT)
-    d.text((90, 166), "Standalone LoRa mesh messenger for the M5Stack Cardputer ADV + Cap LoRa-1262",
+    # The device, on the left
+    p = photo((960, 720))
+    img.alpha_composite(p, (30, 300))
+
+    # Title and what it does
+    title, sub, item = rg.font("NotoSans-Bold.ttf", 86), rg.font("NotoSans-Regular.ttf", 36), rg.font("NotoSans-Regular.ttf", 30)
+    d.text((80, 52), "Cardputer Mesh", font=title, fill=TEXT)
+    d.text((84, 160), "Standalone LoRa mesh messenger for the M5Stack Cardputer ADV + Cap LoRa-1262",
            font=sub, fill=ACCENT)
-    d.text((90, 222), "Built on MeshCore  ·  no phone needed  ·  phone mode for the MeshCore app (dual boot)",
-           font=small, fill=DIM)
+    d.text((84, 214), "Built on MeshCore  ·  open source", font=rg.font("NotoSans-Regular.ttf", 28), fill=DIM)
 
-    pw, ph = SCREEN[0] * SCALE, SCREEN[1] * SCALE    # 480 x 270
-    cols, gap_x, gap_y, caption_h = 3, 66, 34, 50
-    grid_w = cols * pw + (cols - 1) * gap_x
-    x0, y0 = (W - grid_w) // 2, 300
-    cap = font("NotoSans-Regular.ttf", 26)
-    for i, (path, caption) in enumerate(PANELS):
-        col, row = i % cols, i // cols
-        x, y = x0 + col * (pw + gap_x), y0 + row * (ph + caption_h + gap_y)
-        d.rounded_rectangle([x - 10, y - 10, x + pw + 10, y + ph + 10], radius=16, fill=FRAME)
-        img.paste(screenshot(path), (x, y))
-        tw = d.textlength(caption, font=cap)
-        d.text((x + (pw - tw) / 2, y + ph + 18), caption, font=cap, fill=TEXT)
+    x, y = 1080, 322
+    for text in POINTS:
+        d.ellipse([x, y + 12, x + 14, y + 26], fill=ACCENT)
+        d.text((x + 30, y), text, font=item, fill=TEXT)
+        y += 50
 
-    foot = font("NotoSans-Regular.ttf", 24)
-    note = "Screenshots from the firmware's own interface (PC simulator). English and French UI. Open source."
-    d.text(((W - d.textlength(note, font=foot)) / 2, H - 50), note, font=foot, fill=DIM)
+    # Three screens in three themes, fanned out under the list
+    cards = [rg.card(rg.load(os.path.join(IMAGES, n), 2)) for n in FAN]
+    angles, centres = [-6, 2, 8], [(1290, 790), (1555, 745), (1795, 815)]   # the last one runs off the edge
+    for i in (0, 2, 1):                        # the middle one on top
+        r = cards[i].rotate(angles[i], resample=Image.BICUBIC, expand=True)
+        x, y = centres[i][0] - r.width // 2, centres[i][1] - r.height // 2
+        visible = r.crop((max(0, -x), max(0, -y), min(r.width, W - x), min(r.height, H - y)))
+        img.alpha_composite(visible, (max(0, x), max(0, y)))
 
     os.makedirs(os.path.dirname(args.output), exist_ok=True)
-    img.save(args.output, optimize=True)
+    img.convert("RGB").save(args.output, optimize=True)
     print(f"written {args.output} ({W}x{H}, {os.path.getsize(args.output) // 1024} KB)")
 
 

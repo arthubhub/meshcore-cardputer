@@ -61,6 +61,17 @@ key .
 key /
 expect-setting brightness 2
 key .
+# Battery saver (POWER-3): screen 15 s, dim, no auto share; off puts the settings back
+key /
+expect-setting saver 1
+expect-setting timeout 15
+expect-setting brightness 0
+shot 12a_battery_saver
+key ,
+expect-setting saver 0
+expect-setting timeout 30
+expect-setting brightness 2
+key .
 expect-setting theme Dark
 key /
 expect-setting theme Light
@@ -90,6 +101,12 @@ key /
 expect-setting autoshare 15
 key ,
 expect-setting autoshare 0
+# telemetry: who may ask our battery and temperature (B1): favourites, then nobody again
+key .
+key /
+expect-setting telemetry 1
+key ,
+expect-setting telemetry 0
 shot 13_settings_bottom
 
 # Backup without SD card: refused; with a card: saved, then restored after a change
@@ -98,6 +115,9 @@ key enter
 expect-setting name Raphaël-CPADV
 sd on
 key enter
+# the passphrase (SECURITY-1): empty = the plain backup, as before
+shot 16a_backup_passphrase
+key enter
 shot 16_backup_done
 name Autre-Nom
 key .
@@ -105,6 +125,26 @@ key enter
 key enter
 expect-setting name Raphaël-CPADV
 shot 17_restored
+# Encrypted: a passphrase; restoring asks for it, a wrong one changes nothing
+key ;
+key enter
+type secret
+shot 17b_passphrase_stars
+key enter
+name Encore
+key .
+key enter
+key enter
+expect-screen Phrase de la sauvegarde
+type wrong
+key enter
+expect-setting name Encore
+shot 17a_wrong_passphrase
+key enter
+key enter
+type secret
+key enter
+expect-setting name Raphaël-CPADV
 
 # System screen (after "Journal radio" and "Mode téléphone")
 key .*3

@@ -1,4 +1,5 @@
 #include "HomeScreen.h"
+#include "SafetyScreen.h"
 #include "../drivers/DistanceRecords.h"
 #include "../drivers/TimeZone.h"
 #include "../RadioPresets.h"
@@ -138,6 +139,7 @@ NavSection::Summary HomeScreen::defaultSummary(NavIcon icon) {
     case NavIcon::PACKETS: return packetsSummary;
     case NavIcon::SETTINGS: return settingsSummary;
     case NavIcon::TRACER: return tracerSummary;
+    case NavIcon::SAFETY: return safetySummary;
     default: return nullptr;
   }
 }

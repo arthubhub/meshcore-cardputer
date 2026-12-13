@@ -19,6 +19,10 @@
 #include "../core/drivers/EchoTracker.h"
 #include "../core/drivers/ConversationTimers.h"
 #include "../core/drivers/QuickReplies.h"
+#include "../core/drivers/Telemetry.h"
+#include "../core/drivers/TraceRoute.h"
+#include "../core/drivers/RepeaterAdmin.h"
+#include "../core/drivers/ReachQueue.h"
 
 // Since MESSAGING-12 the contact table is backed by the node archive (ArchivingChatMesh, DeviceNodeArchive): every node
 // heard is kept on flash, only people enter the table by themselves, and a node outside the table is brought back when
@@ -60,6 +64,17 @@ public:
   RadioStats radioStats() override;
   bool startDiscovery() override;
   const NodeDiscovery& discovery() const override { return _discovery; }
+  bool requestTelemetry(const ConvKey& key) override;
+  const telemetry::Request* telemetryRequest() const override { return &_telemetry; }
+  bool startTrace(const ConvKey& key) override;
+  bool probeRepeater(const ConvKey& node) override;
+  bool selfPublicKey(uint8_t* out32) override;
+  bool adminLogin(const ConvKey& node, const char* password) override;
+  bool adminAsk(uint8_t what) override;
+  bool adminCommand(const char* cli) override;
+  const repadmin::Session* adminSession() const override { return &_admin; }
+  bool channelSecret(const ConvKey& key, char* name, size_t n, uint8_t* secret16) override;
+  const traceroute::Request* traceRequest() const override { return &_trace; }
   const PacketLog& packetLog() const override { return _packets; }
   TrafficTracer& tracer() override { return _tracer; }
   ConversationTimers& timers() override { return _timers; }
@@ -96,7 +111,7 @@ protected:
   void onContactPathUpdated(const ContactInfo& contact) override;
   ContactInfo* processAck(const uint8_t* data) override;
   void onMessageRecv(const ContactInfo& contact, mesh::Packet* pkt, uint32_t sender_timestamp, const char* text) override;
-  void onCommandDataRecv(const ContactInfo&, mesh::Packet*, uint32_t, const char*) override {}
+  void onCommandDataRecv(const ContactInfo& contact, mesh::Packet*, uint32_t, const char* text) override;
   void onCLICommandRecv(const ContactInfo&, mesh::Packet*, uint32_t, const char*, char*) override {}
   void onSignedMessageRecv(const ContactInfo& contact, mesh::Packet* pkt, uint32_t sender_timestamp,
                            const uint8_t* sender_prefix, const char* text) override;
@@ -105,8 +120,12 @@ protected:
   void onSendTimeout() override {}   // timeouts are tracked per message in loop()
   void onChannelMessageRecv(const mesh::GroupChannel& channel, mesh::Packet* pkt, uint32_t timestamp,
                             const char* text) override;
-  uint8_t onContactRequest(const ContactInfo&, uint32_t, const uint8_t*, uint8_t, uint8_t*) override { return 0; }
-  void onContactResponse(const ContactInfo&, const uint8_t*, uint8_t) override {}
+  // Telemetry (B1): answered like the companion, as allowed by Settings > Telemetry to
+  uint8_t onContactRequest(const ContactInfo& contact, uint32_t senderTimestamp, const uint8_t* data, uint8_t len,
+                           uint8_t* reply) override;
+  void onContactResponse(const ContactInfo& contact, const uint8_t* data, uint8_t len) override;
+  void onTraceRecv(mesh::Packet* pkt, uint32_t tag, uint32_t authCode, uint8_t flags, const uint8_t* snrs,
+                   const uint8_t* hashes, uint8_t hashLen) override;
 
 private:
   static constexpr int MAX_PENDING = 8;
@@ -158,6 +177,13 @@ private:
   DeviceNodeArchive _nodes;
   NodeMatchCache _matchCache;
   NodeDiscovery _discovery;
+  telemetry::Request _telemetry;   // the one request in flight (B1)
+  traceroute::Request _trace;      // the trace in flight (B2)
+  repadmin::Session _admin;        // the repeater being administered (batch C)
+  ContactInfo* _adminContact = nullptr;
+  ReachQueue _reach;               // MESSAGING-17: messages waiting for their contact
+  void reachHeard(const ConvKey& key);
+  bool resendStored(const ConvKey& key, uint32_t seq);
   ContactPositions _positions;
   FloodPolicy _floods;
   PacketLog _packets;

@@ -10,7 +10,7 @@ class NearbyScreen : public Screen {
 public:
   explicit NearbyScreen(ContactDetailScreen& detail) : _detail(detail) {}
   const char* title() const override { return _title; }
-  const char* help() const override { return tr("R:search Enter:details `:back", "R:chercher Entrée:détail `:retour"); }
+  const char* help() const override { return tr("R:search Enter:details L:admin G:range F:find", "R:chercher Entrée:détail L:admin G:portée F:chercher"); }
   void onEnter(App& app) override;
   bool onKey(App& app, const KeyEvent& e) override;
   bool tick(App& app) override;

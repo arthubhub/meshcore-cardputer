@@ -45,3 +45,5 @@ struct TextLine { uint16_t start, len; };
 // Splits UTF-8 `text` into lines no wider than `width` px with the canvas' current font.
 // Breaks on spaces, or inside a word when it is wider than a line. Returns the line count.
 int wrapText(lgfx::LovyanGFX& g, const char* text, int width, TextLine* lines, int maxLines);
+// A sentence wrapped across `width` px from (x, y), one LINE_H per line, at most `maxLines`. Returns the lines drawn.
+int drawWrapped(lgfx::LovyanGFX& g, const char* text, int x, int y, int width, uint16_t color, int maxLines);

@@ -6,6 +6,8 @@
 #include <stdarg.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <esp_attr.h>
+#include "../app/core/drivers/CrashRing.h"
 
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
   #define CPADV_HWCDC 1   // Serial = USB Serial/JTAG of the ESP32-S3
@@ -27,6 +29,25 @@ const char* fwName = "?";
 SemaphoreHandle_t lock = nullptr;
 StaticSemaphore_t lockBuf;
 
+// VALIDATION-2: the last log lines, in RTC memory that a crash reset keeps (a power-on fills it with noise: CrashRing
+// checks it). Read once, before this session writes its first line.
+RTC_NOINIT_ATTR CrashRing crashRing;
+char crashCopy[CrashRing::SIZE + 1];
+bool crashKept = false;
+bool crashChecked = false;
+
+bool crashyReset(esp_reset_reason_t r) {
+  return r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT || r == ESP_RST_BROWNOUT;
+}
+
+void checkPreviousSession() {
+  crashChecked = true;
+  if (crashyReset(esp_reset_reason()) && crashRing.valid() && crashRing.copy(crashCopy, sizeof(crashCopy)) > 0) {
+    crashKept = true;
+  }
+  crashRing.reset();
+}
+
 bool hostConnected() {
 #if CPADV_HWCDC
   return HWCDC::isConnected();
@@ -37,6 +58,8 @@ bool hostConnected() {
 
 void writeOut(const char* s, size_t n) {
   if (lock) xSemaphoreTake(lock, portMAX_DELAY);
+  if (!crashChecked) checkPreviousSession();
+  crashRing.append(s, n);
   bool host = hostConnected();
   if (!host) missedLines = true;
   else Serial.write((const uint8_t*)s, n);
@@ -92,6 +115,8 @@ const char* resetReasonName() {
   }
 }
 
+const char* previousCrashLog() { return crashKept ? crashCopy : nullptr; }
+
 const char* runningPartition() {
   const esp_partition_t* p = esp_ota_get_running_partition();
   return p ? p->label : "?";
@@ -123,8 +148,16 @@ void logBegin(const char* firmwareName, uint32_t waitHostMs) {
   uint32_t t0 = millis();
   while (!hostConnected() && millis() - t0 < waitHostMs) delay(10);
   hostWasConnected = hostConnected();
+  if (!crashChecked) checkPreviousSession();
   logRaw("");
   printBanner();
+  if (crashKept) {
+    CPLOG_W("BOOT", "the previous session ended with a %s: its last %u bytes of log follow (console 'crash')",
+            resetReasonName(), (unsigned)strlen(crashCopy));
+    logRaw("---- [CPADV] previous session, before the reset ----");
+    logRaw(crashCopy);
+    logRaw("---- [CPADV] end of the previous session ----");
+  }
   if (!hostWasConnected) CPLOG_I("BOOT", "no serial monitor yet: this log will be replayed when one connects");
 }
 

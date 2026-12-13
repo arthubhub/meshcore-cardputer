@@ -57,6 +57,30 @@ void ContactsLayer::draw(MapCanvas& canvas) {
   }
 }
 
+void TrackLayer::draw(MapCanvas& canvas) {
+  const MapPoints& p = canvas.app().trail();
+  for (int i = 1; i < p.count(); i++) {
+    canvas.line(p.at(i - 1).lat, p.at(i - 1).lon, p.at(i).lat, p.at(i).lon, COLOR_WARN, false);
+  }
+}
+
+void CoverageLayer::draw(MapCanvas& canvas) {
+  lgfx::LovyanGFX& g = canvas.gfx();
+  const MapPoints& p = canvas.app().coverage();
+  for (int i = 0; i < p.count(); i++) {
+    int x, y;
+    if (!canvas.place(p.at(i).lat, p.at(i).lon, 4, x, y)) continue;
+    if (!p.at(i).ok) {
+      g.drawLine(x - 3, y - 3, x + 3, y + 3, COLOR_BAD);
+      g.drawLine(x - 3, y + 3, x + 3, y - 3, COLOR_BAD);
+      continue;
+    }
+    const float snr = p.at(i).snrX4 / 4.0f;
+    g.fillCircle(x, y, 3, snr >= 5 ? COLOR_OK : snr >= -5 ? ACCENT : snr >= -10 ? COLOR_WARN : COLOR_BAD);
+    g.drawCircle(x, y, 3, BG);
+  }
+}
+
 void OwnPositionLayer::draw(MapCanvas& canvas) {
   DeviceStatus st = canvas.app().services().sys->status();
   int x, y;

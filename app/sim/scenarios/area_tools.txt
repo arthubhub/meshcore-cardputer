@@ -49,7 +49,7 @@ key fn+`
 
 # --- Automatic position sharing: on at the first fix, then only after 15 min AND 200 m
 key s
-key .*15
+key .*16
 key /
 expect-setting autoshare 15
 shot d03_auto_share_row

@@ -44,6 +44,18 @@ public:
   void draw(MapCanvas& canvas) override;
 };
 
+// The recorded track (MAP-1): a line through its points
+class TrackLayer : public MapLayer {
+public:
+  void draw(MapCanvas& canvas) override;
+};
+
+// Where the range test probed from (RADIO-3): a dot per probe, coloured by the weaker direction; a cross when lost
+class CoverageLayer : public MapLayer {
+public:
+  void draw(MapCanvas& canvas) override;
+};
+
 class OwnPositionLayer : public MapLayer {
 public:
   void draw(MapCanvas& canvas) override;

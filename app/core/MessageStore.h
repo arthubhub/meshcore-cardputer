@@ -21,6 +21,7 @@ enum MsgState : uint8_t {
   MSG_DELIVERED,     // ACK received
   MSG_FAILED,        // no ACK after all retries
   MSG_CHANNEL_SENT,  // channel messages have no ACK
+  MSG_WAITING,       // no ACK: goes again when the contact is heard (MESSAGING-17, ReachQueue)
 };
 
 struct ConvKey {
@@ -110,6 +111,7 @@ public:
 
 private:
   ConvMeta* findMut(const ConvKey& k);
+  static void sanitize(StoredMsg& m);
   void sort();
   void purgeOlderFormat(uint32_t count);
   bool writeHeader(const char* path, uint32_t total);

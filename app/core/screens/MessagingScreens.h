@@ -120,6 +120,8 @@ public:
 
   const char* title() const override { return _title; }
   const char* help() const override;
+  // Searching (MESSAGING-14): S starts it, or typing in the "Write to..." picker; letters then go to the search
+  bool wantsText() const override { return _searching || _pick; }
   void onEnter(App& app) override;
   bool onKey(App& app, const KeyEvent& e) override;
   bool onEvent(App& app, const MeshEvent& ev) override;
@@ -128,6 +130,10 @@ public:
 private:
   void syncSelection(MeshService& mesh);   // the selection follows the contact when the list re-sorts
   void remember(MeshService& mesh);
+  // The contacts shown: all, or those matching the search (case and accents ignored, any part of the name)
+  void filter(MeshService& mesh);
+  int shown() const { return _shown; }
+  bool shownAt(MeshService& mesh, int i, ContactView& out);
 
   ChatScreen& _chat;
   ContactDetailScreen& _detail;
@@ -135,11 +141,53 @@ private:
   ConvKey _selKey;
   ConfirmPress _confirm;
   bool _pick = false;
-  char _title[32] = "Contacts";
+  bool _searching = false;
+  char _query[24] = {};
+  static constexpr int MAX_SHOWN = 160;
+  uint8_t _match[MAX_SHOWN] = {};   // indexes into the contact list while searching
+  int _shown = 0;
+  char _title[40] = "Contacts";
 };
 
 class CompassScreen;
 class MapScreen;
+
+// A contact's telemetry (batch B1, as the phone app): asks on entry, then shows its battery, temperature, position and
+// sensors as they come back. T or Enter asks again.
+class TelemetryScreen : public Screen {
+public:
+  void show(const ConvKey& key) { _key = key; }
+  const char* title() const override { return tr("Telemetry", "Télémétrie"); }
+  const char* help() const override { return tr("T/Enter: ask again  `: back", "T/Entrée : redemander  ` : retour"); }
+  void onEnter(App& app) override;
+  bool onKey(App& app, const KeyEvent& e) override;
+  bool tick(App& app) override;
+  void draw(App& app, lgfx::LovyanGFX& g) override;
+
+private:
+  void ask(App& app);
+  ConvKey _key;
+  uint32_t _lastRefresh = 0;
+};
+
+// A trace through the repeaters of a contact's route and back (MESSAGING-5, B2): the SNR of every link, the weakest
+// in colour. Sent on entry; R or Enter traces again.
+class TraceScreen : public Screen {
+public:
+  void show(const ConvKey& key) { _key = key; }
+  const char* title() const override { return tr("Trace route", "Trace du trajet"); }
+  const char* help() const override { return tr("R/Enter: again  ;.: scroll  `: back", "R : relancer  ;. : défiler  ` : retour"); }
+  void onEnter(App& app) override;
+  bool onKey(App& app, const KeyEvent& e) override;
+  bool tick(App& app) override;
+  void draw(App& app, lgfx::LovyanGFX& g) override;
+
+private:
+  void send(App& app);
+  ConvKey _key;
+  int _top = 0;
+  uint32_t _lastRefresh = 0;
+};
 
 class ContactDetailScreen : public Screen {
 public:
@@ -149,7 +197,8 @@ public:
   void setMap(MapScreen* map) { _map = map; }
 
   const char* title() const override { return tr("Contact", "Contact"); }
-  const char* help() const override { return tr("M:write F:fav X:path B:comp K:map P:pos", "M:écr F:fav X:chem B:bous K:carte P:pos"); }
+  // The footer has room up to P; X (reset the path) is in the full list (Fn+H)
+  const char* help() const override { return tr("M:msg F:fav T:tel K:map B:comp P:pos X:path R:trace L:admin G:range", "M:écr F:fav T:tél K:carte B:bous P:pos X:chem R:trace L:admin G:portée"); }
   bool onKey(App& app, const KeyEvent& e) override;
   bool tick(App& app) override;
   void draw(App& app, lgfx::LovyanGFX& g) override;
@@ -165,6 +214,8 @@ private:
   ConvKey _key;
   uint32_t _lastRefresh = 0;
   uint32_t _sendArmedUntil = 0;   // P twice: sending one's position is never accidental
+  TelemetryScreen _telemetry;
+  TraceScreen _trace;
 };
 
 // One message: who, when, how it travelled; Enter opens the sender's contact sheet. A direct conversation knows its
@@ -204,7 +255,7 @@ public:
     : _chat(chat), _contacts(contacts), _input(input) {}
 
   const char* title() const override { return "Messages"; }
-  const char* help() const override { return tr("Enter:open N:new J:channel D:delete", "Entrée:ouvrir N:nouv. J:canal D:suppr."); }
+  const char* help() const override { return tr("Enter:open N:new J:channel D:delete Q:share", "Entrée:ouvrir N:nouv. J:canal D:suppr. Q:partager"); }
   void onEnter(App& app) override { _list = ListState(); _selKey = ConvKey(); }
   bool onKey(App& app, const KeyEvent& e) override;
   bool onEvent(App& app, const MeshEvent& ev) override;

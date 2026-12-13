@@ -8,6 +8,8 @@
 #include <CpadvLog.h>
 #include <CpadvDataFs.h>   // the data partition (shared with phone mode)
 #include <M5Unified.h>
+#include <SD.h>
+#include <esp_task_wdt.h>
 #include <helpers/ArduinoHelpers.h>
 #include <target.h>
 
@@ -27,6 +29,7 @@
 #include "DeviceBackup.h"
 #include "DeviceServices.h"
 #include "LittleFsStorage.h"
+#include "SdStorage.h"
 #include "SdCard.h"
 #include <CpadvRadioMonitor.h>
 #include "SdTiles.h"
@@ -35,6 +38,11 @@
 #include "../core/drivers/BatteryGuard.h"
 #include "../core/drivers/ScreenDump.h"
 #include "../core/drivers/KeyNames.h"
+#include "../core/drivers/SoakGuard.h"
+#include "../core/drivers/Safety.h"
+#include "../core/drivers/BackupCrypto.h"
+#include "../core/drivers/MotionDetector.h"
+#include "../core/screens/SafetyScreen.h"
 #include <esp_sleep.h>
 #include <driver/rtc_io.h>
 #if CPADV_MAP
@@ -87,7 +95,10 @@ static TileSource* const tileSource = nullptr;
 #endif
 
 static SdThemes sdThemes;   // custom themes: /themes/*.txt on the card
-static App app(Services{&meshNode, &sys, &settings, &gpsDev, tileSource, &backup, &sdThemes}, canvas);
+static LittleFsStorage safetyStorage;   // /safety on the data partition
+static Safety safety;                  // SOS beacon and check-in (batch D)
+static SdStorage sdFiles;              // GPX tracks and exports on the card (batch F)
+static App app(Services{&meshNode, &sys, &settings, &gpsDev, tileSource, &backup, &sdThemes, &safety, &sdFiles}, canvas);
 
 // ---------------------------------------------------------------- screens
 static TextInputScreen textInput;
@@ -103,6 +114,7 @@ static SystemScreen systemScreen;
 static PacketDetailScreen packetDetail;
 static PacketsScreen packetsScreen(packetDetail);
 static TracerScreen tracerScreen;   // live packet tracer
+static SafetyScreen safetyScreen;  // SOS and check-in (batch D)
 static SettingsScreen settingsScreen(textInput, systemScreen, packetsScreen);
 static SetupScreen setupScreen(textInput);   // UX-1: the first start
 static NearbyScreen nearbyScreen(contactDetail);
@@ -114,6 +126,10 @@ static HomeScreen home(&conversations, &contactsScreen, &gpsScreen, nullptr, &ne
 
 // ---------------------------------------------------------------- power / screen
 static uint32_t lastActivity = 0;
+static constexpr uint32_t LOOP_WDT_S = 30;   // loop watchdog (seconds)
+static MotionDetector motionDetector;          // HARDWARE-1: the BMI270 read through M5Unified
+static bool imuReady = false;
+static uint32_t lastImuMs = 0;
 static bool screenAsleep = false;
 static uint32_t lastHeapLog = 0;
 static uint32_t lastBatteryCheck = 0;
@@ -167,7 +183,40 @@ static void shutdownForBattery(uint16_t mv) {
   esp_deep_sleep_start();
 }
 
+// VALIDATION-2: after a crash, the last log lines of the previous session go to /crash.txt (flash, the last one) and
+// /crash/<n>.txt (SD card, all of them), with the version and the reset reason; the user is told once.
+static bool saveCrashReport() {
+  const char* log = cpadv::previousCrashLog();
+  if (!log) return false;
+  char head[160];
+  snprintf(head, sizeof(head), "Cardputer Mesh %s - restarted after a %s, uptime before unknown\n"
+                               "Last log lines of the previous session:\n\n", sys.firmwareVersion(), cpadv::resetReasonName());
+  if (File f = cpadv::dataFs().open("/crash.txt", "w")) {
+    f.write((const uint8_t*)head, strlen(head));
+    f.write((const uint8_t*)log, strlen(log));
+    f.close();
+  }
+  if (sdcard::mounted()) {
+    sdcard::Lock lock;
+    if (!SD.exists("/crash")) SD.mkdir("/crash");
+    char path[24];
+    for (int n = 1; n < 1000; n++) {
+      snprintf(path, sizeof(path), "/crash/%d.txt", n);
+      if (SD.exists(path)) continue;
+      if (File f = SD.open(path, FILE_WRITE)) {
+        f.write((const uint8_t*)head, strlen(head));
+        f.write((const uint8_t*)log, strlen(log));
+        f.close();
+        CPLOG_I("MAIN", "crash report written to %s on the SD card", path);
+      }
+      break;
+    }
+  }
+  return true;
+}
+
 static void meshLoop() {
+  esp_task_wdt_reset();   // also called between map tiles and screenshot rows: long renders stay alive
 #if CPADV_DEMO
   gpsDev.tick();
   meshNode.tick();
@@ -498,6 +547,7 @@ static void setupConsole() {
       KeyEvent e;
       if (!parseKeyName(tok, e)) { CPLOG_W("CONS", "press: unknown key '%s'", tok); return; }
       for (int i = 0; i < times && i < 50; i++) {
+        esp_task_wdt_reset();   // 50 keys on the map can take more than the watchdog's 30 s
         wakeScreen();
         lastActivity = millis();
         app.handleKey(e);
@@ -506,6 +556,61 @@ static void setupConsole() {
       }
     }
     CPLOG_I("CONS", "press: %d key(s) -> '%s'", sent, app.top() ? app.top()->title() : "?");
+  });
+  console.add("soak", "on|off: soak test guard (tools/soak.py): nothing sent, no data changed; cleared by a restart",
+              [](const char* a) {
+    if (a && !strcmp(a, "on")) soak::set(true);
+    else if (a && !strcmp(a, "off")) soak::set(false);
+    else if (a && *a) { CPLOG_W("CONS", "soak: on|off"); return; }
+    CPLOG_I("CONS", "soak guard %s, %u action(s) blocked, heap free %u min %u largest %u", soak::active() ? "ON" : "off",
+            (unsigned)soak::blocked(), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
+            (unsigned)ESP.getMaxAllocHeap());
+  });
+  console.add("imu", "accelerometer now (g) and the motion state (HARDWARE-1)", [](const char*) {
+    float ax = 0, ay = 0, az = 0;
+    if (!imuReady) { CPLOG_W("CONS", "imu: no sensor"); return; }
+    if (!M5.Imu.getAccel(&ax, &ay, &az)) { CPLOG_I("CONS", "imu: no new sample yet, try again"); return; }
+    CPLOG_I("CONS", "imu: x %.3f y %.3f z %.3f g (|a| %.3f), face down %s, setting %u", ax, ay, az,
+            sqrtf(ax * ax + ay * ay + az * az), motionDetector.faceDown() ? "yes" : "no", (unsigned)settings.get().motion);
+  });
+  console.add("crypto", "time of the backup encryption: PBKDF2 (10000 iterations) and AES-256-GCM on 4 KB", [](const char*) {
+    uint8_t key[32], buf[256], tag[16];
+    const uint32_t t0 = millis();
+    backupcrypto::pbkdf2Sha256((const uint8_t*)"test passphrase", 15, (const uint8_t*)"0123456789abcdef", 16,
+                               backupcrypto::ITERATIONS, key, 32);
+    const uint32_t t1 = millis();
+    backupcrypto::Gcm gcm;
+    const uint8_t iv[12] = {};
+    gcm.begin(key, iv, nullptr, 0);
+    memset(buf, 0x5A, sizeof(buf));
+    for (int i = 0; i < 16; i++) gcm.encrypt(buf, buf, sizeof(buf));
+    gcm.tag(tag);
+    CPLOG_I("CONS", "crypto: PBKDF2-SHA256 %u iterations %u ms, AES-256-GCM 4 KB %u ms, key %02x%02x..",
+            (unsigned)backupcrypto::ITERATIONS, (unsigned)(t1 - t0), (unsigned)(millis() - t1), key[0], key[1]);
+  });
+  console.add("crash", "the last crash report | test now: crash on purpose (checks the report)", [](const char* a) {
+    if (a && !strcmp(a, "test now")) {
+      CPLOG_W("CONS", "crash test: abort() now, the next boot must report it");
+      Serial.flush();
+      abort();
+    }
+    if (a && !strncmp(a, "test", 4)) {
+      CPLOG_I("CONS", "type 'crash test now' to really crash the Cardputer (it restarts)");
+      return;
+    }
+    File f = cpadv::dataFs().openIfExists("/crash.txt");
+    if (!f) {
+      CPLOG_I("CONS", "no crash recorded");
+      return;
+    }
+    char buf[129];
+    cpadv::logRaw("---- /crash.txt ----");
+    while (int n = f.read((uint8_t*)buf, sizeof(buf) - 1)) {
+      buf[n] = 0;
+      Serial.print(buf);
+    }
+    f.close();
+    cpadv::logRaw("\n---- end ----");
   });
   console.add("reboot", "restart the Cardputer", [](const char*) {
     CPLOG_I("MAIN", "restart requested from the console");
@@ -586,6 +691,10 @@ void setup() {
                              HomeScreen::defaultSummary(NavIcon::PACKETS)));
   home.addSection(NavSection("Packet tracer", "Traceur radio", 't', NavIcon::TRACER, &tracerScreen,
                              HomeScreen::defaultSummary(NavIcon::TRACER)));
+  home.addSection(NavSection("Safety", "Sécurité", 'o', NavIcon::SAFETY, &safetyScreen,
+                             HomeScreen::defaultSummary(NavIcon::SAFETY)));
+  safety.begin(&safetyStorage);   // after the data partition: an SOS that was on goes on
+  if (safety.sosActive()) CPLOG_W("SAFE", "SOS still on after the restart: sending goes on");
   app.begin(&home);
   app.setSetupScreen(&setupScreen);
   if (!settings.get().setupDone) {     // a new Cardputer (no settings yet): language, place, radio, time, name
@@ -605,6 +714,11 @@ void setup() {
                                  : tr("Data lost: new identity", "Données perdues : nouvelle identité"),
                10000);
   }
+  if (saveCrashReport()) {
+    app.notify(tr("Restarted after a problem", "Redémarré après un problème"),
+               sdcard::mounted() ? tr("Report saved: /crash on the SD card", "Rapport : dossier /crash de la SD")
+                                 : tr("Report kept: console 'crash'", "Rapport gardé : console 'crash'"), 8000);
+  }
   lastActivity = millis();
   setupConsole();
   board.setHeartbeat(heartbeat);
@@ -612,11 +726,36 @@ void setup() {
   CPLOG_I("MAIN", "type 'help' in the serial monitor for debug commands");
   CPLOG_I("MAIN", "ready, free heap %u, min %u, largest block %u", ESP.getFreeHeap(), ESP.getMinFreeHeap(),
                 ESP.getMaxAllocHeap());
+  // HARDWARE-1: the IMU (BMI270 on the Cardputer ADV) through M5Unified, which does not recognise the board by itself
+  imuReady = M5.Imu.begin(&M5.In_I2C);
+  sys.setMotionSensor(imuReady);
+  if (imuReady) CPLOG_I("MOTION", "IMU ready (type %d): pick up / shake / face down", (int)M5.Imu.getType());
+  else CPLOG_W("MOTION", "no IMU answered on the internal bus (0x68 / 0x69): motion features off");
+  // VALIDATION-14: a loop stuck for 30 s restarts the Cardputer with a crash report (VALIDATION-2) instead of freezing
+  // silently. 30 s: well above the slowest normal pass (map redraw ~4 s, LittleFS operations up to a few seconds).
+  if (esp_task_wdt_init(LOOP_WDT_S, true) == ESP_OK && esp_task_wdt_add(nullptr) == ESP_OK) {
+    CPLOG_I("MAIN", "loop watchdog: %u s", (unsigned)LOOP_WDT_S);
+  } else {
+    CPLOG_W("MAIN", "loop watchdog not started");
+  }
 }
 
 void loop() {
+  esp_task_wdt_reset();   // a pass of the loop: alive
   // Radio first: never let the UI delay packet handling
   meshLoop();
+  if (imuReady && millis() - lastImuMs >= 50) {   // 20 samples per second
+    lastImuMs = millis();
+    float ax, ay, az;
+    if (M5.Imu.getAccel(&ax, &ay, &az)) {
+      const MotionDetector::Event ev = motionDetector.feed(millis(), ax, ay, az);
+      if (ev != MotionDetector::Event::None) {
+        const bool wake = app.motion((uint8_t)ev);
+        if (wake && screenAsleep) { lastActivity = millis(); wakeScreen(); }
+        if (ev == MotionDetector::Event::FaceDown && settings.get().motion >= 2 && !screenAsleep) sleepScreen();
+      }
+    }
+  }
   board.loop();     // boot log replay + heartbeat
   console.loop();
   bench.loop();     // a running bench: one storage operation per pass
@@ -625,6 +764,7 @@ void loop() {
   while (keyboard.poll(e)) {
     lastActivity = millis();
     if (screenAsleep) {   // first key only wakes the screen
+      app.noteActivity();  // still a sign of life for the check-in (SECURITY-6)
       wakeScreen();
       continue;
     }

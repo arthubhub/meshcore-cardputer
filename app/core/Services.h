@@ -74,6 +74,7 @@ struct MeshEvent {
     ECHO,                 // repeaters were heard relaying one of our channel messages (RADIO-13): its count changed
     EXPIRED,              // messages of the conversation vanished (its timer, MESSAGING-20)
     RECORD,               // a new distance record (RADIO-18): title the node, text "12.3 km, heard directly"
+    WAITING,              // a private message got no ACK: it goes again when the contact is heard (MESSAGING-17)
   };
   Type type = NONE;
   ConvKey key;
@@ -86,6 +87,11 @@ class TrafficTracer;
 class ConversationTimers;
 class QuickReplies;
 class DistanceRecords;
+class Safety;
+class Storage;
+namespace telemetry { class Request; }
+namespace traceroute { class Request; }
+namespace repadmin { class Session; }
 
 struct NodeMatch {
   ConvKey key;
@@ -161,11 +167,37 @@ public:
   virtual const DistanceRecords& records() const = 0;
   virtual bool setPacketCapture(bool on) = 0;
   virtual bool packetCapture() const = 0;
+  // Telemetry (batch B1, as the phone app): ask a contact for its battery, temperature and position. One request at
+  // a time; its state and answer (Cayenne LPP) in telemetryRequest(). False: unknown contact, radio not ready.
+  virtual bool requestTelemetry(const ConvKey&) { return false; }
+  virtual const telemetry::Request* telemetryRequest() const { return nullptr; }
+  // Trace route (MESSAGING-5, B2): a TRACE through the repeaters of a contact's route and back, the SNR of each link.
+  // False: unknown contact, no route through a repeater (unknown or direct), radio not ready.
+  virtual bool startTrace(const ConvKey&) { return false; }
+  virtual const traceroute::Request* traceRequest() const { return nullptr; }
+  // A probe of a repeater in direct range (RADIO-3 / RADIO-1): a TRACE through it alone; the answer in traceRequest()
+  // (link 0: how it heard us, link 1: how we heard it). No contact or login needed: its key prefix is enough.
+  virtual bool probeRepeater(const ConvKey& node) { (void)node; return false; }
+  // Sharing as QR codes (MESSAGING-1 / -2, B3): our own public key; a joined channel's name and 16-byte secret
+  virtual bool selfPublicKey(uint8_t* out32) { (void)out32; return false; }
+  // Repeater administration (MESSAGING-4, batch C): log in to a repeater or room (its key prefix), then one request at
+  // a time: status, neighbours (what = repadmin::Session::Ask), or a CLI command ("clock sync", "advert", "reboot").
+  virtual bool adminLogin(const ConvKey& node, const char* password) { (void)node; (void)password; return false; }
+  virtual bool adminAsk(uint8_t what) { (void)what; return false; }
+  virtual bool adminCommand(const char* cli) { (void)cli; return false; }
+  virtual const repadmin::Session* adminSession() const { return nullptr; }
+  virtual bool channelSecret(const ConvKey& key, char* name, size_t n, uint8_t* secret16) {
+    (void)key; (void)name; (void)n; (void)secret16;
+    return false;
+  }
 };
 
 enum SoundKind : uint8_t { SOUND_DIRECT_MSG, SOUND_CHANNEL_MSG, SOUND_SENT, SOUND_FAIL };
 
 class SystemService {
+protected:
+  bool _quiet = false;
+
 public:
   virtual ~SystemService() {}
   virtual uint32_t millis() = 0;
@@ -177,6 +209,11 @@ public:
   virtual void beep(uint16_t freqHz, uint16_t durationMs) = 0;
   // Short notification jingles (respect the "Son" setting).
   virtual void playSound(SoundKind kind) = 0;
+  // Face down (HARDWARE-1): beeps and sounds stay quiet until turned back over
+  virtual void setQuiet(bool on) { _quiet = on; }
+  bool quiet() const { return _quiet; }
+  // Accelerometer present (the motion setting shows "no sensor" otherwise)
+  virtual bool hasMotionSensor() { return false; }
   // Called by long UI operations (map rendering) so the radio keeps being served.
   virtual void yield() {}
   // Dual-boot image (this firmware + the official MeshCore companion for the phone app):
@@ -214,6 +251,15 @@ struct UiSettings {
   // First-start setup done (UX-1). 1 by default, so that a settings file written before it existed counts as set up;
   // the firmware sets 0 when it finds no settings file at all (a new Cardputer, or settings lost).
   uint8_t setupDone = 1;
+  // Who may ask our battery, temperature and position (B1, telemetry::Mode): nobody by default, as the companion.
+  // The position also needs shareLocation, and goes out blurred by positionBlur.
+  uint8_t telemetryMode = 0;
+  // Battery saver (POWER-3): on, it set the screen timeout to 15 s, the brightness low and the auto share off; the
+  // values before it are kept here and come back when it is turned off
+  uint8_t saver = 0, saverPrevBrightness = 1, saverPrevAutoShare = 0;
+  uint16_t saverPrevTimeout = 60;
+  // Motion (HARDWARE-1): 0 off, 1 pick up or shake to wake the screen, 2 that and face down = silent
+  uint8_t motion = 2;
 };
 
 class SettingsService {
@@ -252,9 +298,12 @@ class BackupService {
 public:
   virtual ~BackupService() {}
   virtual bool available() = 0;                          // SD card mounted
-  virtual bool exportConfig(char* msg, size_t n) = 0;    // msg: short result for the user
+  // passphrase "": the plain format (older firmwares read it); else encrypted (SECURITY-1). msg: result for the user
+  virtual bool exportConfig(const char* passphrase, char* msg, size_t n) = 0;
+  // The backup on the card: 0 none or unreadable, 1 plain, 2 encrypted (a passphrase is needed)
+  virtual int backupKind() { return 1; }
   // On success the device restarts a moment later to load the restored configuration.
-  virtual bool importConfig(char* msg, size_t n) = 0;
+  virtual bool importConfig(const char* passphrase, char* msg, size_t n) = 0;
 };
 
 // Theme files the user adds (custom themes): /themes/*.txt on the SD card. Read once at start.
@@ -274,4 +323,6 @@ struct Services {
   TileSource* tiles;    // nullptr when the firmware is built without the map
   BackupService* backup;
   ThemeSource* themes;  // nullptr: built-in themes only
+  Safety* safety;       // SOS beacon and check-in (batch D); nullptr: not in this build
+  Storage* sdFiles;     // files on the SD card (GPX tracks, exports); its calls fail without a card; nullptr: none
 };

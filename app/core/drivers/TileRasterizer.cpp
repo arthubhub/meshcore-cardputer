@@ -11,6 +11,26 @@ bool TileRasterizer::readRow(TileSource& source, const TileBlit& b, int sourceRo
   return true;
 }
 
+bool TileRasterizer::drawWithFallback(TileSource& source, const TileBlit& blit, RowSink& sink, int* levelsUp) {
+  TileBlit b = blit;
+  for (int up = 0; up <= MAX_FALLBACK; up++) {
+    if (draw(source, b, sink)) {
+      if (levelsUp) *levelsUp = up;
+      return true;
+    }
+    if (!b.hasData || b.z == 0) break;
+    // The parent tile covers twice the area: this tile is the quarter at ((x & 1), (y & 1)) of it, drawn twice larger
+    const int cell = b.shift >= 0 ? TileGrid::TILE_SIZE << b.shift : TileGrid::TILE_SIZE >> -b.shift;
+    b.localX += (b.x & 1) * cell;
+    b.localY += (b.y & 1) * cell;
+    b.x >>= 1;
+    b.y >>= 1;
+    b.z -= 1;
+    b.shift += 1;
+  }
+  return false;
+}
+
 bool TileRasterizer::draw(TileSource& source, const TileBlit& b, RowSink& sink) {
   if (!b.hasData || !source.beginTile(b.z, b.x, b.y)) return false;
   bool ok = true;

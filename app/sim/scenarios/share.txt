@@ -1,0 +1,48 @@
+# Sharing as QR codes the MeshCore app scans (MESSAGING-1 / -2, batch B3): my contact (Q in Contacts), a channel and a
+# contact (Q in Messages). The links follow docs.meshcore.io/qr_codes; the PNGs decode to the same links.
+name Cardputer
+time 1793541600
+contact Bob 1 fav key 8273c7
+rxch Public Alice Hello everyone
+rx Bob Salut
+
+# --- My contact
+key c
+key q
+expect-screen Share
+expect-share meshcore://contact/add?name=Cardputer&public_key=338eb19a47ee15e1de7895094e0fccf49d7c8413a82dbc7f16af7bd801ed57e1&type=1
+shot q1_my_contact
+key `
+key `
+
+# --- Messages: Public (the channel everyone has), then Bob
+key m
+expect-screen Messages
+key q
+expect-screen Share
+expect-share meshcore://channel/add?name=Public&secret=8b3387e9c5cdea6ac9e5edbaa115cd72
+shot q2_public_channel
+key `
+key .
+key q
+expect-screen Share
+expect-share meshcore://contact/add?name=Bob&public_key=8273c70000000000000000000000000000000000000000000000000000000000&type=1
+shot q3_contact_bob
+key `
+key `
+
+# --- French
+lang fr
+key c
+key q
+expect-screen Partager
+shot q4_my_contact_fr
+key `
+key `
+
+# --- A long name with accents (31 bytes, mostly escaped): a bigger code over the whole height, still readable
+name Équipe-Sécurité-Vallée-Été
+key c
+key q
+expect-screen Partager
+shot q5_long_name

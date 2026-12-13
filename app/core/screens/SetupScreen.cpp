@@ -69,7 +69,7 @@ void SetupScreen::useLongitude(double lon) {
 void SetupScreen::onNameDone(App& app, const char* text, void*) {
   if (!*text) return;                       // empty: keep the name
   UiSettings s = app.services().settings->get();
-  snprintf(s.nodeName, sizeof(s.nodeName), "%s", text);
+  utf8Copy(s.nodeName, sizeof(s.nodeName), text);
   app.services().settings->save(s);
 }
 

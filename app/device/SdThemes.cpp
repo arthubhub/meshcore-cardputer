@@ -9,8 +9,9 @@ void SdThemes::scan() {
   _n = 0;
   if (!sdcard::mounted()) return;
   sdcard::Lock lock;
+  if (!SD.exists("/themes")) return;           // no themes folder: nothing to do (and no SD layer error in the log)
   File dir = SD.open("/themes");
-  if (!dir || !dir.isDirectory()) return;      // no themes folder: nothing to do, no message
+  if (!dir || !dir.isDirectory()) return;
   int seen = 0;
   for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
     const char* base = strrchr(f.name(), '/');

@@ -10,6 +10,8 @@ public:
 
   // Prepares the screen; call before App::push().
   void setup(const char* title, const char* initial, size_t maxBytes, DoneFn done, void* ctx);
+  // A passphrase (SECURITY-1): shown as stars, wiped from memory once used. Call after setup().
+  void setMasked(bool on) { _masked = on; }
 
   const char* title() const override { return _title; }
   const char* help() const override { return tr("Enter ok  Fn+` cancel  Alt+e é è ê", "Entrée ok  Fn+` annuler  Alt+e é è ê"); }
@@ -25,6 +27,7 @@ private:
   DoneFn _done = nullptr;
   void* _ctx = nullptr;
   bool _cursorOn = true;
+  bool _masked = false;
   uint32_t _lastBlink = 0;
 };
 
@@ -52,8 +55,8 @@ public:
   bool onKey(App& app, const KeyEvent& e) override;
   void draw(App& app, lgfx::LovyanGFX& g) override;
 
-  enum Item { LANGUAGE, NAME, RADIO, RADIO_INFO, TX_POWER, REGION, PATH_ID, TIMEZONE, SUMMER_TIME, SCREEN_TIMEOUT, BRIGHTNESS, THEME, SOUND,
-              SILENT, SHARE_LOCATION, LOCATION_BLUR, AUTO_SHARE, BACKUP, RESTORE, PACKETS, PHONE_MODE, SYSTEM, SETUP_AGAIN, TOUR,
+  enum Item { LANGUAGE, NAME, RADIO, RADIO_INFO, TX_POWER, REGION, PATH_ID, TIMEZONE, SUMMER_TIME, SCREEN_TIMEOUT, BRIGHTNESS, SAVER, THEME, SOUND,
+              SILENT, SHARE_LOCATION, LOCATION_BLUR, AUTO_SHARE, TELEMETRY, BACKUP, RESTORE, PACKETS, PHONE_MODE, SYSTEM, SETUP_AGAIN, TOUR, MOTION, EXPORT,
               COUNT };
 
 private:
@@ -61,6 +64,8 @@ private:
   void formatValue(App& app, int item, char* out, size_t n);
   static void onNameDone(App& app, const char* text, void* ctx);
   static void onRegionDone(App& app, const char* text, void* ctx);
+  static void onBackupPass(App& app, const char* text, void* ctx);
+  static void onRestorePass(App& app, const char* text, void* ctx);
 
   TextInputScreen& _input;
   SystemScreen& _system;
