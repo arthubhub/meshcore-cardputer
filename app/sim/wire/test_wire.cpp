@@ -20,6 +20,11 @@
 #include "../fakes/FakeStorage.h"
 #include "../../device/ContactPositions.h"
 #include "../../device/MessageRoute.h"
+#include "../../core/drivers/Telemetry.h"
+#include "../../core/drivers/TraceRoute.h"
+#include "../../core/drivers/RepeaterAdmin.h"
+#include "../../core/drivers/BackupCrypto.h"
+#include "../../core/drivers/BackupFile.h"
 #include <map>
 
 #include <deque>
@@ -73,7 +78,7 @@ public:
     if (inbox.empty()) return 0;
     std::vector<uint8_t> f = inbox.front();
     inbox.pop_front();
-    memcpy(b, f.data(), f.size());
+    if (!f.empty()) memcpy(b, f.data(), f.size());
     return (int)f.size();
   }
   uint32_t getEstAirtimeFor(int) override { return 20; }
@@ -201,7 +206,6 @@ protected:
     ArchivingChatMesh::onAdvertRecv(p, id, ts, data, len);
     positions.afterAdvert(before, lookupContactByPubKey(id.pub_key, PUB_KEY_SIZE), ts, data, len);
   }
-  void onCommandDataRecv(const ContactInfo&, mesh::Packet*, uint32_t, const char*) override {}
   void onCLICommandRecv(const ContactInfo&, mesh::Packet*, uint32_t, const char*, char*) override {}
   void onSignedMessageRecv(const ContactInfo&, mesh::Packet*, uint32_t, const uint8_t*, const char*) override {}
   uint32_t calcFloodTimeoutMillisFor(uint32_t) const override { return 2000; }
@@ -212,8 +216,101 @@ protected:
     lastMsg = StoredMsg();
     MessageRoute::receivedOnChannel(lastMsg, *p);
   }
-  uint8_t onContactRequest(const ContactInfo&, uint32_t, const uint8_t*, uint8_t, uint8_t*) override { return 0; }
-  void onContactResponse(const ContactInfo&, const uint8_t*, uint8_t) override {}
+public:
+  // Telemetry (B1), the same portable calls as CardputerMesh
+  uint8_t telemetryMode = telemetry::NOBODY;
+  bool shareLocation = false;
+  telemetry::Self self;
+  telemetry::Request asked;
+  int telemetryRequestsSeen = 0;
+  int askTelemetry(ChatNode& other, uint8_t inverseMask = 0) {
+    uint32_t tag = 0, est = 0;
+    int r;
+    if (inverseMask) {
+      const uint8_t req[5] = {telemetry::REQ_TYPE, inverseMask, 0, 0, 0};
+      r = sendRequest(*contact(other), req, sizeof(req), tag, est);
+    } else {
+      r = sendRequest(*contact(other), telemetry::REQ_TYPE, tag, est);
+    }
+    if (r != MSG_SEND_FAILED) asked.start(ConvKey(), tag, g_now, est);
+    return r;
+  }
+  uint8_t onContactRequest(const ContactInfo& c, uint32_t ts, const uint8_t* data, uint8_t len, uint8_t* reply) override {
+    telemetryRequestsSeen++;
+    return (uint8_t)telemetry::answerRequest(data, len, ts, telemetryMode, c.isFav(), shareLocation, self, reply, 68);
+  }
+  // Repeater administration (batch C), the same calls as CardputerMesh
+  repadmin::Session admin;
+  ContactInfo* adminTarget = nullptr;
+  bool adminLogin(const mesh::LocalIdentity& rep, const char* password) {
+    adminTarget = lookupContactByPubKey(rep.pub_key, PUB_KEY_SIZE);
+    if (!adminTarget) return false;
+    uint32_t est = 0;
+    if (sendLogin(*adminTarget, password, est) == MSG_SEND_FAILED) return false;
+    admin.begin(adminTarget->id.pub_key, g_now, est);
+    return true;
+  }
+  bool adminAsk(repadmin::Session::Ask what) {
+    uint32_t tag = 0, est = 0;
+    int r;
+    if (what == repadmin::Session::Ask::Status) {
+      r = sendRequest(*adminTarget, repadmin::REQ_STATUS, tag, est);
+    } else {
+      uint8_t req[16];
+      const size_t n = repadmin::buildNeighboursRequest(repadmin::Session::MAX_NEIGHBOURS, 0, 0x1234, req, sizeof(req));
+      r = sendRequest(*adminTarget, req, (uint8_t)n, tag, est);
+    }
+    if (r == MSG_SEND_FAILED) return false;
+    admin.asked(what, tag, g_now, est);
+    return true;
+  }
+  bool adminCommand(const char* cmd) {
+    uint32_t est = 0;
+    if (sendCommandData(*adminTarget, getRTCClock()->getCurrentTimeUnique(), 0, TXT_TYPE_CLI_DATA, cmd, est) ==
+        MSG_SEND_FAILED) return false;
+    admin.asked(repadmin::Session::Ask::Command, 0, g_now, est);
+    return true;
+  }
+  void onCommandDataRecv(const ContactInfo& c, mesh::Packet*, uint32_t, const char* text) override {
+    admin.onText(c.id.pub_key, text, g_now);
+  }
+  // Trace route (B2), the same portable calls as CardputerMesh
+  traceroute::Request traced;
+  size_t traceTo(ChatNode& other, uint32_t tag) {
+    ContactInfo* c = contact(other);
+    if (!c || c->out_path_len == OUT_PATH_UNKNOWN) return 0;
+    PathView v(c->out_path_len, c->out_path, sizeof(c->out_path));
+    const uint8_t code = traceroute::sizeCode(v.hashBytes());
+    uint8_t path[64];
+    const size_t n = traceroute::buildPath(v, code, path, sizeof(path));
+    if (!n) return 0;
+    mesh::Packet* p = createTrace(tag, 0, code);
+    if (!p) return 0;
+    sendDirect(p, path, (uint8_t)n);
+    traced.start(c->id.pub_key, tag, g_now, 2000);
+    return n;
+  }
+  // A probe of a repeater in direct range (RADIO-3 / RADIO-1), as CardputerMesh::probeRepeater: a trace through it alone
+  bool probe(const mesh::Identity& rep, uint32_t tag, int idBytes = 1) {
+    mesh::Packet* p = createTrace(tag, 0, idBytes >= 2 ? 1 : 0);
+    if (!p) return false;
+    sendDirect(p, rep.pub_key, (uint8_t)(idBytes >= 2 ? 2 : 1));
+    traced.start(rep.pub_key, tag, g_now, 2000);
+    return true;
+  }
+  void onTraceRecv(mesh::Packet* pkt, uint32_t tag, uint32_t, uint8_t flags, const uint8_t* snrs, const uint8_t* hashes,
+                   uint8_t len) override {
+    traceroute::Result r;
+    if (traceroute::parse(snrs, pkt->path_len, hashes, len, flags, pkt->getSNR(), r)) traced.onTrace(tag, r, g_now);
+  }
+  void onContactResponse(const ContactInfo& c, const uint8_t* data, uint8_t len) override {
+    uint32_t tag;
+    if (len < 4) return;
+    memcpy(&tag, data, 4);
+    if (adminTarget && admin.onLogin(c.id.pub_key, data + 4, len - 4, g_now)) return;   // a login answer has no tag
+    if (admin.onResponse(c.id.pub_key, tag, data + 4, len - 4, g_now)) return;
+    asked.onResponse(tag, data + 4, len - 4, g_now);
+  }
 
 private:
   void record(const mesh::Packet& p, int len, bool tx) {   // CardputerMesh::recordPacket
@@ -232,6 +329,132 @@ private:
   }
   std::string _name;
   ChannelDetails* _ch = nullptr;
+};
+
+// ---------------------------------------------------------------- a repeater with simple_repeater's server side
+// Login (ANON_REQ with a password), status and neighbours requests, CLI commands: the logic and the answer formats of
+// meshcore/examples/simple_repeater/MyMesh.cpp (v1.18), condensed (no region scopes, no stored ACL).
+
+struct RepStats {   // RepeaterStats of simple_repeater/MyMesh.h
+  uint16_t batt_milli_volts, curr_tx_queue_len;
+  int16_t noise_floor, last_rssi;
+  uint32_t n_packets_recv, n_packets_sent, total_air_time_secs, total_up_time_secs;
+  uint32_t n_sent_flood, n_sent_direct, n_recv_flood, n_recv_direct;
+  uint16_t err_events;
+  int16_t last_snr;
+  uint16_t n_direct_dups, n_flood_dups;
+  uint32_t total_rx_air_time_secs, n_recv_errors;
+};
+
+class AdminRepeater : private NodeParts, public mesh::Mesh {
+public:
+  explicit AdminRepeater(FakeRadio& r, uint32_t seed)
+    : NodeParts(seed), mesh::Mesh(r, partClock, partRng, partRtc, partPool, partTables) {}
+  std::string password = "secret", guestPassword = "guest";
+  uint32_t clock = 1700000000;     // its own clock, behind ours: "clock sync" moves it
+  int adverts = 0, reboots = 0;
+  struct Client { mesh::Identity id; uint8_t secret[PUB_KEY_SIZE]; bool admin; uint32_t lastTs; };
+  std::vector<Client> clients;
+  std::vector<std::pair<std::vector<uint8_t>, int8_t>> neighbours;   // key prefix (4), SNR x 4
+  void start() { begin(); self_id = mesh::LocalIdentity(&partRng); }
+  const mesh::LocalIdentity& id() const { return self_id; }
+  void advertise() {
+    uint8_t data[MAX_ADVERT_DATA_SIZE];
+    AdvertDataBuilder b(ADV_TYPE_REPEATER, "Pic");
+    sendFlood(createAdvert(self_id, data, b.encodeTo(data)), (uint32_t)0, (uint8_t)1);
+  }
+protected:
+  float getAirtimeBudgetFactor() const override { return 1.0f; }
+  uint32_t getRetransmitDelay(const mesh::Packet*) override { return 10; }
+  uint32_t getDirectRetransmitDelay(const mesh::Packet*) override { return 10; }
+  int calcRxDelay(float, uint32_t) const override { return 0; }
+  bool allowPacketForward(const mesh::Packet*) override { return true; }
+  void reply(mesh::Packet* in, const Client& c, const uint8_t* data, size_t len, uint8_t type = PAYLOAD_TYPE_RESPONSE) {
+    if (in->isRouteFlood()) {
+      mesh::Packet* p = createPathReturn(c.id, c.secret, in->path, in->path_len, type, data, len);
+      if (p) sendFlood(p, (uint32_t)10, (uint8_t)in->getPathHashSize());
+    } else {
+      mesh::Packet* p = createDatagram(type, c.id, c.secret, data, len);
+      if (p) sendFlood(p, (uint32_t)10, (uint8_t)1);
+    }
+  }
+  void onAnonDataRecv(mesh::Packet* pkt, const uint8_t* secret, const mesh::Identity& sender, uint8_t* data,
+                      size_t len) override {
+    if (pkt->getPayloadType() != PAYLOAD_TYPE_ANON_REQ || len < 5) return;
+    uint32_t ts;
+    memcpy(&ts, data, 4);
+    data[len] = 0;
+    const char* pw = (const char*)&data[4];
+    bool isAdmin;
+    if (password == pw) isAdmin = true;
+    else if (guestPassword == pw) isAdmin = false;
+    else return;   // a wrong password gets no answer
+    Client c{sender, {}, isAdmin, ts};
+    memcpy(c.secret, secret, PUB_KEY_SIZE);
+    clients.push_back(c);
+    uint8_t r[13] = {};
+    memcpy(r, &clock, 4);
+    r[4] = 0;                  // RESP_SERVER_LOGIN_OK
+    r[6] = isAdmin ? 1 : 0;
+    r[7] = isAdmin ? 3 : 2;
+    reply(pkt, c, r, sizeof(r));
+  }
+  int searchPeersByHash(const uint8_t* hash) override {
+    _matches.clear();
+    for (size_t i = 0; i < clients.size(); i++) if (clients[i].id.isHashMatch(hash)) _matches.push_back((int)i);
+    return (int)_matches.size();
+  }
+  void getPeerSharedSecret(uint8_t* dest, int idx) override { memcpy(dest, clients[_matches[idx]].secret, PUB_KEY_SIZE); }
+  void onPeerDataRecv(mesh::Packet* pkt, uint8_t type, int idx, const uint8_t*, uint8_t* data, size_t len) override {
+    Client& c = clients[_matches[idx]];
+    uint32_t ts;
+    memcpy(&ts, data, 4);
+    uint8_t r[180];
+    memcpy(r, &ts, 4);   // the asker's tag, reflected
+    if (type == PAYLOAD_TYPE_REQ && ts > c.lastTs) {
+      c.lastTs = ts;
+      if (data[4] == repadmin::REQ_STATUS) {
+        RepStats s = {};
+        s.batt_milli_volts = 4123;
+        s.noise_floor = -110;
+        s.n_packets_recv = 5000;
+        s.n_packets_sent = 1200;
+        s.total_up_time_secs = 2 * 86400 + 3600;
+        s.total_air_time_secs = 360;
+        s.last_snr = 22;
+        memcpy(r + 4, &s, sizeof(s));
+        reply(pkt, c, r, 4 + sizeof(s));
+      } else if (data[4] == repadmin::REQ_NEIGHBOURS && data[5] == 0) {
+        const int want = data[6], prefix = data[10];
+        int16_t total = (int16_t)neighbours.size(), count = 0;
+        size_t k = 8;
+        for (auto& nb : neighbours) {
+          if (count >= want) break;
+          memcpy(r + k, nb.first.data(), prefix); k += prefix;
+          uint32_t ago = 60u * (count + 1);
+          memcpy(r + k, &ago, 4); k += 4;
+          r[k++] = (uint8_t)nb.second;
+          count++;
+        }
+        memcpy(r + 4, &total, 2);
+        memcpy(r + 6, &count, 2);
+        reply(pkt, c, r, k);
+      }
+    } else if (type == PAYLOAD_TYPE_TXT_MSG && len > 5 && c.admin) {
+      data[len] = 0;
+      const char* cmd = (const char*)&data[5];
+      char* out = (char*)&r[5];
+      if (!strncmp(cmd, "clock sync", 10)) {
+        if (ts > clock) { clock = ts + 1; strcpy(out, "OK - clock set"); } else strcpy(out, "ERR: clock cannot go backwards");
+      } else if (!strncmp(cmd, "advert", 6)) { adverts++; strcpy(out, "OK - Advert sent"); }
+      else if (!strncmp(cmd, "reboot", 6)) { reboots++; return; }   // restarts at once: no answer
+      else strcpy(out, "Unknown command");
+      r[4] = (TXT_TYPE_CLI_DATA << 2);
+      reply(pkt, c, r, 5 + strlen(out), PAYLOAD_TYPE_TXT_MSG);
+    }
+  }
+private:
+  std::vector<int> _matches;
 };
 
 // ---------------------------------------------------------------- a repeater that decides like simple_repeater
@@ -1033,6 +1256,352 @@ TEST(forged_packets_cost_a_bounded_number_of_key_exchanges) {
   CHECK(n.a.archiveStats().ecdh <= (uint32_t)ArchivingChatMesh::ECDH_PER_MINUTE);
   CHECK(n.a.archiveStats().ecdhRefused > 0);
   CHECK(n.a.inbox.empty());
+}
+
+// Breakage test (improvement batch A): anything can come over the air. Real frames of this network, damaged, cut or
+// replaced by random bytes (at most 255, what the radio delivers), go into A's receiver; A must survive (no crash, no
+// memory error under `make asan`) and still exchange messages with B afterwards.
+// ---------------------------------------------------------------- telemetry (batch B1)
+
+static int readings(const telemetry::Request& q, telemetry::Reading* r) {
+  return telemetry::decode(q.data(), q.size(), r, 8);
+}
+
+TEST(telemetry_round_trip_through_the_repeater) {
+  Net n;
+  n.meet();
+  n.b.self.batteryMv = 3870;
+  n.b.self.mcuTempC = 31.5f;
+  n.b.self.hasPos = true;
+  n.b.self.lat = 47.2184;
+  n.b.self.lon = -1.5536;
+  // Nobody (the default): the request arrives, no answer goes back
+  CHECK(n.a.askTelemetry(n.b) == MSG_SEND_SENT_FLOOD);
+  n.run();
+  CHECK(n.b.telemetryRequestsSeen == 1);
+  CHECK(n.a.asked.state() == telemetry::Request::State::Waiting);
+  n.run(30000);
+  n.a.asked.tick(g_now);
+  CHECK(n.a.asked.state() == telemetry::Request::State::NoAnswer);
+  // Everyone, location not shared: battery and temperature come back, matched by the tag
+  n.b.telemetryMode = telemetry::EVERYONE;
+  n.a.askTelemetry(n.b);
+  n.run();
+  CHECK(n.a.asked.state() == telemetry::Request::State::Answered);
+  telemetry::Reading r[8];
+  CHECK(readings(n.a.asked, r) == 2);
+  CHECK(r[0].type == telemetry::VOLTAGE && fabs(r[0].v[0] - 3.87) < 1e-9);
+  CHECK(r[1].type == telemetry::TEMPERATURE && fabs(r[1].v[0] - 31.5) < 1e-9);
+  // The answer to a flood request taught A the path: the next request goes direct
+  CHECK(n.a.contact(n.b)->out_path_len != OUT_PATH_UNKNOWN);
+  n.b.shareLocation = true;
+  CHECK(n.a.askTelemetry(n.b) == MSG_SEND_SENT_DIRECT);
+  n.run();
+  CHECK(n.a.asked.state() == telemetry::Request::State::Answered);
+  CHECK(readings(n.a.asked, r) == 3);   // 23 bytes padded to 28: the padding is not read as readings
+  CHECK(r[2].type == telemetry::GPS && fabs(r[2].v[0] - 47.2184) < 1e-9 && fabs(r[2].v[1] + 1.5536) < 1e-9);
+  // The asker can say what it does not want (the app's inverse mask): no position
+  n.a.askTelemetry(n.b, telemetry::PERM_LOCATION);
+  n.run();
+  CHECK(readings(n.a.asked, r) == 2);
+}
+
+TEST(telemetry_for_favourites_only) {
+  Net n;
+  n.meet();
+  n.b.telemetryMode = telemetry::FAVOURITES;
+  n.b.self.batteryMv = 4000;
+  n.a.askTelemetry(n.b);
+  n.run();
+  CHECK(n.a.asked.state() == telemetry::Request::State::Waiting);   // A is not one of B's favourites
+  n.b.favourite(n.a);
+  n.a.askTelemetry(n.b);
+  n.run();
+  CHECK(n.a.asked.state() == telemetry::Request::State::Answered);
+  // A stray answer (another tag) is not taken for ours
+  const uint32_t before = n.a.asked.size();
+  CHECK(!n.a.asked.onResponse(n.a.asked.tag() + 1, nullptr, 0, g_now));
+  CHECK(n.a.asked.size() == before);
+}
+
+// ---------------------------------------------------------------- trace route (batch B2)
+
+TEST(trace_goes_through_the_repeaters_and_back) {
+  for (int bytes = 1; bytes <= 3; bytes++) {
+    Chain n;
+    n.a.floods.configure(bytes, "");
+    n.b.floods.configure(bytes, "");
+    n.meet();
+    CHECK(n.a.send(n.b, "hello") == MSG_SEND_SENT_FLOOD);   // the ACK teaches A the route
+    n.run();
+    ContactInfo* c = n.a.contact(n.b);
+    CHECK(c->out_path_len != OUT_PATH_UNKNOWN && (c->out_path_len & 63) == 2);
+    const size_t sent = n.a.traceTo(n.b, 0xC0FFEE00u + bytes);
+    const int id = bytes >= 2 ? 2 : 1;
+    CHECK(sent == (size_t)(3 * id));                       // R1 R2 R1
+    n.run();
+    CHECK(n.a.traced.state() == traceroute::Request::State::Answered);
+    const traceroute::Result& r = n.a.traced.result();
+    CHECK(r.count == 4 && r.idBytes == id);
+    CHECK(r.link[0].fromSelf && !memcmp(r.link[0].to, n.first.id().pub_key, id));
+    CHECK(!memcmp(r.link[1].from, n.first.id().pub_key, id) && !memcmp(r.link[1].to, n.second.id().pub_key, id));
+    CHECK(!memcmp(r.link[2].from, n.second.id().pub_key, id) && !memcmp(r.link[2].to, n.first.id().pub_key, id));
+    CHECK(r.link[3].toSelf && !memcmp(r.link[3].from, n.first.id().pub_key, id));
+    for (int i = 0; i < r.count; i++) CHECK(fabs(r.link[i].snr + 7.5f) < 1e-6);   // the fake radio's SNR
+    CHECK(n.b.inbox.size() == 1);                          // B never sees the trace as a message
+  }
+}
+
+TEST(a_trace_to_a_direct_neighbour_is_not_sent) {
+  Net n;
+  n.meet();
+  // Through the one repeater: R only
+  n.a.send(n.b, "x");
+  n.run();
+  CHECK(n.a.traceTo(n.b, 7) == 1);
+  n.run();
+  CHECK(n.a.traced.state() == traceroute::Request::State::Answered && n.a.traced.result().count == 2);
+  // No route known: nothing sent
+  Net m;
+  m.meet();
+  CHECK(m.a.traceTo(m.b, 8) == 0);
+  CHECK(m.a.traced.state() == traceroute::Request::State::Idle);
+}
+
+// ---------------------------------------------------------------- repeater administration (batch C)
+
+struct AdminNet {
+  FakeRadio ra, rr;
+  ChatNode a{ra, 11};
+  AdminRepeater r{rr, 77};
+  AdminNet() {
+    link(ra, rr);
+    a.start("Alice");
+    r.start();
+    r.advertise();
+    run();
+  }
+  void run(int ms = 3000) {
+    for (int t = 0; t < ms; t += 10) {
+      g_now += 10;
+      a.loop();
+      r.loop();
+    }
+  }
+};
+
+TEST(repeater_admin_login_status_neighbours_commands) {
+  AdminNet n;
+  using S = repadmin::Session;
+  CHECK(n.a.adminLogin(n.r.id(), "secret"));
+  n.run();
+  CHECK(n.a.admin.state() == S::State::Ready && n.a.admin.admin());
+  // Status
+  CHECK(n.a.adminAsk(S::Ask::Status));
+  n.run();
+  CHECK(n.a.admin.hasStatus() && n.a.admin.pending() == S::Ask::None);
+  CHECK(n.a.admin.status().battMv == 4123 && n.a.admin.status().noiseFloor == -110);
+  CHECK(n.a.admin.status().upSecs == 2 * 86400 + 3600 && fabs(n.a.admin.status().lastSnr - 5.5f) < 1e-6);
+  // Neighbours: strongest first as asked; 4 key bytes each
+  n.r.neighbours.push_back({{0xA1, 1, 2, 3}, 24});
+  n.r.neighbours.push_back({{0xB2, 4, 5, 6}, -12});
+  CHECK(n.a.adminAsk(S::Ask::Neighbours));
+  n.run();
+  CHECK(n.a.admin.neighbourCount() == 2 && n.a.admin.neighbourTotal() == 2);
+  CHECK(n.a.admin.neighbour(0).prefix[0] == 0xA1 && fabs(n.a.admin.neighbour(1).snr + 3.0f) < 1e-6);
+  CHECK(n.a.admin.neighbour(1).heardSecsAgo == 120);
+  // Clock sync: the repeater was behind, it takes our time
+  CHECK(n.a.adminCommand("clock sync"));
+  n.run();
+  CHECK(!strncmp(n.a.admin.lastReply(), "OK - clock set", 14));
+  CHECK(n.r.clock > 1793541600);
+  CHECK(n.a.adminCommand("advert"));
+  n.run();
+  CHECK(n.r.adverts == 1 && !strcmp(n.a.admin.lastReply(), "OK - Advert sent"));
+  // Reboot: no answer, the request times out but the session stays
+  CHECK(n.a.adminCommand("reboot"));
+  n.run(20000);
+  n.a.admin.tick(g_now);
+  CHECK(n.r.reboots == 1 && n.a.admin.timedOut() && n.a.admin.state() == S::State::Ready);
+}
+
+TEST(repeater_admin_wrong_password_and_guest) {
+  AdminNet n;
+  using S = repadmin::Session;
+  CHECK(n.a.adminLogin(n.r.id(), "nope"));
+  n.run(20000);
+  n.a.admin.tick(g_now);
+  CHECK(n.a.admin.state() == S::State::Failed && n.a.admin.timedOut());
+  // Guest: status yes, CLI commands ignored (admins only)
+  CHECK(n.a.adminLogin(n.r.id(), "guest"));
+  n.run();
+  CHECK(n.a.admin.state() == S::State::Ready && !n.a.admin.admin());
+  CHECK(n.a.adminAsk(S::Ask::Status));
+  n.run();
+  CHECK(n.a.admin.hasStatus());
+  CHECK(n.a.adminCommand("advert"));
+  n.run(20000);
+  n.a.admin.tick(g_now);
+  CHECK(n.r.adverts == 0 && n.a.admin.timedOut());
+}
+
+// ---------------------------------------------------------------- encrypted SD backup (SECURITY-1, batch D4)
+
+static std::vector<uint8_t> unhex(const char* h) {
+  std::vector<uint8_t> v;
+  for (; h[0] && h[1]; h += 2) { unsigned x; sscanf(h, "%2x", &x); v.push_back((uint8_t)x); }
+  return v;
+}
+
+TEST(backup_crypto_reference_vectors) {
+  // PBKDF2-HMAC-SHA256, RFC 7914 section 11: "passwd" / "salt", 1 iteration, 64 bytes
+  uint8_t dk[64];
+  backupcrypto::pbkdf2Sha256((const uint8_t*)"passwd", 6, (const uint8_t*)"salt", 4, 1, dk, 64);
+  CHECK(unhex("55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783") ==
+        std::vector<uint8_t>(dk, dk + 64));
+  // and "Password" / "NaCl", 80000 iterations
+  backupcrypto::pbkdf2Sha256((const uint8_t*)"Password", 8, (const uint8_t*)"NaCl", 4, 80000, dk, 64);
+  CHECK(unhex("4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d") ==
+        std::vector<uint8_t>(dk, dk + 64));
+  // AES-256-GCM, test case 16 of the GCM specification (McGrew and Viega)
+  const auto key = unhex("feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308");
+  const auto iv = unhex("cafebabefacedbaddecaf888");
+  const auto pt = unhex("d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39");
+  const auto aad = unhex("feedfacedeadbeeffeedfacedeadbeefabaddad2");
+  const auto ct = unhex("522dc1f099567d07f47f37a32a84427d643a8cdcbfe5c0c97598a2bd2555d1aa8cb08e48590dbb3da7b08b1056828838c5f61e6393ba7a0abcc9f662");
+  const auto tag = unhex("76fc6ece0f4e1768cddf8853bb2d551b");
+  backupcrypto::Gcm g;
+  CHECK(g.begin(key.data(), iv.data(), aad.data(), aad.size()));
+  std::vector<uint8_t> out(pt.size());
+  g.encrypt(out.data(), pt.data(), 20);              // in two pieces, as the backup streams it
+  g.encrypt(out.data() + 20, pt.data() + 20, pt.size() - 20);
+  uint8_t t[16];
+  g.tag(t);
+  CHECK(out == ct && std::vector<uint8_t>(t, t + 16) == tag);
+  CHECK(g.begin(key.data(), iv.data(), aad.data(), aad.size()));
+  g.decrypt(out.data(), ct.data(), ct.size());
+  CHECK(out == pt && g.check(tag.data()));
+}
+
+TEST(backup_sealed_round_trip_wrong_passphrase_and_tampering) {
+  using namespace backupfile;
+  // Seal: header as authenticated data, records encrypted, tag at the end (what DeviceBackup writes)
+  SealedHeader h{MAGIC, V_SEALED, CIPHER_PBKDF2_AES256GCM, 2000, {}, {}};
+  for (int i = 0; i < 16; i++) h.salt[i] = (uint8_t)(i * 7 + 1);
+  for (int i = 0; i < 12; i++) h.iv[i] = (uint8_t)(i * 13 + 5);
+  std::vector<uint8_t> body = {0, 3, 0, 0, 0, 'k', 'e', 'y', 2, 2, 0, 0, 0, 'c', 'h'};
+  auto seal = [&](const char* pass) {
+    uint8_t key[32];
+    backupcrypto::pbkdf2Sha256((const uint8_t*)pass, strlen(pass), h.salt, 16, h.iterations, key, 32);
+    std::vector<uint8_t> f((uint8_t*)&h, (uint8_t*)&h + sizeof(h));
+    std::vector<uint8_t> c(body.size());
+    backupcrypto::Gcm g;
+    g.begin(key, h.iv, &h, sizeof(h));
+    g.encrypt(c.data(), body.data(), body.size());
+    uint8_t t[16];
+    g.tag(t);
+    f.insert(f.end(), c.begin(), c.end());
+    f.insert(f.end(), t, t + 16);
+    return f;
+  };
+  auto open = [&](const std::vector<uint8_t>& f, const char* pass, std::vector<uint8_t>* plain) {
+    if (kind(f.data(), f.size()) != Kind::Sealed || f.size() < sizeof(SealedHeader) + TAG_SIZE) return false;
+    SealedHeader fh;
+    memcpy(&fh, f.data(), sizeof(fh));
+    uint8_t key[32];
+    backupcrypto::pbkdf2Sha256((const uint8_t*)pass, strlen(pass), fh.salt, 16, fh.iterations, key, 32);
+    const size_t n = f.size() - sizeof(fh) - TAG_SIZE;
+    std::vector<uint8_t> p(n);
+    backupcrypto::Gcm g;
+    g.begin(key, fh.iv, f.data(), sizeof(fh));
+    g.decrypt(p.data(), f.data() + sizeof(fh), n);
+    if (!g.check(f.data() + sizeof(fh) + n)) return false;
+    if (plain) *plain = p;
+    return true;
+  };
+  const auto f = seal("correct horse");
+  std::vector<uint8_t> back;
+  CHECK(open(f, "correct horse", &back) && back == body);
+  RecordParser p(4);
+  CHECK(p.feed(back.data(), back.size(), nullptr) && p.complete() && p.files() == 2);
+  CHECK(!open(f, "correct hors", nullptr));          // a wrong passphrase fails the tag: nothing would be written
+  CHECK(!open(f, "", nullptr));
+  for (size_t i = 0; i < f.size(); i += 3) {         // any byte changed, header included, fails too
+    auto t = f;
+    t[i] ^= 0x40;
+    CHECK(!open(t, "correct horse", nullptr));
+  }
+  auto shortFile = f;
+  shortFile.resize(30);
+  CHECK(!open(shortFile, "correct horse", nullptr));
+}
+
+// ---------------------------------------------------------------- range test probe (batch G)
+
+TEST(a_probe_measures_both_directions_of_a_repeater_link) {
+  for (int id = 1; id <= 2; id++) {
+    Net n;
+    n.meet();
+    CHECK(n.a.probe(n.r.id(), 0xBEEF0000u + id, id));
+    n.run();
+    CHECK(n.a.traced.state() == traceroute::Request::State::Answered);
+    const traceroute::Result& r = n.a.traced.result();
+    CHECK(r.count == 2 && r.idBytes == id);
+    CHECK(r.link[0].fromSelf && !memcmp(r.link[0].to, n.r.id().pub_key, id));    // how the repeater heard A
+    CHECK(r.link[1].toSelf && !memcmp(r.link[1].from, n.r.id().pub_key, id));    // how A heard the repeater
+    CHECK(fabs(r.link[0].snr + 7.5f) < 1e-6 && fabs(r.link[1].snr + 7.5f) < 1e-6);
+    CHECK(n.b.traced.state() == traceroute::Request::State::Idle);              // B heard it too: not its trace
+  }
+  // A repeater that is not there: no answer
+  Net m;
+  m.meet();
+  mesh::LocalIdentity ghost;
+  memset(ghost.pub_key, 0x77, PUB_KEY_SIZE);
+  CHECK(m.a.probe(ghost, 1));
+  m.run(10000);
+  m.a.traced.tick(g_now);
+  CHECK(m.a.traced.state() == traceroute::Request::State::NoAnswer);
+}
+
+TEST(random_frames_from_the_air_do_not_break_a_node) {
+  Net n;
+  n.meet();
+  n.a.joinPublic();
+  n.b.joinPublic();
+  n.b.sendChannel("hello channel");
+  n.run();
+  n.b.send(n.a, "hello direct");
+  n.run();
+  std::vector<std::vector<uint8_t>> real;
+  for (FakeRadio* r : {&n.ra, &n.rb, &n.rr}) for (auto& f : r->onAir) real.push_back(f);
+  CHECK(real.size() >= 4);
+  uint32_t s = 0xF0221;
+  auto rnd = [&s]() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; };
+  for (int i = 0; i < 20000; i++) {
+    std::vector<uint8_t> f;
+    const int kind = (int)(rnd() % 4);
+    if (kind == 0) {                                   // random bytes
+      f.resize(rnd() % 256);
+      for (auto& b : f) b = (uint8_t)rnd();
+    } else {                                           // a real frame, damaged
+      f = real[rnd() % real.size()];
+      const int edits = 1 + (int)(rnd() % 4);
+      for (int e = 0; e < edits && !f.empty(); e++) f[rnd() % f.size()] ^= (uint8_t)(1u << (rnd() % 8));
+      if (kind == 2) f.resize(rnd() % (f.size() + 1));  // cut
+      if (kind == 3 && f.size() < 255) f.resize(f.size() + rnd() % (256 - f.size()), (uint8_t)rnd());   // too long
+    }
+    if (f.size() > 255) f.resize(255);
+    n.ra.inbox.push_back(f);
+    g_now += 10;
+    n.a.loop();
+  }
+  n.ra.inbox.clear();
+  n.run();
+  // A still works with B
+  const size_t before = n.b.inbox.size();
+  CHECK(n.a.send(n.b, "still alive") != MSG_SEND_FAILED);
+  n.run();
+  CHECK(n.b.inbox.size() == before + 1 && n.b.inbox.back() == "still alive");
 }
 
 int main() {

@@ -6,6 +6,7 @@
 #include "../core/drivers/PositionBlur.h"
 #include "../core/drivers/RadioConfig.h"
 #include "../core/drivers/Mentions.h"
+#include "../core/drivers/SoakGuard.h"
 #include <CpadvLog.h>
 #if !CPADV_DEMO
 #include "../core/RadioPresets.h"
@@ -72,6 +73,7 @@ void CardputerMesh::begin() {
   _store.begin(&_storage);
   _timers.begin(&_storage);
   _quick.begin(&_storage);
+  _reach.begin(&_storage);
   _records.begin(&_storage);
   CPLOG_I("MSG", "%d conversation timer(s), %d quick reply(ies) of the user", _timers.count(), _quick.userCount());
   // Channels are listed in Messages even before their first message
@@ -349,6 +351,7 @@ int CardputerMesh::findNodes(const uint8_t* hash, int bytes, bool relaysOnly, No
 }
 
 bool CardputerMesh::setFavourite(const ConvKey& key, bool fav) {
+  if (soak::refuse("favourite")) return false;
   ContactInfo* c = contactFor(key);
   if (!c) return false;
   if (fav) c->flags |= 0x01; else c->flags &= ~0x01;
@@ -359,6 +362,7 @@ bool CardputerMesh::setFavourite(const ConvKey& key, bool fav) {
 }
 
 bool CardputerMesh::removeContact(const ConvKey& key) {
+  if (soak::refuse("remove contact")) return false;
   ContactInfo* c = contactFor(key);
   if (!c) return false;
   _positions.book().remove(c->id.pub_key);
@@ -371,6 +375,7 @@ bool CardputerMesh::removeContact(const ConvKey& key) {
 }
 
 bool CardputerMesh::resetPath(const ConvKey& key) {
+  if (soak::refuse("reset path")) return false;
   ContactInfo* c = contactFor(key);
   if (!c) return false;
   resetPathTo(*c);
@@ -379,6 +384,7 @@ bool CardputerMesh::resetPath(const ConvKey& key) {
 }
 
 bool CardputerMesh::sendAdvert(bool flood, bool withPosition) {
+  if (soak::refuse("advert")) return false;
   if (!_started) return false;
   bool pos = withPosition && _gps && _gps->state().valid;
   double lat = pos ? _gps->state().lat : 0, lon = pos ? _gps->state().lon : 0;
@@ -458,7 +464,213 @@ void CardputerMesh::checkAirtime(uint32_t now) {
 
 // ================================================================ nearby repeaters (RADIO-8)
 
+// ================================================================ telemetry (batch B1, as the companion)
+
+uint8_t CardputerMesh::onContactRequest(const ContactInfo& contact, uint32_t senderTimestamp, const uint8_t* data,
+                                        uint8_t len, uint8_t* reply) {
+  if (len < 1 || data[0] != telemetry::REQ_TYPE) return 0;
+  const UiSettings& s = _settings.get();
+  telemetry::Self me;
+  me.batteryMv = board.getBattMilliVolts();
+  me.mcuTempC = board.getMCUTemperature();
+  me.hasPos = s.shareLocation && _gps && _gps->state().valid;
+  if (me.hasPos) {
+    me.lat = _gps->state().lat;
+    me.lon = _gps->state().lon;
+    me.altM = _gps->state().altM;
+    PositionBlur::apply(s, me.lat, me.lon);   // SECURITY-8: the same precision as our adverts
+  }
+  uint8_t granted = 0;
+  const size_t n = telemetry::answerRequest(data, len, senderTimestamp, s.telemetryMode, contact.isFav(),
+                                            s.shareLocation, me, reply, 4 + 64, &granted);
+  if (!n) {
+    CPLOG_I("TELEM", "%s asked for our telemetry: not answered (Settings > Telemetry to: %s)", contact.name,
+            telemetry::modeName(s.telemetryMode));
+    return 0;
+  }
+  CPLOG_I("TELEM", "%s asked for our telemetry: answered, %u bytes (battery, temperature%s)", contact.name,
+          (unsigned)n, (granted & telemetry::PERM_LOCATION) && me.hasPos ? ", position" : "");
+  return (uint8_t)n;
+}
+
+void CardputerMesh::onContactResponse(const ContactInfo& contact, const uint8_t* data, uint8_t len) {
+  if (len < 4) return;
+  uint32_t tag;
+  memcpy(&tag, data, 4);
+  // A login answer starts with the repeater's clock, not our tag: matched by its sender
+  if (_admin.onLogin(contact.id.pub_key, data + 4, len - 4, millis())) {
+    CPLOG_I("ADMIN", "logged in to %s (%s)", contact.name, _admin.admin() ? "admin" : "guest");
+    return;
+  }
+  if (_admin.onResponse(contact.id.pub_key, tag, data + 4, len - 4, millis())) {
+    CPLOG_I("ADMIN", "answer from %s: %u bytes", contact.name, (unsigned)(len - 4));
+    return;
+  }
+  if (_telemetry.onResponse(tag, data + 4, len - 4, millis(), radio_driver.getLastSNR())) {   // the answer just heard
+    CPLOG_I("TELEM", "telemetry of %s: %u bytes after %u ms", contact.name, (unsigned)(len - 4),
+            (unsigned)_telemetry.elapsedMs(millis()));
+  } else {
+    CPLOG_D("TELEM", "response from %s (%u bytes) matches no request of ours", contact.name, (unsigned)len);
+  }
+}
+
+bool CardputerMesh::requestTelemetry(const ConvKey& key) {
+  if (soak::refuse("telemetry request")) return false;
+  if (!_started) return false;
+  ContactInfo* c = contactFor(key);
+  if (!c) return false;
+  uint32_t tag = 0, est = 0;
+  const int r = sendRequest(*c, telemetry::REQ_TYPE, tag, est);
+  if (r == MSG_SEND_FAILED) {
+    CPLOG_W("TELEM", "telemetry request to %s: could not send (no packet free?)", c->name);
+    return false;
+  }
+  _telemetry.start(key, tag, millis(), est);
+  CPLOG_I("TELEM", "telemetry asked from %s (%s), waiting up to %u ms", c->name,
+          r == MSG_SEND_SENT_FLOOD ? "flood" : "direct", (unsigned)_telemetry.timeoutMs());
+  return true;
+}
+
+// ================================================================ trace route (MESSAGING-5, batch B2)
+
+// ================================================================ sharing as QR codes (MESSAGING-1 / -2, B3)
+
+// ================================================================ repeater administration (MESSAGING-4, batch C)
+
+bool CardputerMesh::adminLogin(const ConvKey& node, const char* password) {
+  if (soak::refuse("repeater login")) return false;
+  if (!_started || node.kind != ConvKey::DIRECT) return false;
+  ContactInfo* c = contactFor(node);
+  if (!c) c = bringBack(node.id, sizeof(node.id));   // repeaters live in the archive: MeshCore needs it in the table
+  if (!c) {
+    CPLOG_W("ADMIN", "login: node %02x%02x%02x not found (or the table is full of favourites)", node.id[0], node.id[1],
+            node.id[2]);
+    return false;
+  }
+  uint32_t est = 0;
+  if (sendLogin(*c, password ? password : "", est) == MSG_SEND_FAILED) {
+    CPLOG_W("ADMIN", "login to %s: could not send", c->name);
+    return false;
+  }
+  _admin.begin(c->id.pub_key, millis(), est);
+  _adminContact = c;
+  CPLOG_I("ADMIN", "login sent to %s (%s password), waiting up to %u ms", c->name, password && *password ? "with" : "blank",
+          (unsigned)repadmin::Session::timeoutFor(est));
+  return true;
+}
+
+bool CardputerMesh::adminAsk(uint8_t what) {
+  if (soak::refuse("repeater request")) return false;
+  ContactInfo* c = _adminContact && _admin.state() == repadmin::Session::State::Ready
+                       ? lookupContactByPubKey(_admin.key(), 6) : nullptr;
+  if (!c) return false;
+  uint32_t tag = 0, est = 0;
+  int r;
+  const auto ask = (repadmin::Session::Ask)what;
+  if (ask == repadmin::Session::Ask::Status) {
+    r = sendRequest(*c, repadmin::REQ_STATUS, tag, est);
+  } else if (ask == repadmin::Session::Ask::Neighbours) {
+    uint8_t req[16];
+    uint32_t rnd;
+    getRNG()->random((uint8_t*)&rnd, 4);
+    const size_t n = repadmin::buildNeighboursRequest(repadmin::Session::MAX_NEIGHBOURS, 0, rnd, req, sizeof(req));
+    r = sendRequest(*c, req, (uint8_t)n, tag, est);
+  } else {
+    return false;
+  }
+  if (r == MSG_SEND_FAILED) return false;
+  _admin.asked(ask, tag, millis(), est);
+  CPLOG_I("ADMIN", "%s asked from %s", ask == repadmin::Session::Ask::Status ? "status" : "neighbours", c->name);
+  return true;
+}
+
+bool CardputerMesh::adminCommand(const char* cli) {
+  if (soak::refuse("repeater command")) return false;
+  ContactInfo* c = _adminContact && _admin.state() == repadmin::Session::State::Ready
+                       ? lookupContactByPubKey(_admin.key(), 6) : nullptr;
+  if (!c || !cli || !*cli) return false;
+  uint32_t est = 0;
+  if (sendCommandData(*c, getRTCClock()->getCurrentTimeUnique(), 0, TXT_TYPE_CLI_DATA, cli, est) == MSG_SEND_FAILED) return false;
+  _admin.asked(repadmin::Session::Ask::Command, 0, millis(), est);
+  CPLOG_I("ADMIN", "command '%s' sent to %s", cli, c->name);
+  return true;
+}
+
+void CardputerMesh::onCommandDataRecv(const ContactInfo& contact, mesh::Packet*, uint32_t, const char* text) {
+  if (_admin.onText(contact.id.pub_key, text, millis())) CPLOG_I("ADMIN", "%s answered: %s", contact.name, text);
+}
+
+bool CardputerMesh::selfPublicKey(uint8_t* out32) {
+  if (!out32) return false;
+  memcpy(out32, self_id.pub_key, 32);
+  return true;
+}
+
+bool CardputerMesh::channelSecret(const ConvKey& key, char* name, size_t n, uint8_t* secret16) {
+  const int idx = channelIndexFor(key);
+  ChannelDetails ch;
+  if (idx < 0 || !getChannel(idx, ch)) return false;
+  if (name && n) snprintf(name, n, "%s", ch.name);
+  memcpy(secret16, ch.channel.secret, 16);   // 128-bit channel keys, as the app shares them
+  return true;
+}
+
+bool CardputerMesh::startTrace(const ConvKey& key) {
+  if (soak::refuse("trace")) return false;
+  if (!_started) return false;
+  ContactInfo* c = contactFor(key);
+  if (!c || c->out_path_len == OUT_PATH_UNKNOWN) return false;
+  PathView route(c->out_path_len, c->out_path, sizeof(c->out_path));
+  const uint8_t code = traceroute::sizeCode(route.hashBytes());
+  uint8_t ids[64];
+  const size_t n = traceroute::buildPath(route, code, ids, sizeof(ids));
+  if (!n) return false;   // a direct neighbour: no repeater to trace
+  uint32_t tag;
+  getRNG()->random((uint8_t*)&tag, sizeof(tag));
+  mesh::Packet* pkt = createTrace(tag, 0, code);
+  if (!pkt) {
+    CPLOG_W("TRACE", "trace to %s: no packet free", c->name);
+    return false;
+  }
+  sendDirect(pkt, ids, (uint8_t)n);
+  const uint32_t air = _radio->getEstAirtimeFor(pkt->payload_len + 2 + (int)(n / traceroute::idBytes(code)));
+  _trace.start(c->id.pub_key, tag, millis(), calcDirectTimeoutMillisFor(air, (uint8_t)(n / traceroute::idBytes(code))));
+  CPLOG_I("TRACE", "trace to %s: %u repeater ID(s) of %d byte(s) out and back, waiting up to %u ms", c->name,
+          (unsigned)(n / traceroute::idBytes(code)), traceroute::idBytes(code), (unsigned)_trace.timeoutMs());
+  return true;
+}
+
+bool CardputerMesh::probeRepeater(const ConvKey& node) {
+  if (soak::refuse("probe")) return false;
+  if (!_started || node.kind != ConvKey::DIRECT) return false;
+  const uint8_t code = traceroute::sizeCode(_settings.get().pathHashBytes);
+  const int id = traceroute::idBytes(code);
+  uint32_t tag;
+  getRNG()->random((uint8_t*)&tag, sizeof(tag));
+  mesh::Packet* pkt = createTrace(tag, 0, code);
+  if (!pkt) return false;
+  sendDirect(pkt, node.id, (uint8_t)id);   // through it alone: it adds how it heard us, we hear its answer
+  const uint32_t air = _radio->getEstAirtimeFor(pkt->payload_len + 3);
+  _trace.start(node.id, tag, millis(), calcDirectTimeoutMillisFor(air, 1));
+  CPLOG_I("TRACE", "probe of %02x%02x%02x (%d-byte ID)", node.id[0], node.id[1], node.id[2], id);
+  return true;
+}
+
+void CardputerMesh::onTraceRecv(mesh::Packet* pkt, uint32_t tag, uint32_t, uint8_t flags, const uint8_t* snrs,
+                                const uint8_t* hashes, uint8_t hashLen) {
+  traceroute::Result r;
+  if (!traceroute::parse(snrs, pkt->path_len, hashes, hashLen, flags, pkt->getSNR(), r)) {
+    CPLOG_D("TRACE", "trace heard (%u IDs, %u SNRs): not a shape of ours", (unsigned)hashLen, (unsigned)pkt->path_len);
+    return;
+  }
+  if (_trace.onTrace(tag, r, millis())) {
+    CPLOG_I("TRACE", "trace back after %u ms: %d links, weakest %.2f dB", (unsigned)_trace.elapsedMs(millis()),
+            r.count, r.worstSnr());
+  }
+}
+
 bool CardputerMesh::startDiscovery() {
+  if (soak::refuse("discovery")) return false;
   uint32_t now = millis();
   if (!_started || !_discovery.canStart(now)) return false;
   uint32_t tag;
@@ -487,6 +699,7 @@ void CardputerMesh::onControlDataRecv(mesh::Packet* packet) {
 // ================================================================ channels (UI)
 
 bool CardputerMesh::joinChannel(const char* name) {
+  if (soak::refuse("join channel")) return false;
   if (!name || !*name) return false;
   for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
     ChannelDetails ch;
@@ -509,6 +722,7 @@ bool CardputerMesh::joinChannel(const char* name) {
 }
 
 bool CardputerMesh::leaveChannel(const ConvKey& key) {
+  if (soak::refuse("leave channel")) return false;
   int idx = channelIndexFor(key);
   if (idx <= 0) return false;   // Public (slot 0) cannot be left
   ChannelDetails empty;
@@ -543,6 +757,7 @@ bool CardputerMesh::transmit(Pending& p, StoredMsg& m, ContactInfo& c) {
 }
 
 bool CardputerMesh::sendText(const ConvKey& to, const char* text) {
+  if (soak::refuse("send message")) return false;
   if (!_started || !text || !*text) return false;
   StoredMsg m;
   m.ts = nowUnix();
@@ -581,6 +796,45 @@ bool CardputerMesh::sendText(const ConvKey& to, const char* text) {
   return true;
 }
 
+// MESSAGING-17: a contact was heard; its waiting messages go again (fresh timestamp: the earlier packets were seen)
+void CardputerMesh::reachHeard(const ConvKey& key) {
+  if (!_reach.count(key)) return;
+  uint32_t seqs[ReachQueue::SIZE], gone[ReachQueue::SIZE];
+  int ns = 0, ng = 0;
+  _reach.heard(key, nowUnix(), millis(), seqs, &ns, gone, &ng, ReachQueue::SIZE);
+  for (int i = 0; i < ng; i++) {
+    StoredMsg m;
+    if (_store.read(key, gone[i], m) && m.state == MSG_WAITING) {
+      m.state = MSG_FAILED;
+      _store.update(key, gone[i], m);
+    }
+  }
+  for (int i = 0; i < ns; i++) {
+    if (!resendStored(key, seqs[i])) _reach.remove(key, seqs[i]);
+  }
+}
+
+bool CardputerMesh::resendStored(const ConvKey& key, uint32_t seq) {
+  if (soak::refuse("send again")) return false;
+  StoredMsg m;
+  if (!_store.read(key, seq, m) || !m.outgoing || m.state != MSG_WAITING) return false;
+  ContactInfo* c = contactOrArchived(key);
+  if (!c) return false;
+  Pending* p = nullptr;
+  for (auto& e : _pending) if (!e.used) { p = &e; break; }
+  if (!p) return false;   // all slots busy: the next hearing will do
+  *p = Pending{};
+  p->key = key;
+  p->seq = seq;
+  p->ts = getRTCClock()->getCurrentTimeUnique();
+  m.attempt = 0;
+  if (!transmit(*p, m, *c)) return false;
+  _store.update(key, seq, m);
+  p->used = true;
+  CPLOG_I("MESH", "%s heard: message %u sent again", c->name, (unsigned)seq);
+  return true;
+}
+
 void CardputerMesh::checkPending() {
   uint32_t now = millis();
   for (auto& p : _pending) {
@@ -593,10 +847,14 @@ void CardputerMesh::checkPending() {
       if (!transmit(p, m, *c)) p.deadline = now + 2000;     // radio busy: try again shortly
       _store.update(p.key, p.seq, m);
     } else {
-      m.state = MSG_FAILED;
+      // MESSAGING-17: it waits for its contact to be heard again, until its resends are spent
+      const bool wait = _reach.add(p.key, p.seq, nowUnix());
+      m.state = wait ? MSG_WAITING : MSG_FAILED;
+      if (!wait) _reach.remove(p.key, p.seq);
       _store.update(p.key, p.seq, m);
-      pushEvent(MeshEvent::FAILED, p.key, c->name, m.text);
-      CPLOG_I("MESH", "msg to %s FAILED after %u attempts", c->name, p.attempts);
+      pushEvent(wait ? MeshEvent::WAITING : MeshEvent::FAILED, p.key, c->name, m.text);
+      CPLOG_I("MESH", "msg to %s %s after %u attempts", c->name, wait ? "WAITING (sent again when heard)" : "FAILED",
+              p.attempts);
       p.used = false;
     }
   }
@@ -614,6 +872,7 @@ ContactInfo* CardputerMesh::processAck(const uint8_t* data) {
       if (_store.read(p.key, p.seq, m)) {
         m.state = MSG_DELIVERED;
         _store.update(p.key, p.seq, m);
+        _reach.remove(p.key, p.seq);
         pushEvent(MeshEvent::DELIVERED, p.key, c ? c->name : "", m.text);
       }
       CPLOG_I("MESH", "ACK %08x (%s)", (unsigned)ack, c ? c->name : "?");
@@ -662,6 +921,7 @@ void CardputerMesh::storeIncoming(const ContactInfo& from, mesh::Packet* pkt, ui
 
 void CardputerMesh::onMessageRecv(const ContactInfo& contact, mesh::Packet* pkt, uint32_t ts, const char* text) {
   storeIncoming(contact, pkt, ts, text);
+  reachHeard(directKey(contact.id.pub_key));   // MESSAGING-17: it is reachable again
   // A direct message is authenticated: its position may update the contact (never a channel message, never a room
   // post, whose sender is someone else)
   ContactInfo* c = contactFor(directKey(contact.id.pub_key));
@@ -764,6 +1024,7 @@ void CardputerMesh::onDiscoveredContact(ContactInfo& contact, bool is_new, uint8
   if (!_contactsDirty) _contactsDirtySince = millis();
   _contactsDirty = true;
   _store.rename(directKey(contact.id.pub_key), contact.name);   // keep conversation names current
+  reachHeard(directKey(contact.id.pub_key));                     // MESSAGING-17
   if (is_new) {
     pushEvent(MeshEvent::CONTACT_NEW, directKey(contact.id.pub_key), contact.name, "");
     CPLOG_I("MESH", "new contact %s (type %u)", contact.name, contact.type);
@@ -915,6 +1176,10 @@ void CardputerMesh::loop() {
   checkPending();
   uint32_t now = millis();
   checkEchoes(now);
+  if (_telemetry.tick(now)) CPLOG_I("TELEM", "telemetry: no answer after %u ms", (unsigned)_telemetry.timeoutMs());
+  if (_trace.tick(now)) CPLOG_I("TRACE", "trace: nothing back after %u ms", (unsigned)_trace.timeoutMs());
+  if (_admin.tick(now)) CPLOG_I("ADMIN", "no answer from the repeater (%s)",
+                               _admin.state() == repadmin::Session::State::Failed ? "login: wrong password or out of range" : "request");
   checkAirtime(now);
   if (now - _lastSweep >= 5000) {            // disappearing messages: at most one flash write every 5 s
     _lastSweep = now;

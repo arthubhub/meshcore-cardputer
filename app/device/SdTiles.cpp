@@ -5,34 +5,82 @@
 #include <Arduino.h>
 #include <SD.h>
 #include "SdCard.h"
+#include "../core/drivers/TileCatalog.h"
+#include "../core/drivers/TileColumns.h"
 
 namespace {
 File g_tile;
+TileColumns g_columns;   // columns known present / missing: no lookup of absent tiles at every redraw
+uint32_t g_skipped = 0;
 using BusLock = sdcard::Lock;
 }  // namespace
 
+static void readDescription(TileCatalog& cat, File f, bool isInfo) {
+  char buf[96] = {};
+  f.read((uint8_t*)buf, sizeof(buf) - 1);
+  cat.addDescription(buf, isInfo);
+}
+
 bool SdTiles::begin() {
+  g_columns.clear();      // maybe another card
   if (!sdcard::begin()) return false;
   BusLock lock;
-  File f = SD.open("/tiles/info.txt", FILE_READ);
-  if (!f) {
-    CPLOG_I("SD", "no /tiles/info.txt (copy the tiles folder made by tools/tiles/make_tiles.py)");
+  TileCatalog cat;
+  File root = SD.open("/tiles");
+  if (!root || !root.isDirectory()) {
+    CPLOG_I("SD", "no /tiles folder (unzip a map pack, or copy the folder made by tools/tiles/make_tiles.py)");
     return false;
   }
-  char buf[64] = {};
-  f.read((uint8_t*)buf, sizeof(buf) - 1);
-  f.close();
-  _ok = sscanf(buf, "%lf %lf %d %d", &_lat, &_lon, &_zmin, &_zmax) == 4;
-  CPLOG_I("SD", "map tiles zoom %d-%d around %.4f, %.4f (%s)", _zmin, _zmax, _lat, _lon,
-                _ok ? "ok" : "info.txt invalid");
+  for (File e = root.openNextFile(); e; e = root.openNextFile()) {
+    if (e.isDirectory()) cat.addEntry(e.name());
+    e.close();
+  }
+  root.close();
+  // Checked first: opening a missing file makes the Arduino SD layer log an error
+  if (SD.exists("/tiles/info.txt")) {
+    File info = SD.open("/tiles/info.txt", FILE_READ);
+    if (info) {
+      readDescription(cat, info, true);
+      info.close();
+    }
+  }
+  if (File packs = SD.exists("/tiles/packs") ? SD.open("/tiles/packs") : File()) {
+    for (File p = packs.openNextFile(); p; p = packs.openNextFile()) {
+      if (!p.isDirectory()) {
+        readDescription(cat, p, false);
+        CPLOG_I("SD", "map pack %s", p.name());
+      }
+      p.close();
+    }
+    packs.close();
+  }
+  _ok = cat.hasLevels();
+  _zmin = cat.zmin();
+  _zmax = cat.zmax();
+  _lat = cat.lat();
+  _lon = cat.lon();
+  CPLOG_I("SD", "map tiles zoom %d-%d, %d pack(s), first view %s %.4f, %.4f", _zmin, _zmax, cat.packs(),
+          cat.hasView() ? "at" : "(none, GPS)", _lat, _lon);
+  if (!_ok) CPLOG_W("SD", "/tiles has no zoom folder (0..22): nothing to draw");
   return _ok;
 }
 
 bool SdTiles::beginTile(int z, int x, int y) {
   if (!_ok) return false;
   char path[40];
-  snprintf(path, sizeof(path), "/tiles/%d/%d/%d.bin", z, x, y);
   BusLock lock;
+  TileColumns::Known col = g_columns.lookup(z, x);
+  if (col == TileColumns::UNKNOWN) {
+    // exists() is a silent stat; open() of a missing file prints a framework error and costs as much
+    snprintf(path, sizeof(path), "/tiles/%d/%d", z, x);
+    col = SD.exists(path) ? TileColumns::PRESENT : TileColumns::MISSING;
+    g_columns.put(z, x, col == TileColumns::PRESENT);
+  }
+  if (col == TileColumns::MISSING) {
+    if ((++g_skipped & 0x3FF) == 1) CPLOG_D("SD", "map: tile column /tiles/%d/%d absent (%u lookups saved)", z, x, (unsigned)g_skipped);
+    return false;
+  }
+  snprintf(path, sizeof(path), "/tiles/%d/%d/%d.bin", z, x, y);
   g_tile = SD.open(path, FILE_READ);
   return (bool)g_tile;
 }

@@ -70,5 +70,12 @@ void drawNavIcon(lgfx::LovyanGFX& g, NavIcon icon, int x, int y, int s, uint16_t
       line(3, 12, 8, 4);
       line(8, 4, 13, 11);
       break;
+    case NavIcon::SAFETY:   // a warning triangle with "!"
+      line(8, 1, 15, 14);
+      line(15, 14, 1, 14);
+      line(1, 14, 8, 1);
+      g.fillRect(X(7.5f), Y(5), s + 1, 5 * s, c);
+      g.fillRect(X(7.5f), Y(11), s + 1, s + 1, c);
+      break;
   }
 }

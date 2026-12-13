@@ -54,7 +54,7 @@ with the official BLE companion ("phone mode") shipped in the same flash image (
 | `app/device/` | firmware-only glue: `main.cpp`, `CardputerMesh` (BaseChatMesh), services, SD, serial console |
 | `app/sim/` | PC simulator, fake chips (`fakes/`), unit tests (`tests/`), scenarios (`scenarios/`) |
 | `boards/` | `m5stack_cardputer_adv.json` |
-| `tools/` | `make_dual.py`, `launcher_check.py`, `tiles/`, `update_meshcore.py`, `sync_meshcore_base.py`, `roadmap.py`, `png_compress.py`, `device_shot.py` (screenshot of the device over USB) |
+| `tools/` | `make_dual.py`, `launcher_check.py`, `tiles/`, `update_meshcore.py`, `sync_meshcore_base.py`, `roadmap.py`, `png_compress.py`, `device_shot.py` (screenshot of the device over USB), `soak.py` (random-key soak test on the device, VALIDATION-14), `readme_gallery.py` + `m5burner_cover.py` (README and M5Burner visuals); `tiles/make_tiles.py` (one zone) and `tiles/build_packs.py` + `tiles/renderer/` + `tiles/packs/catalog.json` (downloadable map packs, rendered from OpenStreetMap in Docker, MAP-20) |
 | `docs/` | `roadmap.json` (source) + `ROADMAP.md` (generated), README screenshots in `images/` |
 
 ## Architecture rules
@@ -88,7 +88,13 @@ with the official BLE companion ("phone mode") shipped in the same flash image (
   `CPLOG_E/W/I/D(tag, fmt, ...)` (`variant/CpadvLog.h`), portable code `CORE_LOGE/W/I(tag, ...)` (`core/Log.h`).
   Log failures with enough context to diagnose them from a serial capture alone (register values, error codes,
   pins, baud rates). Existing facilities: boot-log replay when a monitor connects, a `BEAT` status line every
-  10 s, a serial console in the standalone firmware (`help`).
+  10 s, a serial console in the standalone firmware (`help`), a crash report (the last 2 KB of log kept in RTC memory
+  by `core/drivers/CrashRing`, replayed after a panic / watchdog reset, saved to `/crash.txt` and SD `/crash/<n>.txt`,
+  console `crash`), and the soak guard (`soak on`, `core/drivers/SoakGuard`: no transmission and no change to user
+  data while `tools/soak.py` types random keys). Every new user action that sends or changes stored data checks
+  `soak::refuse("what")` first.
+  The main loop runs under the ESP32 task watchdog (30 s, VALIDATION-15): a blocking operation longer than that must
+  call `esp_task_wdt_reset()` (meshLoop() does, and long renders call the yield hook).
 
 ## Verification process
 Work bottom-up: verify a layer before touching the one above it.
@@ -97,6 +103,7 @@ Work bottom-up: verify a layer before touching the one above it.
 | --- | --- | --- | --- |
 | 1. Drivers | portable drivers against fake chips | `make -C app/sim -j8 test` | `0 failure(s)` |
 | 2. UI + drivers | every scenario, with direct keys and through the fake TCA8418 (`SIM_HW=1`) | `make -C app/sim -j8 run` | every run ends with `0 failure(s)`; **open the new or changed PNGs** in `app/sim/build/shots*/` |
+| 2b. Sanitizers | unit + wire tests + every scenario under ASan, UBSan, LSan (`build-asan/`) | `make -C app/sim -j8 asan` | no sanitizer report, `0 failure(s)` (CI runs it) |
 | 3. Firmware | the 6 envs | `pio run -e cardputer_adv_standalone -e cardputer_adv_companion_ble -e cardputer_adv_standalone_map -e cardputer_adv_demo -e cardputer_adv_dual_standalone -e cardputer_adv_dual_companion` | all `SUCCESS`; report static RAM and flash per env; flag RAM > 70 % |
 | 4. Images | dual image, M5Launcher layout, MeshCore settings | `python3 tools/make_dual.py`; for standalone, map and demo: `pio run -e <env> -t mergebin` then `python3 tools/launcher_check.py .pio/build/<env>/firmware-merged.bin --strict`; `python3 tools/sync_meshcore_base.py --check` | no error; both apps fit their 2 MB slots |
 | 5. Hardware | done by the developer | checklist in `app/TESTS.md` | developer's report + full serial log |
@@ -125,6 +132,9 @@ electrical behaviour of the TCA8418 / PI4IOE / GPS, battery, real heap fragmenta
   (look for truncated text: French strings are usually longer).
 - README screenshots: `make -C app/sim readme-images` runs `scenarios/readme_en.txt` / `readme_fr.txt` and copies
   the PNGs, recompressed by `tools/png_compress.py` (the simulator writes them uncompressed), to `docs/images/`.
+  The same target then frames them (`tools/readme_gallery.py`: `gallery_*`, `themes_*`, `firststart_*`, `tracer_*`,
+  `chat_*`, `route_*`, from `scenarios/readme_gallery_<lang>.txt`, one theme per screen) and rebuilds the M5Burner cover
+  (`tools/m5burner_cover.py`, with the device photo `docs/images/cardputer_adv_photo.jpg`).
   Regenerate them after any visible UI change and look at them before committing.
 - Fake hardware (`HwRig`): `hw keyboard|gps|cap ...` runs the real drivers against the fake chips.
   `make run` replays every scenario a second time with `SIM_HW=1` (keys go through the fake TCA8418,

@@ -1,0 +1,87 @@
+# Telemetry as the phone app (batch B1): ask a contact for its battery, temperature and position (T on its contact
+# sheet), a contact that never answers, and who may ask ours (Settings > Telemetry to).
+name Cardputer
+time 1793541600
+pos 47.2184 -1.5536
+contact Bob 2 fav pos 47.2400 -1.5200
+contact Alice 1 fav
+telemetry-silent Alice 1
+
+# --- Bob answers: battery, chip temperature, position (and how far it is)
+key c
+key enter
+expect-screen Contact
+shot t0_contact_sheet
+key fn+h
+shot t0b_contact_keys
+key `
+key t
+expect-screen Telemetry
+expect-telemetry waiting 0
+shot t1_asking
+wait 3000
+expect-telemetry answered 3
+shot t2_answer
+# Back and in again while the answer is fresh: no new request
+key `
+key t
+expect-telemetry answered 3
+# T asks again
+key t
+expect-telemetry waiting 0
+wait 3000
+expect-telemetry answered 3
+key `
+key `
+
+# --- Alice never answers: given up after 8 s, with the likely reasons
+key .
+key enter
+key t
+expect-telemetry waiting 0
+wait 9000
+expect-telemetry noanswer 0
+wait 20000
+shot t3_no_answer
+key `
+key `
+key `
+
+# --- Settings: nobody by default, then favourites, everyone, nobody again
+key s
+expect-setting telemetry 0
+key .*17
+shot t4_setting_nobody
+key /
+expect-setting telemetry 1
+shot t5_setting_favourites
+key /
+expect-setting telemetry 2
+key /
+expect-setting telemetry 0
+key ,
+expect-setting telemetry 2
+key `
+
+# --- The same screens in French
+lang fr
+key c
+key enter
+key t
+expect-screen Télémétrie
+wait 3000
+expect-telemetry answered 3
+shot t6_answer_fr
+key `
+key `
+key .
+key enter
+key t
+wait 9000
+expect-telemetry noanswer 0
+shot t7_no_answer_fr
+key `
+key `
+key `
+key s
+shot t8_setting_fr

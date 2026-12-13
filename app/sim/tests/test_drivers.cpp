@@ -3,6 +3,10 @@
 //   make -C app/sim test        (CORE_LOG=1 to see the driver logs)
 #include "../../core/KeyMatrix.h"
 #include "../../core/Services.h"
+#include "../../core/drivers/KeyNames.h"
+#include "../../core/drivers/CrashRing.h"
+#include "../../core/drivers/SoakGuard.h"
+#include "../../core/drivers/TileColumns.h"
 #include "../../core/drivers/AirtimeMeter.h"
 #include "../../core/drivers/LoraAirtime.h"
 #include "../../core/drivers/EchoTracker.h"
@@ -32,6 +36,8 @@
 #include "../../core/drivers/Morse.h"
 #include "../../core/drivers/Places.h"
 #include "../../core/drivers/Tutorial.h"
+#include "../../core/drivers/TileCatalog.h"
+#include "../../core/drivers/TileRasterizer.h"
 #include "../../core/RadioPresets.h"
 #include "../../core/Geo.h"
 #include "../../core/drivers/HeadingFilter.h"
@@ -718,7 +724,10 @@ static_assert(offsetof(UiSettings, pathHashBytes) == 44, "new fields start after
 static_assert(offsetof(UiSettings, dstRule) == 104, "UX-6 field appended after theme (104-byte layout)");
 static_assert(offsetof(UiSettings, autoAdvertMin) == 106, "MAP-3 field appended");
 static_assert(offsetof(UiSettings, setupDone) == 107, "UX-1 field appended");
-static_assert(sizeof(UiSettings) == 108, "the settings file grew: check DeviceSettings");
+static_assert(offsetof(UiSettings, telemetryMode) == 108, "B1 telemetry field appended (an older 108-byte file: nobody)");
+static_assert(offsetof(UiSettings, saver) == 109, "POWER-3 fields appended");
+static_assert(offsetof(UiSettings, motion) == 114, "HARDWARE-1 field appended");
+static_assert(sizeof(UiSettings) == 116, "the settings file grew: check DeviceSettings");
 
 TEST(older_settings_files_keep_the_flood_defaults) {
   UiSettings older;
@@ -1048,13 +1057,13 @@ public:
   bool read(const char* path, uint32_t off, void* buf, uint32_t len) override {
     auto it = files.find(path);
     if (it == files.end() || off + len > it->second.size()) return false;
-    memcpy(buf, it->second.data() + off, len);
+    if (len) memcpy(buf, it->second.data() + off, len);
     return true;
   }
   bool write(const char* path, uint32_t off, const void* buf, uint32_t len) override {
     std::vector<uint8_t>& f = files[path];
     if (f.size() < off + len) f.resize(off + len);
-    memcpy(f.data() + off, buf, len);
+    if (len) memcpy(f.data() + off, buf, len);   // an empty write on an empty file: no pointer to copy to
     return true;
   }
   bool remove(const char* path) override { return files.erase(path) > 0; }
@@ -1335,14 +1344,14 @@ TEST(zoom_range_around_the_levels_on_the_card) {
   CHECK_EQ(g.maxZoom(), 17);
   CHECK_EQ(g.clampZoom(99), 17);
   CHECK_EQ(g.clampZoom(-4), TileGrid::MIN_ZOOM);
-  CHECK(!g.hasDataAt(9));
-  CHECK(g.hasDataAt(10));
+  CHECK(!g.hasDataAt(10));   // MAP-21: one level of reduction only
+  CHECK(g.hasDataAt(11));
   CHECK(g.hasDataAt(17));
   CHECK_EQ(g.shiftAt(13), 0);
   CHECK_EQ(g.shiftAt(16), 1);
   CHECK_EQ(g.shiftAt(17), 2);
   CHECK_EQ(g.shiftAt(11), -1);
-  CHECK_EQ(g.shiftAt(10), -2);
+  CHECK_EQ(g.shiftAt(10), 0);
   CHECK_EQ(g.shiftAt(9), 0);
   g.setNoLevels();
   CHECK_EQ(g.maxZoom(), TileGrid::NO_TILES_MAX_ZOOM);
@@ -1385,10 +1394,14 @@ TEST(tile_pieces_at_each_scale) {
   g.begin(5 * 1024 + 100, 7 * 1024, 17);
   CHECK(g.next(b));
   CHECK(b.z == 15 && b.x == 5 && b.y == 7 && b.shift == 2 && b.localX == 100 && b.localY == 0);
-  // reduced twice from level 12: each tile is 64 pixels wide on the screen
+  // reduced once from level 12: each tile is 128 pixels wide on the screen
+  g.begin(128 * 3, 128 * 2, 11);
+  CHECK(g.next(b));
+  CHECK(b.z == 12 && b.x == 3 && b.y == 2 && b.shift == -1 && b.w == 128 && b.h == 111);
+  // twice below the card: no data any more (MAP-21), the grid only
   g.begin(64 * 3, 64 * 2, 10);
   CHECK(g.next(b));
-  CHECK(b.z == 12 && b.x == 3 && b.y == 2 && b.shift == -2 && b.w == 64 && b.h == 64);
+  CHECK(!b.hasData);
   // no data: the same walk, in plain tiles of that zoom
   g.begin(0, 0, 9);
   CHECK(g.next(b));
@@ -1784,7 +1797,7 @@ bool holds(BucketStore& st, uint16_t b, const std::vector<uint8_t>& want, Bucket
   uint16_t count = 0xFFFF;
   BucketStore::Status s = st.load(b, buf.data(), count);
   if (status) *status = s;
-  return (size_t)count * REC == want.size() && memcmp(buf.data(), want.data(), want.size()) == 0;
+  return (size_t)count * REC == want.size() && (want.empty() || memcmp(buf.data(), want.data(), want.size()) == 0);
 }
 }  // namespace bucket_test
 
@@ -4017,6 +4030,75 @@ TEST(tutorial_steps_follow_the_keys) {
   }
 }
 
+TEST(tile_catalog_from_several_packs) {
+  TileCatalog c;
+  CHECK(!c.hasLevels() && !c.hasView());
+  // Europe at zoom 3-9 and two cities at 10-15, unzipped into the same /tiles
+  for (const char* n : {"3", "4", "5", "6", "7", "8", "9", "packs", "10", "11", "12", "13", "14", "15", "info.txt", "x1"}) c.addEntry(n);
+  CHECK(c.hasLevels() && c.zmin() == 3 && c.zmax() == 15);
+  c.addDescription("50.000 10.000 3 9\nEurope", false);
+  CHECK(c.hasView() && fabs(c.lat() - 50) < 1e-9);
+  c.addDescription("48.8566 2.3522 10 15\nParis", false);
+  CHECK(fabs(c.lat() - 50) < 1e-9);                  // the first pack keeps the view
+  c.addDescription("43.6 1.44 12 15", true);
+  CHECK(fabs(c.lat() - 43.6) < 1e-9);                // info.txt wins
+  c.addDescription("10 10 3 9", false);
+  CHECK(fabs(c.lat() - 43.6) < 1e-9);
+  CHECK_EQ(c.packs(), 3);
+  c.addDescription("garbage", false);
+  c.addDescription("95 10 3 9", false);              // not a position: ignored
+  CHECK(fabs(c.lat() - 43.6) < 1e-9);
+}
+
+namespace {
+// A card with only zoom 9 tiles; each pixel encodes its own position in the tile (row * 256 + column)
+struct PyramidSource : TileSource {
+  int zHave = 9, opened = 0, lastZ = -1;
+  bool available() override { return true; }
+  bool zoomRange(int& a, int& b) override { a = 9; b = 15; return true; }
+  bool hint(double&, double&) override { return false; }
+  bool beginTile(int z, int, int) override { opened++; lastZ = z; return z == zHave; }
+  bool readRow(int row, int x0, int w, uint16_t* dst) override {
+    for (int i = 0; i < w; i++) dst[i] = (uint16_t)(row * 256 + x0 + i);
+    return true;
+  }
+  void endTile() override {}
+};
+struct Capture : RowSink {
+  std::vector<std::vector<uint16_t>> rows;
+  void row(int, int, int w, const uint16_t* px) override { rows.emplace_back(px, px + w); }
+};
+}  // namespace
+
+TEST(tile_rasterizer_falls_back_to_a_less_detailed_tile) {
+  PyramidSource src;
+  TileRasterizer r;
+  // Zoom 11 tile (x 5, y 6), full 256 x 256 cell at scale 1: only zoom 9 exists, 2 levels up (x4)
+  TileBlit b;
+  b.hasData = true; b.z = 11; b.x = 5; b.y = 6; b.shift = 0; b.w = 256; b.h = 256;
+  Capture cap;
+  int up = -1;
+  CHECK(r.drawWithFallback(src, b, cap, &up));
+  CHECK_EQ(up, 2);
+  CHECK_EQ(src.lastZ, 9);
+  // In the zoom 9 tile, (5, 6) at zoom 11 is the quarter-of-a-quarter at (5 & 3, 6 & 3) = (1, 2): pixels from
+  // column 64 and row 128, each repeated 4 times
+  CHECK_EQ(cap.rows.size(), 256u);
+  CHECK_EQ(cap.rows[0][0], 128 * 256 + 64);
+  CHECK_EQ(cap.rows[0][3], 128 * 256 + 64);
+  CHECK_EQ(cap.rows[0][4], 128 * 256 + 65);
+  CHECK_EQ(cap.rows[4][0], 129 * 256 + 64);
+  CHECK_EQ(cap.rows[255][255], (128 + 63) * 256 + 64 + 63);
+  // Too far: zoom 12 is 3 levels above 9, more than MAX_FALLBACK (an x8 enlargement is only blocks)
+  b.z = 12;
+  Capture none;
+  CHECK(!r.drawWithFallback(src, b, none, &up));
+  // The tile itself when it is there: no fallback
+  src.zHave = 12;
+  Capture own;
+  CHECK(r.drawWithFallback(src, b, own, &up) && up == 0);
+}
+
 TEST(quick_replies_expand_variables) {
   TemplateContext c;
   c.hasPos = true;
@@ -4079,6 +4161,21 @@ TEST(reactions_parse_and_format) {
   Reactions::format(2, "", out, sizeof(out));
   CHECK(!strcmp(out, "ok"));
 }
+
+#include "test_fuzz.h"
+#include "test_telemetry.h"
+#include "test_traceroute.h"
+#include "test_sharelink.h"
+#include "test_textmatch.h"
+#include "test_repadmin.h"
+#include "test_reach.h"
+#include "test_safety.h"
+#include "test_backupfile.h"
+#include "test_battery.h"
+#include "test_motion.h"
+#include "test_gpx.h"
+#include "test_exporter.h"
+#include "test_radiotools.h"
 
 int main(int argc, char** argv) {
   const char* only = argc > 1 ? argv[1] : nullptr;

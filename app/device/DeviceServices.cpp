@@ -1,5 +1,6 @@
 #include "DeviceServices.h"
 #include "../core/drivers/RadioConfig.h"
+#include "../core/drivers/SoakGuard.h"
 #include <CpadvLog.h>
 #include "../core/RadioPresets.h"
 #include <Arduino.h>
@@ -78,6 +79,7 @@ void DeviceSettings::load() {
 }
 
 bool DeviceSettings::save(const UiSettings& s) {
+  if (soak::refuse("settings save")) return false;
   bool radioChanged = RadioConfig::of(s) != RadioConfig::of(_s) || s.txPowerDbm != _s.txPowerDbm;
   _s = s;
   SettingsFile sf;
@@ -114,6 +116,7 @@ bool DeviceSystem::companionInstalled() {
 }
 
 void DeviceSystem::requestCompanionBoot() {
+  if (soak::refuse("phone mode")) return;
   CPLOG_I("BOOT", "phone mode requested from the settings: restart in 1.5 s");
   _companionAt = ::millis() + 1500;   // let the notification show and the radio finish
   if (!_companionAt) _companionAt = 1;
@@ -143,12 +146,12 @@ uint32_t DeviceSystem::minFreeHeap() { return ESP.getMinFreeHeap(); }
 uint16_t DeviceSystem::batteryMilliVolts() { return board.getBattMilliVolts(); }
 
 void DeviceSystem::beep(uint16_t freqHz, uint16_t durationMs) {
-  if (!_settings.get().sound) return;
+  if (!_settings.get().sound || _quiet) return;
   M5.Speaker.tone(freqHz, durationMs);
 }
 
 void DeviceSystem::playSound(SoundKind kind) {
-  if (!_settings.get().sound) return;
+  if (!_settings.get().sound || _quiet) return;
   // Queued on one channel (stop_current_sound = false): the notes play one after the other.
   switch (kind) {
     case SOUND_DIRECT_MSG:

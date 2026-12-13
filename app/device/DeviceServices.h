@@ -32,6 +32,8 @@ public:
   void setYieldHook(void (*fn)()) { _yield = fn; }
   bool companionInstalled() override;
   void requestCompanionBoot() override;
+  bool hasMotionSensor() override { return _motion; }
+  void setMotionSensor(bool on) { _motion = on; }
   // main loop: restart into the companion once the request is due (after the banner was drawn)
   bool companionBootDue(uint32_t now) const { return _companionAt && (int32_t)(now - _companionAt) >= 0; }
 
@@ -40,4 +42,5 @@ private:
   GpsService& _gps;
   void (*_yield)() = nullptr;
   uint32_t _companionAt = 0;
+  bool _motion = false;
 };

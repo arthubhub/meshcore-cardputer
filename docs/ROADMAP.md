@@ -4,7 +4,7 @@
 
 What the MeshCore firmware for the M5Stack Cardputer ADV + Cap LoRa-1262 could do next, feature by feature, with a priority and a size for each item. This file is generated: change [`roadmap.json`](roadmap.json), then run `python3 tools/roadmap.py`.
 
-Last updated 2026-11-19 · 111 open items · 21 done.
+Last updated 2026-12-11 · 96 open items · 41 done.
 
 ## How to read it
 
@@ -18,17 +18,17 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 
 | Category | In progress | Next up | Backlog | Done |
 |---|---|---|---|---|
-| Validation & bugs | 5 | · | 2 | 6 |
-| Release & CI | · | · | 5 | 4 |
+| Validation & bugs | 5 | · | · | 10 |
+| Release & CI | · | · | 4 | 5 |
 | Companion sync | 1 | 1 | 6 | 1 |
-| Radio tools | 4 | · | 9 | 5 |
-| Messaging | 11 | · | 11 | 2 |
-| GPS & map | 5 | · | 12 | 2 |
-| Connectivity | · | · | 6 | · |
-| Power | 1 | · | 3 | · |
+| Radio tools | 4 | · | 7 | 7 |
+| Messaging | 13 | · | 5 | 7 |
+| GPS & map | 6 | · | 11 | 4 |
+| Connectivity | · | · | 5 | 1 |
+| Power | 1 | · | 1 | 2 |
 | UX | 9 | · | 8 | 1 |
-| Security | 1 | · | 7 | · |
-| Hardware extras | · | · | 4 | · |
+| Security | 1 | · | 4 | 3 |
+| Hardware extras | 1 | · | 3 | · |
 
 ## In progress
 
@@ -40,8 +40,10 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[RADIO-13](#radio-13)** Mesh echo receipts · P1 · S
 - **[SYNC-6](#sync-6)** Second way out of phone mode · P1 · S
 - **[UX-8](#ux-8)** Silent mode: messages without lighting the screen · P1 · S
+- **[MAP-20](#map-20)** Map packs ready to download · P1 · M
 - **[MESSAGING-11](#messaging-11)** Update a contact's position from a message · P1 · M
 - **[MESSAGING-13](#messaging-13)** Mention people in messages · P1 · M
+- **[MESSAGING-14](#messaging-14)** Search contacts, in memory and on the SD card · P1 · M
 - **[RADIO-11](#radio-11)** Radio presets outside the EU, and custom values · P1 · M
 - **[UX-1](#ux-1)** First-boot setup · P1 · M
 - **[UX-10](#ux-10)** Navigation menu: dashboard and sliding pages · P1 · M
@@ -62,6 +64,8 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 - **[VALIDATION-4](#validation-4)** Large-font glyphs on the compass · P2 · S
 - **[VALIDATION-12](#validation-12)** GPS time from stale sentences after a long pause · P2 · S
 - **[UX-9](#ux-9)** UI themes, built-in and from the SD card · P2 · M
+- **[MESSAGING-4](#messaging-4)** Repeater and room server administration · P2 · L
+- **[HARDWARE-1](#hardware-1)** Use the IMU · P3 · S
 - **[MAP-18](#map-18)** Sun, moon and magnetic declination · P3 · S
 - **[MESSAGING-19](#messaging-19)** Shorten a long message · P3 · S
 - **[MESSAGING-20](#messaging-20)** Disappearing messages · P3 · S
@@ -80,31 +84,21 @@ Last updated 2026-11-19 · 111 open items · 21 done.
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
-| [VALIDATION-2](#validation-2) | Crash report after a reboot | P1 | M | Backlog | · |
-| [VALIDATION-3](#validation-3) | MessageStore robustness tests | P2 | M | Backlog | · |
 | [VALIDATION-4](#validation-4) | Large-font glyphs on the compass | P2 | S | In progress | · |
 | [VALIDATION-10](#validation-10) | Find and fix the compass bugs ★ | P1 | M | In progress | VALIDATION-4 |
 | [VALIDATION-11](#validation-11) | A full contact list silently refuses new contacts ★ | P0 | S | In progress | · |
 | [VALIDATION-12](#validation-12) | GPS time from stale sentences after a long pause | P2 | S | In progress | · |
 | [VALIDATION-13](#validation-13) | A busy mesh pushes friends out of a full contact list ★ | P0 | L | In progress | VALIDATION-11 |
 | [VALIDATION-1](#validation-1) | Validate phases 1–7 on a real Cardputer | P0 | M | Done | · |
+| [VALIDATION-2](#validation-2) | Crash report after a reboot | P1 | M | Done | · |
+| [VALIDATION-3](#validation-3) | MessageStore robustness tests | P2 | M | Done | · |
 | [VALIDATION-5](#validation-5) | Serial diagnostics: boot-log replay, status line, console | P1 | M | Done | · |
 | [VALIDATION-6](#validation-6) | No framework error when a conversation file does not exist yet | P2 | S | Done | VALIDATION-1 |
 | [VALIDATION-7](#validation-7) | GPS fix log line shows the real satellite count | P2 | S | Done | VALIDATION-1 |
 | [VALIDATION-8](#validation-8) | Phone mode and keyboard mode erased each other's data | P0 | M | Done | VALIDATION-1 |
 | [VALIDATION-9](#validation-9) | Keyboard mode received fewer packets than phone mode | P0 | M | Done | VALIDATION-1 |
-
-#### VALIDATION-2
-
-**Crash report after a reboot** · P1 · M · Backlog
-
-The image already has a coredump partition. After a panic or watchdog reset, print the faulting task and backtrace summary in the boot banner, offer a console 'crash' command, and show a one-line notice on screen so testers know to send the log.
-
-#### VALIDATION-3
-
-**MessageStore robustness tests** · P2 · M · Backlog
-
-Unit tests for a full LittleFS, a write interrupted by power loss, a corrupted index and the conversation cap set by setCapacity. The store is shared by device and simulator, so a fake storage can inject the faults.
+| [VALIDATION-14](#validation-14) | Soak test on the device with random keys | P2 | M | Done | VALIDATION-2 |
+| [VALIDATION-15](#validation-15) | Loop watchdog | P1 | S | Done | VALIDATION-2 |
 
 #### VALIDATION-4
 
@@ -142,6 +136,18 @@ Reported by the project owner on 2026-11-18: with the 100 contacts reached, comm
 
 Validated by the project owner on a Cardputer ADV + Cap LoRa-1262 on 2026-11-05 (dual image, standalone slot): everything checked works. The serial log shows the internal I2C bus with all four chips (0x18 ES8311, 0x34 TCA8418, 0x43 PI4IOE, 0x69 IMU), the Cap detected and its antenna switch on, SX1262 up at 869.618 MHz SF8 BW62.5 22 dBm, identity and 28 contacts loaded, adverts sent (with GPS position), keyboard events and no error, GPS NMEA at 115200 baud with a fix of 4–8 satellites and the clock set from it, SD mounted with map tiles, settings saved, SD backup restored then a clean reboot. Heap stays flat (min ~194 KB) and boot takes about 1 s. Checklist: app/TESTS.md.
 
+#### VALIDATION-2
+
+**Crash report after a reboot** · P1 · M · Done
+
+The image already has a coredump partition. After a panic or watchdog reset, print the faulting task and backtrace summary in the boot banner, offer a console 'crash' command, and show a one-line notice on screen so testers know to send the log. Done 2026-12-11, without the coredump partition (the dual table has no room for it and the log says more): the last 2 KB of log lines are kept in RTC memory that a reset does not clear (core/drivers/CrashRing, checked by a magic number and a checksum). After a panic, watchdog or brownout reset the next boot replays them between markers in the serial log, writes them to /crash.txt (console 'crash') and to /crash/<n>.txt on the SD card, and shows 'Restarted after a problem' for 8 s. 'crash test now' crashes on purpose. Checked on the device: abort() from the console, then the replay, /crash/1.txt and the 'crash' command after the restart. A normal restart reports nothing.
+
+#### VALIDATION-3
+
+**MessageStore robustness tests** · P2 · M · Done
+
+Unit tests for a full LittleFS, a write interrupted by power loss, a corrupted index and the conversation cap set by setCapacity. The store is shared by device and simulator, so a fake storage can inject the faults. Done 2026-12-11: a power cut at every write step (FakeStorage cutAt), damaged message files and index, random garbage: the store reopens and keeps what is valid. Found and fixed: a message read from a damaged file could carry text without its terminating zero (MessageStore::sanitize on every read). Plus parser fuzzing of NMEA, chat commands, themes, tile catalogs, data partition files, text helpers, packets from the air (20,000 random frames into a real MeshCore node in the wire tests).
+
 #### VALIDATION-5
 
 **Serial diagnostics: boot-log replay, status line, console** · P1 · M · Done
@@ -172,6 +178,18 @@ Seen on the device (2026-11-05): switching to phone mode logged 'SPIFFS: mount f
 
 Seen on the device (2026-11-05): keyboard mode decoded 0 to 1 packet per session while phone mode decoded about one every 2-3 minutes. Done: the same RadioMonitor in both firmwares (every packet and error with RSSI/SNR, noise floor, time outside Rx, loop gap), MESH_DEBUG in keyboard mode, and one dummy SPI byte after every SD access so the card releases MISO (sdcard::Lock). Measured afterwards, same place, SD card in: keyboard mode 5 packets + 6 errors in 240 s, phone mode 12 packets + 14 errors in 860 s - the same ~45 % success rate. Every error is readData(-7) (CRC, damaged on air) with RSSI -109 to -114 dBm and SNR -9 to -14.5 dB, none is an SPI failure (-705/-707): the remaining losses are the radio link, at the edge of SF8 sensitivity, not the firmware. The earlier silent sessions are not reproduced; whether the SD fix or chance explains them is not proven, and the monitor stays in place to catch a regression.
 
+#### VALIDATION-14
+
+**Soak test on the device with random keys** · P2 · M · Done · after VALIDATION-2
+
+tools/soak.py drives the standalone firmware over USB with random keys (console 'press') for N minutes while it watches restarts, the free heap (a steady drop fails the run) and warnings, and reports the slowest screens. The console 'soak on' guard (core/drivers/SoakGuard, RAM only) keeps the user's data and the mesh safe during the run: nothing is sent, no setting, contact, channel, timer or quick reply changes, no restore, no phone mode switch. Seeded: the same seed replays the same keys. Done 2026-12-11. On the Cardputer, 30 min, seed 20261211: 9,958 keys over 36 screens (the first-start setup included), no restart, free heap 155,256 B at the start and at the end (trend +0 B/h), 295 actions blocked by the guard. Found: every redraw of the map looked up each missing tile on the SD card, a slow failed open that printed a framework error; the columns of tiles present or missing are now remembered (core/drivers/TileColumns): 0 errors afterwards. Also seen: the framework's USB serial driver sometimes holds the console output for seconds (HWCDC), and the map is slow when zoomed out past the packs (MAP-21).
+
+#### VALIDATION-15
+
+**Loop watchdog** · P1 · S · Done · after VALIDATION-2
+
+Done 2026-12-11 after a soak run ended with a silent device (no console, no BEAT) until a reset: the main loop is now watched by the ESP32 task watchdog (30 s, reset in loop(), meshLoop() and between the keys of 'press'); a stuck loop restarts with a crash report (VALIDATION-2) instead of freezing. soak.py also reopens the port after a run and fails if no BEAT comes back.
+
 ### Release & CI
 
 | ID | Item | Priority | Size | Status | Depends on |
@@ -180,9 +198,9 @@ Seen on the device (2026-11-05): keyboard mode decoded 0 to 1 packet per session
 | [RELEASE-3](#release-3) | List the firmware in M5Burner and M5Launcher | P2 | S | Backlog | VALIDATION-1 |
 | [RELEASE-4](#release-4) | SHA-256 checksums on releases | P3 | L | Backlog | · |
 | [RELEASE-5](#release-5) | Static analysis in CI | P3 | S | Backlog | · |
-| [RELEASE-8](#release-8) | Sanitizer build of the simulator in CI | P2 | S | Backlog | · |
 | [RELEASE-6](#release-6) | Release job runs on every published release | P0 | S | Done | · |
 | [RELEASE-7](#release-7) | Firmware version taken from the git tag | P1 | S | Done | · |
+| [RELEASE-8](#release-8) | Sanitizer build of the simulator in CI | P2 | S | Done | · |
 | [RELEASE-9](#release-9) | Driver test pyramid with emulated chips | P1 | L | Done | · |
 | [RELEASE-10](#release-10) | Independent repository, MeshCore as a pinned submodule | P1 | M | Done | · |
 
@@ -210,12 +228,6 @@ Attach a SHA256SUMS file to every release so users can check a download before f
 
 cppcheck or clang-tidy on variant/ and app/ (never on meshcore/).
 
-#### RELEASE-8
-
-**Sanitizer build of the simulator in CI** · P2 · S · Backlog
-
-Build app/sim with -fsanitize=address,undefined and run every scenario. One demo-scenario failure was seen once and never reproduced: uninitialised memory is the usual suspect.
-
 #### RELEASE-6
 
 **Release job runs on every published release** · P0 · S · Done
@@ -227,6 +239,12 @@ v0.7.0 was published under the tag 'v0.7.0' and the release job was skipped with
 **Firmware version taken from the git tag** · P1 · S · Done
 
 The version used to be typed by hand in platformio.ini (0.6.1, already behind the cardputer-v0.7.0 tag; none for the companion), and the device showed both dual-boot slots as 'built Mar  5 2024' because the app descriptor came from the prebuilt Arduino framework. tools/version.py now derives the version from git (v0.8.0 on a tag, v0.8.0-3-g97fb867 after it, -dirty with local changes, -demo for the demo env, CPADV_VERSION overrides), and tools/pio_version.py applies it to every env: a generated CpadvVersion.inc (only its includers recompile) and the real version, env name and build date written into the app descriptor before esptool builds the image. The serial banner, Settings › System, the dual-boot line (with a warning when the slots differ), tools/make_dual.py and esptool image_info all show it. CI fetches the tags and self-tests the rules.
+
+#### RELEASE-8
+
+**Sanitizer build of the simulator in CI** · P2 · S · Done
+
+Build app/sim with -fsanitize=address,undefined and run every scenario. One demo-scenario failure was seen once and never reproduced: uninitialised memory is the usual suspect. Done 2026-12-11: make -C app/sim asan builds the unit tests, the wire tests and the simulator with ASan + UBSan (+ LSan; MeshCore's static packet pools suppressed in lsan.supp, shift warnings of the third-party ed25519 code off), runs every scenario, and CI runs it in the firmware job.
 
 #### RELEASE-9
 
@@ -312,9 +330,7 @@ Settings › Phone mode, back with esc ×3; shared radio identity.
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
-| [RADIO-1](#radio-1) | Signal finder (fox hunt) ★ | P1 | M | Backlog | VALIDATION-1 |
 | [RADIO-2](#radio-2) | Signal finder: estimate the source on the map ★ | P2 | L | Backlog | RADIO-1, MAP-1, MAP-6 |
-| [RADIO-3](#radio-3) | Range test mode with GPS logging | P1 | M | Backlog | VALIDATION-1, MAP-6, MAP-1 |
 | [RADIO-5](#radio-5) | Noise floor and channel scanner | P2 | M | Backlog | · |
 | [RADIO-7](#radio-7) | Temporary repeater mode | P3 | M | Backlog | RADIO-4 |
 | [RADIO-11](#radio-11) | Radio presets outside the EU, and custom values ★ | P1 | M | In progress | · |
@@ -325,29 +341,19 @@ Settings › Phone mode, back with esc ×3; shared radio identity.
 | [RADIO-16](#radio-16) | Region helper ★ | P2 | S | Backlog | RADIO-10 |
 | [RADIO-17](#radio-17) | Meshtastic radar ★ | P3 | L | Backlog | · |
 | [RADIO-18](#radio-18) | Distance records ★ | P3 | S | In progress | · |
+| [RADIO-1](#radio-1) | Signal finder (fox hunt) ★ | P1 | M | Done | VALIDATION-1 |
+| [RADIO-3](#radio-3) | Range test mode with GPS logging | P1 | M | Done | VALIDATION-1, MAP-6, MAP-1 |
 | [RADIO-4](#radio-4) | Airtime and duty-cycle meter | P2 | S | Done | · |
 | [RADIO-6](#radio-6) | Packet sniffer log | P2 | M | Done | · |
 | [RADIO-8](#radio-8) | Nearby repeater search ★ | P1 | M | Done | VALIDATION-1 |
 | [RADIO-9](#radio-9) | Configurable path hash size ★ | P1 | M | Done | VALIDATION-1 |
 | [RADIO-10](#radio-10) | Region setting (flood scope, e.g. fr / eu) ★ | P1 | M | Done | VALIDATION-1 |
 
-#### RADIO-1
-
-**Signal finder (fox hunt)** ★ · P1 · M · Backlog · after VALIDATION-1
-
-Pick a contact or repeater; show the RSSI/SNR of every packet heard from it as a big gauge with peak hold and a 60-second history, plus a beep whose pitch follows the signal. A 'ping' key provokes a reply (direct message ACK or trace) so a quiet node can still be located. Works best with a directional antenna; walking with the gauge finds the source.
-
 #### RADIO-2
 
 **Signal finder: estimate the source on the map** ★ · P2 · L · Backlog · after RADIO-1, MAP-1, MAP-6
 
 While hunting, log RSSI with the GPS position and draw coloured dots on the offline map; estimate the likely source area from the strongest readings. Builds on the map and GPS already in place. Draw it as a MapLayer (MAP-6).
-
-#### RADIO-3
-
-**Range test mode with GPS logging** · P1 · M · Backlog · after VALIDATION-1, MAP-6, MAP-1
-
-Send periodic pings to a chosen node, log ACK/no-ACK, RSSI, SNR and position to the SD card (CSV + GPX), and show coverage dots on the map. Useful to every mesh community planning repeaters. Draw it as a MapLayer (MAP-6). Shares the GPX writer and the track layer of MAP-1. Idea list 2026-11-19: coverage heat map on the SD card and export to GeoJSON/KML for the community maps (MeshMapper, MeshcoreScanner).
 
 #### RADIO-5
 
@@ -409,6 +415,18 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Listening only: the farthest node heard by GPS distance, and a daily card on the dashboard.
 
+#### RADIO-1
+
+**Signal finder (fox hunt)** ★ · P1 · M · Done · after VALIDATION-1
+
+Pick a contact or repeater; show the RSSI/SNR of every packet heard from it as a big gauge with peak hold and a 60-second history, plus a beep whose pitch follows the signal. A 'ping' key provokes a reply (direct message ACK or trace) so a quiet node can still be located. Works best with a directional antenna; walking with the gauge finds the source. Done 2026-12-11 (batch G2): F on a repeater of Nearby repeaters: every packet whose last transmitter is that node (its own heard directly, or one it relayed) as a gauge -120..-40 dBm with a 10 s peak, the last minute as bars, a beep whose rate and pitch follow the RSSI (B: off), P sends a probe to provoke an answer. Repeaters only (from the discovery list).
+
+#### RADIO-3
+
+**Range test mode with GPS logging** · P1 · M · Done · after VALIDATION-1, MAP-6, MAP-1
+
+Send periodic pings to a chosen node, log ACK/no-ACK, RSSI, SNR and position to the SD card (CSV + GPX), and show coverage dots on the map. Useful to every mesh community planning repeaters. Draw it as a MapLayer (MAP-6). Shares the GPX writer and the track layer of MAP-1. Idea list 2026-11-19: coverage heat map on the SD card and export to GeoJSON/KML for the community maps (MeshMapper, MeshcoreScanner). The core done 2026-12-11 (improvement plan, batch G1): G on a repeater of Nearby repeaters, a probe every 10 / 30 / 60 s = a TRACE through that repeater alone (both directions' SNR in one exchange, no login), answered / lost, distance from its known position, /rangetest/<date>_<name>.csv on the SD card. core/drivers/RadioTools, wire test against a real repeater (1- and 2-byte IDs, a missing repeater), scenario. Not done: pings to a person (ACK), the coverage dots on the map, GPX. Completed 2026-12-11: G on a person's contact sheet probes by a telemetry request (it must allow us; our reception SNR and its shared position, which gives the distance even when it moves; the uplink is not measured); the probes on the map as dots coloured by the weaker direction, crosses when lost (CoverageLayer). GPX of the test not done (the track recorder can run at the same time).
+
 #### RADIO-4
 
 **Airtime and duty-cycle meter** · P2 · S · Done
@@ -443,21 +461,17 @@ Done: tested on the device on 2026-11-08, works. Settings > Region: free name, '
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
-| [MESSAGING-1](#messaging-1) | Show my contact as a QR code | P1 | M | Backlog | · |
-| [MESSAGING-2](#messaging-2) | Share a private channel as QR or text | P2 | S | Backlog | MESSAGING-1 |
 | [MESSAGING-3](#messaging-3) | Quick replies | P2 | S | In progress | · |
-| [MESSAGING-4](#messaging-4) | Repeater and room server administration | P2 | L | Backlog | VALIDATION-1 |
-| [MESSAGING-5](#messaging-5) | Trace route | P2 | M | Backlog | · |
+| [MESSAGING-4](#messaging-4) | Repeater and room server administration | P2 | L | In progress | VALIDATION-1 |
 | [MESSAGING-6](#messaging-6) | Unread messages on the RGB LED | P2 | S | Backlog | VALIDATION-1 |
 | [MESSAGING-7](#messaging-7) | Search and export conversations | P3 | M | Backlog | · |
 | [MESSAGING-8](#messaging-8) | Emoji and other scripts ★ | P1 | M | Backlog | · |
 | [MESSAGING-11](#messaging-11) | Update a contact's position from a message ★ | P1 | M | In progress | VALIDATION-1 |
 | [MESSAGING-12](#messaging-12) | Archive of every node heard, beyond the 100 contacts ★ | P1 | XL | In progress | VALIDATION-11 |
 | [MESSAGING-13](#messaging-13) | Mention people in messages ★ | P1 | M | In progress | · |
-| [MESSAGING-14](#messaging-14) | Search contacts, in memory and on the SD card ★ | P1 | M | Backlog | MESSAGING-12 |
+| [MESSAGING-14](#messaging-14) | Search contacts, in memory and on the SD card ★ | P1 | M | In progress | MESSAGING-12 |
 | [MESSAGING-15](#messaging-15) | IRC-style commands ★ | P2 | S | In progress | · |
 | [MESSAGING-16](#messaging-16) | Reactions to messages ★ | P2 | S | In progress | MESSAGING-8 |
-| [MESSAGING-17](#messaging-17) | Send when reachable ★ | P2 | M | Backlog | MESSAGING-12 |
 | [MESSAGING-18](#messaging-18) | Airtime cost while typing ★ | P2 | S | In progress | · |
 | [MESSAGING-19](#messaging-19) | Shorten a long message ★ | P3 | S | In progress | · |
 | [MESSAGING-20](#messaging-20) | Disappearing messages ★ | P3 | S | In progress | · |
@@ -465,20 +479,13 @@ Done: tested on the device on 2026-11-08, works. Settings > Region: free name, '
 | [MESSAGING-22](#messaging-22) | Board games over text ★ | P2 | M | Backlog | · |
 | [MESSAGING-23](#messaging-23) | Dice, coins and polls ★ | P3 | S | In progress | · |
 | [MESSAGING-24](#messaging-24) | Pixel doodles ★ | P3 | M | Backlog | · |
+| [MESSAGING-1](#messaging-1) | Show my contact as a QR code | P1 | M | Done | · |
+| [MESSAGING-2](#messaging-2) | Share a private channel as QR or text | P2 | S | Done | MESSAGING-1 |
+| [MESSAGING-5](#messaging-5) | Trace route | P2 | M | Done | · |
 | [MESSAGING-9](#messaging-9) | From a message to the sender's profile ★ | P1 | M | Done | VALIDATION-1 |
 | [MESSAGING-10](#messaging-10) | Keep the route of each message ★ | P1 | M | Done | · |
-
-#### MESSAGING-1
-
-**Show my contact as a QR code** · P1 · M · Backlog
-
-Draw the node's contact (name, public key, type) as a QR code that the MeshCore phone app can scan, so people add the Cardputer in seconds. Confirm the exact URI format used by the official app first. Idea list 2026-11-19: also the private channel (MESSAGING-2).
-
-#### MESSAGING-2
-
-**Share a private channel as QR or text** · P2 · S · Backlog · after MESSAGING-1
-
-Show a joined channel's name and key as a QR code or copyable text, to invite people without reading out a key.
+| [MESSAGING-17](#messaging-17) | Send when reachable ★ | P2 | M | Done | MESSAGING-12 |
+| [MESSAGING-25](#messaging-25) | Telemetry, as the phone app | P1 | M | Done | · |
 
 #### MESSAGING-3
 
@@ -488,15 +495,9 @@ Fn+1…9 inserts editable canned messages ('On my way', 'OK', 'Call me'), stored
 
 #### MESSAGING-4
 
-**Repeater and room server administration** · P2 · L · Backlog · after VALIDATION-1
+**Repeater and room server administration** · P2 · L · In progress · after VALIDATION-1
 
-Log in to a repeater or room server, read its status, neighbours and telemetry, change its name or advert interval, reboot it. Makes the Cardputer a field tool for mesh operators. Idea list 2026-11-19: a keyboard console over MeshCore 1.18's companion CLI (login, get/set, neighbours, stats, reboot), and a reader for room servers as message boards.
-
-#### MESSAGING-5
-
-**Trace route** · P2 · M · Backlog
-
-Send a trace to a contact and show each hop with its SNR, so a weak link in a path is visible. RouteResolver and RouteScreen (MAP-7) can show its hops; a trace adds the SNR of each hop, which a stored route does not have. Idea list 2026-11-19: per-hop SNR drawn on the packet tracer's map and flow view, weak hops in red.
+Log in to a repeater or room server, read its status, neighbours and telemetry, change its name or advert interval, reboot it. Makes the Cardputer a field tool for mesh operators. Idea list 2026-11-19: a keyboard console over MeshCore 1.18's companion CLI (login, get/set, neighbours, stats, reboot), and a reader for room servers as message boards. The useful part done 2026-12-11 (improvement plan, batch C): L on a repeater (Nearby repeaters, or a repeater / room sheet) asks for its password (admin or guest, never stored), logs in (MeshCore sendLogin; a repeater of the archive is brought back into the table for it), then S status (battery, uptime, packets, transmit time, noise, last SNR), N neighbours (strongest first, named when known), C clock sync, A advert, R twice reboot. Formats of simple_repeater v1.18 (core/drivers/RepeaterAdmin): unit tests on a copy of RepeaterStats, wire tests against a repeater that replays simple_repeater's server side (admin, guest, wrong password, reboot without answer), fuzz. Not done: renaming it, its advert interval, room server messages; not seen on a real repeater yet.
 
 #### MESSAGING-6
 
@@ -536,9 +537,9 @@ Requested by the project owner on 2026-11-08; built 2026-11-18, awaiting a test 
 
 #### MESSAGING-14
 
-**Search contacts, in memory and on the SD card** ★ · P1 · M · Backlog · after MESSAGING-12
+**Search contacts, in memory and on the SD card** ★ · P1 · M · In progress · after MESSAGING-12
 
-Requested by the project owner on 2026-11-08: search the contacts by name, among those in memory and those kept on the SD card (MESSAGING-12). Typing letters in the Contacts list filters it at once (case and accents ignored); a result on the card can be brought back to memory, or opened. The same search serves the @ suggestions of MESSAGING-13. The part in memory does not need MESSAGING-12 and can come first.
+Requested by the project owner on 2026-11-08: search the contacts by name, among those in memory and those kept on the SD card (MESSAGING-12). Typing letters in the Contacts list filters it at once (case and accents ignored); a result on the card can be brought back to memory, or opened. The same search serves the @ suggestions of MESSAGING-13. The part in memory does not need MESSAGING-12 and can come first. Contacts in memory done 2026-12-11 (batch B4): S in Contacts, then letters (any part, case and accents ignored, core/drivers/TextMatch); in Write to... typing searches at once; ; . still move, ` stops. Still to do: the nodes kept on the SD card / archive, and the same search for the @ suggestions.
 
 #### MESSAGING-15
 
@@ -551,12 +552,6 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 **Reactions to messages** ★ · P2 · S · In progress · after MESSAGING-8
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A short reply ('+1 @[name]', 'ok', '<3') shown grouped under the original bubble; plain text for the phone app.
-
-#### MESSAGING-17
-
-**Send when reachable** ★ · P2 · M · Backlog · after MESSAGING-12
-
-From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A message to someone not reachable now waits on the device and leaves when their advert is heard: Meshtastic's Store & Forward done by the sender.
 
 #### MESSAGING-18
 
@@ -600,6 +595,24 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). 16x16 one-colour drawings (32 bytes) sent as GROUP_DATA and drawn in the chat.
 
+#### MESSAGING-1
+
+**Show my contact as a QR code** · P1 · M · Done
+
+Draw the node's contact (name, public key, type) as a QR code that the MeshCore phone app can scan, so people add the Cardputer in seconds. Confirm the exact URI format used by the official app first. Idea list 2026-11-19: also the private channel (MESSAGING-2). Done 2026-12-11 (batch B3): Q in Contacts shows meshcore://contact/add?name=..&public_key=..&type=1 (docs.meshcore.io/qr_codes) as a QR code; Q in Messages on a conversation shows that contact's. Drawn with the QR encoder of LovyanGFX / M5GFX (ShareScreen), 2 px per module, medium error correction when it fits. Checked: the simulator screenshots and a screenshot of the device decode to the exact links (OpenCV), long accented names included. Found and fixed: a name cut in the middle of a UTF-8 character (Settings and first start now use utf8Copy). Not checked: a scan with the phone app.
+
+#### MESSAGING-2
+
+**Share a private channel as QR or text** · P2 · S · Done · after MESSAGING-1
+
+Show a joined channel's name and key as a QR code or copyable text, to invite people without reading out a key. Done 2026-12-11 (batch B3): Q in Messages on a channel shows meshcore://channel/add?name=..&secret=<32 hex> as a QR code, the key in text beside it (4 groups of 8), and a warning that whoever scans can read the channel.
+
+#### MESSAGING-5
+
+**Trace route** · P2 · M · Done
+
+Send a trace to a contact and show each hop with its SNR, so a weak link in a path is visible. RouteResolver and RouteScreen (MAP-7) can show its hops; a trace adds the SNR of each hop, which a stored route does not have. Idea list 2026-11-19: per-hop SNR drawn on the packet tracer's map and flow view, weak hops in red. Done 2026-12-11 (improvement plan, batch B2): R on a contact's sheet sends a MeshCore TRACE through the repeaters of its route and back (r1..rn..r1; a trace has no 3-byte IDs, 2 bytes are used then) and lists every link with its SNR and a word (good / fair / weak / at the limit), repeaters named when known. A direct neighbour or a contact without a route gets a notice instead. core/drivers/TraceRoute (path, reading, request), unit tests, fuzz, wire tests through two real repeaters with 1-, 2- and 3-byte paths. Not seen on the device yet: a trace that comes back (no contact had a known route). The packet tracer views are not coloured by trace yet.
+
 #### MESSAGING-9
 
 **From a message to the sender's profile** ★ · P1 · M · Done · after VALIDATION-1
@@ -612,11 +625,22 @@ Done: tested on the device on 2026-11-08, works. In a conversation, Fn+; selects
 
 Done: tested on the device on 2026-11-08, works. Each message record now holds its route (up to 32 bytes: 32 hops with 1 byte IDs, 16 with 2, 10 with 3; longer routes say they were cut) and its RSSI. New file format: the first start after the update erases the older message history and its files; contacts, identity, channels and settings are kept, and an older firmware cannot read the new history. A flood carries the route it took. A direct packet spends its path on the way, so a direct message only has the route stored for that contact, turned around and marked as planned, not as proof. Each record takes about 18 % more flash, so fewer conversations fit on a small partition. PathView reads a path everywhere; NodeLookup finds nodes from an ID, which the packet log already uses for names.
 
+#### MESSAGING-17
+
+**Send when reachable** ★ · P2 · M · Done · after MESSAGING-12
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A message to someone not reachable now waits on the device and leaves when their advert is heard: Meshtastic's Store & Forward done by the sender. Done 2026-12-11 (improvement plan, batch D3): a private message without ACK after its 3 tries is 'waits for them' (MSG_WAITING, banner 'Not delivered yet'); when its contact is heard again (advert or message) it goes again with a fresh timestamp (the earlier packets were already seen by the mesh); 3 resends at most, 24 h at most, then failed. Kept across a restart (/reach). core/drivers/ReachQueue, unit tests (backoff, age, damaged files), scenario reach.txt.
+
+#### MESSAGING-25
+
+**Telemetry, as the phone app** · P1 · M · Done
+
+Done 2026-12-11 (improvement plan, batch B1). T on a contact's sheet asks for its telemetry (MeshCore REQ_TYPE_GET_TELEMETRY_DATA) and shows its battery, chip temperature, position (with distance) and any sensor of the Cayenne LPP answer; 'no answer' after MeshCore's estimate + margin (8 to 60 s). Settings > Telemetry to: nobody (the default, as the companion), favourites or everyone; the position only with Share location, blurred like adverts. Portable code core/drivers/Telemetry (encoder, decoder, permissions, request tracker), unit tests with the Cayenne reference vectors, fuzz of the decoder, wire tests through a real repeater. Found by the wire test: MeshCore's encryption pads the answer with zeros, read as readings until the decoder stopped at channel 0. Checked on the device: the request goes out, 'no answer' after 9 s from a test relay; an answer from a real node is still to see.
+
 ### GPS & map
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
-| [MAP-1](#map-1) | GPS track recording (GPX) | P2 | M | Backlog | MAP-6 |
 | [MAP-2](#map-2) | Navigate to a contact or waypoint | P2 | S | In progress | MAP-6, VALIDATION-10 |
 | [MAP-3](#map-3) | Automatic position sharing | P2 | S | In progress | RADIO-4 |
 | [MAP-4](#map-4) | Compressed map tiles | P2 | M | Backlog | · |
@@ -633,14 +657,11 @@ Done: tested on the device on 2026-11-08, works. Each message record now holds i
 | [MAP-17](#map-17) | Offline points of interest ★ | P3 | L | Backlog | · |
 | [MAP-18](#map-18) | Sun, moon and magnetic declination ★ | P3 | S | In progress | · |
 | [MAP-19](#map-19) | Geocaching over the mesh ★ | P3 | M | Backlog | · |
+| [MAP-20](#map-20) | Map packs ready to download ★ | P1 | M | In progress | · |
+| [MAP-1](#map-1) | GPS track recording (GPX) | P2 | M | Done | MAP-6 |
 | [MAP-6](#map-6) | Zoom beyond the tiles, and map layers ★ | P1 | M | Done | · |
 | [MAP-7](#map-7) | A message's route on the map ★ | P1 | M | Done | MAP-6, MESSAGING-10 |
-
-#### MAP-1
-
-**GPS track recording (GPX)** · P2 · M · Backlog · after MAP-6
-
-Record the track to the SD card as GPX and draw it as a breadcrumb on the map. Also the base for range tests and signal hunting. Draw it as a MapLayer (MAP-6).
+| [MAP-21](#map-21) | Faster map when zoomed out past the packs | P3 | M | Done | · |
 
 #### MAP-2
 
@@ -738,6 +759,18 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A message that only shows itself when the reader is within 50 m of its point.
 
+#### MAP-20
+
+**Map packs ready to download** ★ · P1 · M · In progress
+
+Requested by the project owner on 2026-12-10: SD card map packs ready to unzip, hosted on the project's drive (30 GB). Built 2026-12-10: tools/tiles/build_packs.py renders 158 packs of tools/tiles/packs/catalog.json (North America and Europe overviews, the 10 most populous US states at town level, European capitals and large cities, Asia, Oceania, Australian cities) from the daily Protomaps build of OpenStreetMap, in a Docker image (MapLibre Native, pinned versions): about 42 GB on SD cards, about 6 GB zipped. Packs combine on one card: zoom levels come from the folders of /tiles, each pack describes itself in /tiles/packs/<id>.txt (core/drivers/TileCatalog), and a tile missing at a zoom is taken from a less detailed pack, enlarged up to x4 (TileRasterizer::drawWithFallback). Licences: OpenStreetMap ODbL attribution in every pack. To do: build all packs on the owner's computer, upload them, link them from the README; check on the device the opening time of tiles in big zoom folders.
+
+#### MAP-1
+
+**GPS track recording (GPX)** · P2 · M · Done · after MAP-6
+
+Record the track to the SD card as GPX and draw it as a breadcrumb on the map. Also the base for range tests and signal hunting. Draw it as a MapLayer (MAP-6). Recording done 2026-12-11 (improvement plan, batch F1): T on the GPS screen, /tracks/YYYYMMDD-HHMM.gpx on the SD card, a point every 10 m (or 3 m after 30 s, GPS jumps skipped), altitude with a 3D fix, the file valid after every point (closing tags rewritten), TRK in the top bar, stops cleanly if the card goes. core/drivers/GpxTrack (unit tests; the simulator's file parses as GPX). Still to do: the breadcrumb on the map. Not checked outdoors yet. Breadcrumb done 2026-12-11: the track (being or last recorded) drawn on the map as a line (TrackLayer, MapPoints: 256 points in RAM, halved when full so the whole walk keeps its shape).
+
 #### MAP-6
 
 **Zoom beyond the tiles, and map layers** ★ · P1 · M · Done
@@ -750,6 +783,12 @@ Done: tested on the device on 2026-11-08, works. The map zooms 2 levels past the
 
 Done: tested on the device on 2026-11-08, works. From a message's details, T lists its hops, T again draws them on the map, framed on the route. RouteResolver places each hop from the contacts, and says how far it can be trusted: one known repeater with that ID, several (the one that fits the route best, in orange), or none. Hops with no position leave a dashed gap; a planned route is dashed. Lines are straight: where the signal really went between two repeaters is not known. With 1 byte IDs, ambiguous hops will be common on a large mesh, and an unknown repeater sharing an ID cannot be detected. Firmwares without a map keep the list of hops.
 
+#### MAP-21
+
+**Faster map when zoomed out past the packs** · P3 · M · Done
+
+Measured on the device during the soak test (VALIDATION-14), 2026-12-11: panning the map takes ~0.23 s per key at the zoom levels of the packs, but ~1.75 s once zoomed out below them, because each screen then reads 4 to 16 detailed tiles shrunk row by row. The radio is served between tiles (yield hook); the GPS waits (stale bytes dropped). Ideas: stop the zoom one level below the packs, read a shrunk tile with one read per row pair, or cache the last screen. Done 2026-12-11: the zoom shows the tiles down to one level below the packs (4 tiles per screen tile), further out the grid and the layers only; the two-level case measured at 1.75 s per key no longer exists. Measured on the device after: every zoom level answers in 0.16 s at most per key on the user's card.
+
 ### Connectivity
 
 | ID | Item | Priority | Size | Status | Depends on |
@@ -759,7 +798,7 @@ Done: tested on the device on 2026-11-08, works. From a message's details, T lis
 | [CONNECTIVITY-3](#connectivity-3) | Phone mode over Wi-Fi | P3 | S | Backlog | · |
 | [CONNECTIVITY-4](#connectivity-4) | MeshCore app over USB in keyboard mode | P3 | L | Backlog | SYNC-5 |
 | [CONNECTIVITY-5](#connectivity-5) | Community uploader ★ | P3 | M | Backlog | · |
-| [CONNECTIVITY-6](#connectivity-6) | Exports to the SD card ★ | P2 | S | Backlog | · |
+| [CONNECTIVITY-6](#connectivity-6) | Exports to the SD card ★ | P2 | S | Done | · |
 
 #### CONNECTIVITY-1
 
@@ -793,9 +832,9 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 #### CONNECTIVITY-6
 
-**Exports to the SD card** ★ · P2 · S · Backlog
+**Exports to the SD card** ★ · P2 · S · Done
 
-From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). GPX tracks, KML/GeoJSON coverage, a CSV packet log, for MeshMapper and similar tools.
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). GPX tracks, KML/GeoJSON coverage, a CSV packet log, for MeshMapper and similar tools. Done 2026-12-11 (batch F2): Settings > Export to SD writes /export/contacts.csv (RFC 4180: name, type, key, favourite, hops, last heard, position) and /export/messages/<name>_<key>.txt (oldest first, local time, state of ours); with the GPX tracks (MAP-1) and the packet capture CSV (RADIO-6). core/drivers/Exporter, CSV round trip fuzzed, file names never a path. KML/GeoJSON not done.
 
 ### Power
 
@@ -803,8 +842,8 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 |---|---|---|---|---|---|
 | [POWER-1](#power-1) | Light sleep with radio and keyboard wake-up | P1 | L | Backlog | VALIDATION-1 |
 | [POWER-2](#power-2) | Safe shutdown on critical battery | P1 | S | In progress | · |
-| [POWER-3](#power-3) | Power profiles | P2 | M | Backlog | POWER-1 |
-| [POWER-4](#power-4) | Battery time remaining | P3 | S | Backlog | · |
+| [POWER-3](#power-3) | Power profiles | P2 | M | Done | POWER-1 |
+| [POWER-4](#power-4) | Battery time remaining | P3 | S | Done | · |
 
 #### POWER-1
 
@@ -820,15 +859,15 @@ Below a critical voltage, flush contacts and messages and enter deep sleep befor
 
 #### POWER-3
 
-**Power profiles** · P2 · M · Backlog · after POWER-1
+**Power profiles** · P2 · M · Done · after POWER-1
 
-Eco / normal / performance: TX power, screen timeout, brightness and GPS duty cycle (GPS off between fixes) in one setting.
+Eco / normal / performance: TX power, screen timeout, brightness and GPS duty cycle (GPS off between fixes) in one setting. Done 2026-12-11 (batch E2), simpler than three profiles: Settings > Battery saver applies a 15 s screen, low brightness and no auto share, and restores the previous values when turned off (kept in UiSettings). TX power and GPS duty cycle not touched (range, and no GPS power line known on the Cap).
 
 #### POWER-4
 
-**Battery time remaining** · P3 · S · Backlog
+**Battery time remaining** · P3 · S · Done
 
-A calibrated discharge curve for the 1500 mAh cell, charging state and an estimate of time left in System.
+A calibrated discharge curve for the 1500 mAh cell, charging state and an estimate of time left in System. Done 2026-12-11 (improvement plan, batch E1), without a calibration: Settings > System > Time left, from a least-squares line over the last hour of readings (one per minute, a single Li-ion cell curve 3.30-4.20 V); 'measuring...' for the first 15 minutes, 'charging', or 'steady' when it does not fall. core/drivers/BatteryEstimator, tested on simulated discharges with noise. The simulator's battery follows the same curve. Not checked on a real discharge yet.
 
 ### UX
 
@@ -965,20 +1004,14 @@ English by default, French in Settings › Language / Langue.
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
-| [SECURITY-1](#security-1) | Encrypt the SD backup | P1 | M | Backlog | · |
 | [SECURITY-2](#security-2) | Review private-key import/export flags | P2 | S | Backlog | · |
 | [SECURITY-3](#security-3) | Lock screen with PIN | P3 | M | Backlog | · |
 | [SECURITY-4](#security-4) | Encrypt the internal flash at rest ★ | P3 | L | Backlog | SECURITY-1, VALIDATION-8 |
-| [SECURITY-5](#security-5) | SOS beacon ★ | P1 | M | Backlog | · |
-| [SECURITY-6](#security-6) | Dead-man check-in ★ | P2 | M | Backlog | · |
 | [SECURITY-7](#security-7) | Panic wipe ★ | P2 | S | Backlog | · |
 | [SECURITY-8](#security-8) | Blurred location ★ | P2 | S | In progress | · |
-
-#### SECURITY-1
-
-**Encrypt the SD backup** · P1 · M · Backlog
-
-cardputer_backup.bin holds the private key in clear: anyone with the card can impersonate the node. Encrypt that file only, with a passphrase typed on the keyboard: PBKDF2-SHA256 + AES-256-GCM from mbedtls (hardware AES/SHA on the ESP32-S3), salt and iteration count in a versioned header, wrong passphrase detected by the GCM tag, old plain backups still restorable with a warning. The rest of the card stays plain FAT32, so map tiles keep being copied from a PC as before (they are public data anyway). Needed before SYNC-8 writes backups automatically.
+| [SECURITY-1](#security-1) | Encrypt the SD backup | P1 | M | Done | · |
+| [SECURITY-5](#security-5) | SOS beacon ★ | P1 | M | Done | · |
+| [SECURITY-6](#security-6) | Dead-man check-in ★ | P2 | M | Done | · |
 
 #### SECURITY-2
 
@@ -998,18 +1031,6 @@ Optional PIN after screen-off to protect messages and contacts on a lost device.
 
 Protects the identity, contacts and messages of a lost device against a flash dump. Assessed 2026-11-05, not easy today: (1) ESP32-S3 hardware flash encryption is not enabled in the prebuilt Arduino bootloader/SDK (CONFIG_SECURE_FLASH_ENC_ENABLED absent): it needs an ESP-IDF-built bootloader, burns eFuses irreversibly, and breaks plain USB/web/M5Launcher flashing of the dual image; (2) file-level encryption inside cpadv::DataFs would cover both modes transparently, but needs a key that is not stored in the same flash: an eFuse key block read through the HMAC peripheral (one irreversible eFuse write) or a PIN at boot, which phone mode cannot ask today. The SD card is out of scope: tiles must stay addable from a PC.
 
-#### SECURITY-5
-
-**SOS beacon** ★ · P1 · M · Backlog
-
-From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A long press sends 'SOS geo:... battery N %' repeated with a backoff; our devices show it full screen with a siren, other clients see plain text.
-
-#### SECURITY-6
-
-**Dead-man check-in** ★ · P2 · M · Backlog
-
-From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). In hiking mode, no key for N hours asks 'Are you OK?'; without an answer the SOS goes to chosen contacts.
-
 #### SECURITY-7
 
 **Panic wipe** ★ · P2 · S · Backlog
@@ -1022,20 +1043,38 @@ From the idea list of 2026-11-19 (research: MeshCore releases and community apps
 
 From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). Shared positions rounded to a grid (100 m, 1 km), or shared with favourites only.
 
+#### SECURITY-1
+
+**Encrypt the SD backup** · P1 · M · Done
+
+cardputer_backup.bin holds the private key in clear: anyone with the card can impersonate the node. Encrypt that file only, with a passphrase typed on the keyboard: PBKDF2-SHA256 + AES-256-GCM from mbedtls (hardware AES/SHA on the ESP32-S3), salt and iteration count in a versioned header, wrong passphrase detected by the GCM tag, old plain backups still restorable with a warning. The rest of the card stays plain FAT32, so map tiles keep being copied from a PC as before (they are public data anyway). Needed before SYNC-8 writes backups automatically. Done 2026-12-11 (batch D4): Back up to SD asks for a passphrase; with one, version 2 of the file: PBKDF2-HMAC-SHA256 (10000 iterations, random salt) + AES-256-GCM (random IV), header as authenticated data, tag at the end; restore checks the tag over the whole file before writing anything ('Wrong passphrase (nothing changed)'). Without a passphrase: version 1 as before (older firmwares read it), restore warns it was not encrypted. rweather/Crypto (already in MeshCore) instead of mbedtls: the same code is tested on the PC (RFC 7914 PBKDF2 vectors, GCM test case 16, tampering) in the wire tests. Device: 10000 iterations in 533 ms (console 'crypto'). Passphrase typed as stars.
+
+#### SECURITY-5
+
+**SOS beacon** ★ · P1 · M · Done
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). A long press sends 'SOS geo:... battery N %' repeated with a backoff; our devices show it full screen with a siren, other clients see plain text. Done 2026-12-11 (batch D1): page Safety (O), Enter twice: 'SOS from <name> #n: lat,lon bat N%' (exact position) to the favourites (up to 4) and an optional channel, again every 2 to 30 min until stopped, resumed after a restart (/safety), 'SOS' in red in the top bar. A received message starting with SOS: alarm, banner, wakes the screen even in silent mode. Not done: a long press, a full-screen siren page. core/drivers/Safety + App::runSafety.
+
+#### SECURITY-6
+
+**Dead-man check-in** ★ · P2 · M · Done
+
+From the idea list of 2026-11-19 (research: MeshCore releases and community apps, Meshtastic modules, bitchat, Sideband, LoRa APRS, Cardputer projects). In hiking mode, no key for N hours asks 'Are you OK?'; without an answer the SOS goes to chosen contacts. Done 2026-12-11 (batch D2): Check-in after 1 to 24 h without a key: 'Are you OK?' with beeps for 5 minutes, then one message to the favourites with the last position; a key re-arms it.
+
 ### Hardware extras
 
 | ID | Item | Priority | Size | Status | Depends on |
 |---|---|---|---|---|---|
-| [HARDWARE-1](#hardware-1) | Use the IMU | P3 | S | Backlog | · |
+| [HARDWARE-1](#hardware-1) | Use the IMU | P3 | S | In progress | · |
 | [HARDWARE-2](#hardware-2) | Grove sensors in telemetry | P3 | M | Backlog | · |
 | [HARDWARE-3](#hardware-3) | Bump to exchange contacts ★ | P3 | S | Backlog | HARDWARE-1 |
 | [HARDWARE-4](#hardware-4) | Voice notes with Codec2 ★ | P2 | L | Backlog | · |
 
 #### HARDWARE-1
 
-**Use the IMU** · P3 · S · Backlog
+**Use the IMU** · P3 · S · In progress
 
-BMI270: raise or shake to wake the screen, and a step counter during range tests.
+BMI270: raise or shake to wake the screen, and a step counter during range tests. Started 2026-12-11 (batch E3): the BMI270 (0x69) read through M5Unified (M5.Imu.begin on the internal bus; checked on the device: about 1 g at rest, console 'imu'); core/drivers/MotionDetector (lift after a still rest, shake = 3 jolts in 1.2 s, face down / up), tested on accelerometer traces; Settings > Motion: off / wake / wake + quiet (face down: no sound, no wake-up by notices, screen off; an SOS still sounds). Not done: the step counter; the gestures not tried by hand on the device yet.
 
 #### HARDWARE-2
 

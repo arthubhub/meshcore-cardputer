@@ -35,13 +35,13 @@ class GpsScreen : public Screen {
 public:
   explicit GpsScreen(CompassScreen& compass) : _compass(compass) {}
   const char* title() const override { return "GPS"; }
-  const char* help() const override { return tr("A:advert+pos B:compass R:restart", "A:annonce+pos B:boussole R:redém."); }
+  const char* help() const override { return tr("A:advert+pos B:compass T:track R:restart", "A:annonce+pos B:boussole T:trace R:redém."); }
   bool onKey(App& app, const KeyEvent& e) override;
   bool tick(App& app) override;
   void draw(App& app, lgfx::LovyanGFX& g) override;
 
 private:
-  static constexpr int ROWS = 10;
+  static constexpr int ROWS = 11;
   CompassScreen& _compass;
   ConfirmPress _confirm;
   int _top = 0;                // first row shown (;. scroll: sun and magnetic north are below)

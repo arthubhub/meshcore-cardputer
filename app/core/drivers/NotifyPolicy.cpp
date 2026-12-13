@@ -14,6 +14,7 @@ Notice NotifyPolicy::decide(const MeshEvent& ev, uint8_t wakeMode) {
       n.soundKind = SOUND_DIRECT_MSG;   // like a direct message, even on a busy channel
       break;
     case MeshEvent::FAILED:
+    case MeshEvent::WAITING:
     case MeshEvent::AIRTIME:
     case MeshEvent::CONTACTS_BLOCKED:
       n.banner = true;

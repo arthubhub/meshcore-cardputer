@@ -5,6 +5,9 @@
 #include "drivers/Tutorial.h"
 #include "drivers/Morse.h"
 #include "drivers/AutoAdvert.h"
+#include "drivers/BatteryEstimator.h"
+#include "drivers/GpxTrack.h"
+#include "drivers/RadioTools.h"
 #include "Keys.h"
 #include "Services.h"
 #include "Theme.h"
@@ -39,6 +42,30 @@ public:
   App(Services svc, lgfx::LovyanGFX& canvas) : _svc(svc), _g(canvas) {}
 
   void begin(Screen* root);
+  // A key pressed outside handleKey (the one that wakes the screen): the check-in counts it too
+  void noteActivity();
+  const BatteryEstimator& battery() const { return _battery; }
+  // An accelerometer event (HARDWARE-1, core/drivers/MotionDetector): true when the screen should wake
+  bool motion(uint8_t event);
+  // GPS track to the SD card (MAP-1): start (false + msg when it cannot), stop, and how it goes
+  bool startTrack(char* msg, size_t n);
+  void stopTrack();
+  const TrackRecorder& track() const { return _track; }
+  const char* trackPath() const { return _gpx.path(); }
+  // Exports to the SD card (CONNECTIVITY-6): /export/contacts.csv and /export/messages/*.txt. msg: the result
+  bool exportToSd(char* msg, size_t n);
+  // Range test against a repeater in direct range (RADIO-3): a probe every intervalS, a CSV line each on the SD card
+  // person: the probe is a telemetry request (it must allow us: Settings > Telemetry to), not a trace through a repeater
+  bool startRange(const ConvKey& node, const char* name, uint8_t intervalS, char* msg, size_t n, bool person = false);
+  void stopRange();
+  const RangeTest& range() const { return _range; }
+  const ConvKey& rangeNode() const { return _rangeNode; }
+  const char* rangeName() const { return _rangeName; }
+  bool rangeLogged() const { return _rangePath[0] != 0; }
+  double rangeDistance() const { return _rangeDist; }   // m, -1 unknown
+  // Drawn on the map: the track being (or last) recorded, and the range test's probes where they were sent from
+  const MapPoints& trail() const { return _trail; }
+  const MapPoints& coverage() const { return _coverage; }
   // Feed one key press. Returns true if it caused a redraw request.
   void handleKey(const KeyEvent& raw);
   // Call often. Returns true if the canvas was redrawn this call (caller then pushes it to the panel).
@@ -102,4 +129,23 @@ private:
   Screen* _setup = nullptr;          // UX-1
   AutoAdvert _autoAdvert;            // MAP-3, checked with the mesh events (screen on or off)
   uint32_t _lastAutoCheck = 0;
+  uint32_t _lastKeyMs = 0;          // check-in (SECURITY-6): the last key pressed
+  uint32_t _lastAskMs = 0;          // "Are you OK?" beeps
+  uint32_t _lastBatteryMs = 0;
+  BatteryEstimator _battery;        // POWER-4: time left from the trend
+  TrackRecorder _track;             // MAP-1
+  MapPoints _trail;                 // MAP-1 breadcrumb
+  MapPoints _coverage;              // RADIO-3 dots
+  RangeTest _range;                 // RADIO-3
+  ConvKey _rangeNode;
+  char _rangeName[32] = {};
+  bool _rangePerson = false;
+  char _rangePath[64] = {};
+  uint32_t _rangeOff = 0;
+  double _rangeDist = -1;
+  void runRange();
+  GpxFile _gpx;
+  uint32_t _lastTrackMs = 0;
+  void runTrack();
+  bool runSafety();                 // SOS beacon and check-in (batch D), from pollEvents; true: one went
 };

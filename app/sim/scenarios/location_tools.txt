@@ -33,7 +33,7 @@ shot c01_winter
 time 1782907200
 
 # --- Blurred location: Precision about 1 km; the advert carries the centre of the 0.01 degree cell
-key .*7
+key .*8
 shot c02_precision_row
 key /*2
 expect-setting blur 2

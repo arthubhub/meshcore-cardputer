@@ -6,6 +6,7 @@
 // on host files, so persistence and reboots are tested for real.
 #include "../core/Services.h"
 #include "../core/DemoMesh.h"
+#include "../core/drivers/BatteryEstimator.h"
 #include <deque>
 #include <string>
 #include <vector>
@@ -18,6 +19,7 @@ public:
   bool write(const char* path, uint32_t off, const void* buf, uint32_t len) override;
   bool remove(const char* path) override;
   bool rename(const char* from, const char* to) override;
+  bool makeDir(const char* path) override;
   uint32_t writes = 0;
 
 private:
@@ -29,6 +31,7 @@ class SimGps;
 
 class SimSystem : public SystemService {
 public:
+  bool hasMotionSensor() override { return true; }   // the simulator feeds motion events (scenario `motion`)
   uint32_t virtualMillis = 0;
   DeviceStatus st;
   bool soundOn = true;
@@ -39,7 +42,7 @@ public:
   DeviceStatus status() override;
   uint32_t freeHeap() override { return 180 * 1024; }
   uint32_t minFreeHeap() override { return 171 * 1024; }
-  uint16_t batteryMilliVolts() override { return 3600 + st.batteryPercent * 6; }
+  uint16_t batteryMilliVolts() override { return (uint16_t)BatteryEstimator::mvFromPercent(st.batteryPercent); }   // the curve of POWER-4
   const char* firmwareVersion() override { return "sim-dev"; }
   void beep(uint16_t freqHz, uint16_t durationMs) override;
   int beeps = 0;
@@ -103,18 +106,35 @@ public:
 };
 
 // "SD card" backup: keeps a copy of the settings (the device also copies identity, contacts, channels).
+// The SD card's files (GPX tracks, exports): a folder next to the simulated flash, there only while `sd on`
+class SimSdStorage : public Storage {
+public:
+  SimSdStorage(const std::string& dir, const bool& card) : _fs(dir), _card(card) {}
+  bool read(const char* p, uint32_t off, void* b, uint32_t n) override { return _card && _fs.read(p, off, b, n); }
+  bool write(const char* p, uint32_t off, const void* b, uint32_t n) override { return _card && _fs.write(p, off, b, n); }
+  bool remove(const char* p) override { return _card && _fs.remove(p); }
+  bool rename(const char* a, const char* b) override { return _card && _fs.rename(a, b); }
+  bool makeDir(const char* p) override { return _card && _fs.makeDir(p); }
+
+private:
+  SimStorage _fs;
+  const bool& _card;
+};
+
 class SimBackup : public BackupService {
 public:
   explicit SimBackup(SimSettings& settings) : _settings(settings) {}
   bool card = false;
   int restores = 0;
   bool available() override { return card; }
-  bool exportConfig(char* msg, size_t n) override;
-  bool importConfig(char* msg, size_t n) override;
+  bool exportConfig(const char* passphrase, char* msg, size_t n) override;
+  int backupKind() override { return !_has ? 0 : _pass.empty() ? 1 : 2; }
+  bool importConfig(const char* passphrase, char* msg, size_t n) override;
 
 private:
   SimSettings& _settings;
   bool _has = false;
+  std::string _pass;   // the real format is tested by the unit and wire tests; here only the flow
   UiSettings _saved;
 };
 

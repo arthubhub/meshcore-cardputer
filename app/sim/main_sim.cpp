@@ -18,6 +18,17 @@
 //   expect-nearby <n>              number of repeaters listed by the search
 //   pkt <type> <from> <hops> <snr> [region]   a packet heard, for the packet log (type: ADV, TXT, GRP, ACK, PATH...)
 //   airtime <ms>                   transmit time added to the airtime meter
+//   telemetry-silent <name> <0|1>  that contact does not answer telemetry requests (1) / answers again (0)
+//   expect-telemetry <idle|waiting|answered|noanswer> [readings]   the request in flight, and readings in its answer
+//   expect-admin <idle|loggingin|ready|failed> [admin|guest] [reboots] [adverts]   repeater administration (MESSAGING-4)
+//   expect-battery-left <min> <max>  the estimated time left (POWER-4), in minutes; -1 -1: no estimate
+//   expect-sd-file <path> <text...>   a file on the simulated SD card contains this text (GPX, exports); * in the path: glob
+//   probe-lost <0|1>               the probes of repeaters get no answer (1) / answers again (0) (RADIO-3)
+//   expect-range <sent> <answered>  the range test so far
+//   expect-signal <packets>        packets counted by the signal finder (RADIO-1)
+//   expect-share <uri>             the link shown as a QR code by the Share screen (MESSAGING-1 / -2)
+//   trace-snr <dB>                 SNR of the weakest link of the next traces (-99: the trace is lost on the way)
+//   expect-trace <idle|waiting|answered|noanswer> [links]   the trace in flight, and the links in its answer
 //   sdcapture <0|1>                expect the packet capture to the SD card off / on
 //   expect-packets <n>             packets recorded in the log
 //   expect-last-tx <type> <route> <idBytes>   the newest packet sent (route: F, TF, D)
@@ -58,20 +69,22 @@
 //   shot <name>                    write <output_dir>/<name>.png
 //   expect-screen <title>          fail (exit 1) if the current screen title differs
 //   expect-unread <n>              fail if the unread counter differs
-//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur|autoshare|setup (tz in minutes, bools 0/1)
+//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur|autoshare|setup|telemetry (tz in minutes, bools 0/1)
 //   expect-convs <n>               number of conversations
 //   expect-msgs <conv> <n>         number of stored messages in a conversation (by name)
-//   expect-last <conv> <state> [text...]  state of the newest message: received|pending|sent|delivered|failed|channel
+//   expect-last <conv> <state> [text...]  state of the newest message: received|pending|sent|delivered|failed|channel|waiting
 //                                  (a text ending in * only checks the start)
 //   expect-contacts <n>            number of contacts
 //   contacts-max <n>               most contacts kept (100 on the Cardputer)
 //   expect-has-contact <name> 0|1  whether a contact is in the list
 //   expect-sounds <n>              number of notification sounds played so far
+//   motion <lift|shake|facedown|faceup>   an accelerometer event (HARDWARE-1), as the firmware gets it
 //   expect-echo <conv> <n>         repeaters counted for the newest message of a conversation (echo receipts)
 //   echo <n>                       our last channel message heard back through n repeaters (echo receipts)
 //   expect-tracer <nodes> [links]  what the live packet tracer holds
 //   expect-timer <conv> <seconds>  the disappearing-messages timer of a conversation (0: none)
 //   expect-beeps <n>               beeps played so far (Morse)
+//   expect-map-missing <n>         tiles left empty at the last map drawing (packs of other zooms fill the others)
 //   expect-clock <hh:mm>           the local time shown in the top bar (time zone and summer time)
 //   expect-advert-at <lat> <lon>   the position of the last advert sent (3 decimals; blurred location)
 //   expect-record direct|mesh <name> <metres>   the farthest node heard (all time), metres within 1 %
@@ -97,6 +110,11 @@
 #include "../core/screens/HomeScreen.h"
 #include "../core/screens/SetupScreen.h"
 #include "../core/screens/TracerScreen.h"
+#include "../core/screens/ShareScreen.h"
+#include "../core/screens/SafetyScreen.h"
+#include "../core/screens/RadioToolsScreens.h"
+#include "../core/drivers/Safety.h"
+#include "../core/drivers/MotionDetector.h"
 #include "../core/screens/SettingsScreens.h"
 #include "../core/screens/MessagingScreens.h"
 #include "../core/screens/GpsScreens.h"
@@ -117,6 +135,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <string>
+#include <glob.h>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -192,7 +211,12 @@ int main(int argc, char** argv) {
   DemoGps demoGps(sys);
   bool demo = false;
   SimThemes themes;
-  Services svc{&mesh, &sys, &settings, &gpsSvc, &tiles, &backup, &themes};
+  Safety safety;            // SOS and check-in (batch D)
+  safety.begin(&storage);
+  const std::string sdDir = fsDir + "_sd";
+  if (system(("rm -rf '" + sdDir + "' && mkdir -p '" + sdDir + "'").c_str()) != 0) return 2;
+  SimSdStorage sdFiles(sdDir, backup.card);
+  Services svc{&mesh, &sys, &settings, &gpsSvc, &tiles, &backup, &themes, &safety, &sdFiles};
   App app(svc, g_canvas);
   KeyMatrix matrix;
 
@@ -223,6 +247,9 @@ int main(int argc, char** argv) {
                              HomeScreen::defaultSummary(NavIcon::PACKETS)));
   home.addSection(NavSection("Packet tracer", "Traceur radio", 't', NavIcon::TRACER, &tracerScreen,
                              HomeScreen::defaultSummary(NavIcon::TRACER)));   // as app/device/main.cpp
+  SafetyScreen safetyScreen;
+  home.addSection(NavSection("Safety", "Sécurité", 'o', NavIcon::SAFETY, &safetyScreen,
+                             HomeScreen::defaultSummary(NavIcon::SAFETY)));
   app.begin(&home);
   SetupScreen setupScreen(textInput);
   app.setSetupScreen(&setupScreen);
@@ -349,7 +376,7 @@ int main(int argc, char** argv) {
       else if (what == "delay") mesh.netDelayMs = atoi(v.c_str());
       else if (what == "busy") mesh.radioBusy = (v == "on");
     } else if (cmd == "reboot") {
-      mesh.reboot(); app.begin(&home); runFor(LOOP_MS);
+      mesh.reboot(); safety.begin(&storage); app.begin(&home); runFor(LOOP_MS);   // the SOS state comes from /safety
     } else if (cmd == "pos") {
       std::string a; ls >> a;
       if (a == "none") sys.st.hasPosition = false;
@@ -417,7 +444,7 @@ int main(int argc, char** argv) {
       settings.save(s); app.invalidate(); runFor(LOOP_MS);
     } else if (cmd == "name") {
       UiSettings s = settings.get(); std::string n = rest(ls);
-      strncpy(s.nodeName, n.c_str(), sizeof(s.nodeName) - 1); s.nodeName[sizeof(s.nodeName) - 1] = 0;
+      utf8Copy(s.nodeName, sizeof(s.nodeName), n.c_str());
       settings.save(s); app.invalidate(); runFor(LOOP_MS);
     } else if (cmd == "battery") {
       std::string c; ls >> sys.st.batteryPercent >> c; sys.st.charging = (c == "charging"); app.invalidate(); runFor(LOOP_MS);
@@ -531,6 +558,87 @@ int main(int argc, char** argv) {
       int want = 0; ls >> want;
       int got = mesh.unreadCount();
       if (want != got) { fprintf(stderr, "line %d: FAIL expected %d unread, got %d\n", lineNo, want, got); g_failures++; }
+    } else if (cmd == "expect-admin") {
+      std::string want, role; int reboots = -1, adverts = -1; ls >> want >> role >> reboots >> adverts;
+      const repadmin::Session* q = mesh.adminSession();
+      const char* names[] = {"idle", "loggingin", "ready", "failed"};
+      const std::string got = q ? names[(int)q->state()] : "none";
+      const std::string gotRole = q && q->admin() ? "admin" : "guest";
+      if (got != want || (!role.empty() && role != gotRole) || (reboots >= 0 && reboots != mesh.demoReboots) ||
+          (adverts >= 0 && adverts != mesh.demoAdverts)) {
+        fprintf(stderr, "line %d: FAIL admin expected %s %s %d %d, got %s %s %d %d\n", lineNo, want.c_str(), role.c_str(),
+                reboots, adverts, got.c_str(), gotRole.c_str(), mesh.demoReboots, mesh.demoAdverts);
+        g_failures++;
+      }
+    } else if (cmd == "expect-battery-left") {
+      int lo = 0, hi = 0; ls >> lo >> hi;
+      const int got = app.battery().minutesLeft();
+      if (got < lo || got > hi) {
+        fprintf(stderr, "line %d: FAIL battery time left expected %d..%d min, got %d\n", lineNo, lo, hi, got);
+        g_failures++;
+      }
+    } else if (cmd == "expect-sd-file") {
+      std::string path; ls >> path; const std::string want = rest(ls);
+      std::string got;
+      std::string real = sdDir + path;
+      if (path.find('*') != std::string::npos) {   // a file name with a key in it: the first match
+        glob_t g;
+        if (glob(real.c_str(), 0, nullptr, &g) == 0 && g.gl_pathc) real = g.gl_pathv[0];
+        globfree(&g);
+      }
+      if (FILE* f = fopen(real.c_str(), "rb")) {
+        char buf[4096];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof(buf), f)) > 0) got.append(buf, n);
+        fclose(f);
+      }
+      if (got.find(want) == std::string::npos) {
+        fprintf(stderr, "line %d: FAIL %s on the SD card: '%s' not found (%zu bytes)\n", lineNo, path.c_str(), want.c_str(), got.size());
+        g_failures++;
+      }
+    } else if (cmd == "probe-lost") {
+      int v = 1; ls >> v; mesh.probeLost = v != 0;
+    } else if (cmd == "expect-range") {
+      uint32_t sent = 0, ok = 0; ls >> sent >> ok;
+      if (app.range().sent() != sent || app.range().answered() != ok) {
+        fprintf(stderr, "line %d: FAIL range test expected %u/%u, got %u/%u\n", lineNo, sent, ok, app.range().sent(), app.range().answered());
+        g_failures++;
+      }
+    } else if (cmd == "expect-signal") {
+      int want = 0; ls >> want;
+      if (signalScreen().history().count() != want) {
+        fprintf(stderr, "line %d: FAIL signal finder expected %d packets, got %d\n", lineNo, want, signalScreen().history().count());
+        g_failures++;
+      }
+    } else if (cmd == "expect-share") {
+      const std::string want = rest(ls);
+      if (want != shareScreen().uri()) {
+        fprintf(stderr, "line %d: FAIL share link expected '%s', got '%s'\n", lineNo, want.c_str(), shareScreen().uri());
+        g_failures++;
+      }
+    } else if (cmd == "trace-snr") {
+      float db = 0; ls >> db; mesh.setTraceSnr(db);
+    } else if (cmd == "expect-trace") {
+      std::string want; int links = -1; ls >> want >> links;
+      const traceroute::Request* q = mesh.traceRequest();
+      const char* names[] = {"idle", "waiting", "answered", "noanswer"};
+      const std::string got = q ? names[(int)q->state()] : "none";
+      const int n = q && q->state() == traceroute::Request::State::Answered ? q->result().count : 0;
+      if (got != want || (links >= 0 && links != n)) {
+        fprintf(stderr, "line %d: FAIL trace expected %s/%d, got %s/%d\n", lineNo, want.c_str(), links, got.c_str(), n);
+        g_failures++;
+      }
+    } else if (cmd == "expect-telemetry") {
+      std::string want; int readings = -1; ls >> want >> readings;
+      const telemetry::Request* q = mesh.telemetryRequest();
+      const char* names[] = {"idle", "waiting", "answered", "noanswer"};
+      const std::string got = q ? names[(int)q->state()] : "none";
+      telemetry::Reading r[16];
+      const int n = q ? telemetry::decode(q->data(), q->size(), r, 16) : 0;
+      if (got != want || (readings >= 0 && readings != n)) {
+        fprintf(stderr, "line %d: FAIL telemetry expected %s/%d, got %s/%d\n", lineNo, want.c_str(), readings, got.c_str(), n);
+        g_failures++;
+      }
     } else if (cmd == "expect-setting") {
       std::string field; ls >> field; std::string want = rest(ls);
       const UiSettings& s = settings.get();
@@ -554,6 +662,9 @@ int main(int argc, char** argv) {
       else if (field == "blur") got = std::to_string((int)s.positionBlur);
       else if (field == "autoshare") got = std::to_string((int)s.autoAdvertMin);
       else if (field == "setup") got = std::to_string((int)s.setupDone);
+      else if (field == "telemetry") got = std::to_string((int)s.telemetryMode);
+      else if (field == "saver") got = std::to_string((int)s.saver);
+      else if (field == "motion") got = std::to_string((int)s.motion);
       else got = "<unknown field>";
       if (want != got) { fprintf(stderr, "line %d: FAIL setting %s expected '%s', got '%s'\n", lineNo, field.c_str(), want.c_str(), got.c_str()); g_failures++; }
     } else if (cmd == "expect-convs") {
@@ -574,6 +685,9 @@ int main(int argc, char** argv) {
       std::string type, from, region; int hops = 0; float snr = 0;
       ls >> type >> from >> hops >> snr >> region;
       mesh.hearPacket(type, from, hops, snr, region); runFor(LOOP_MS);
+    } else if (cmd == "telemetry-silent") {
+      std::string name; int on = 1; ls >> name >> on;
+      mesh.setTelemetrySilent(name, on != 0);
     } else if (cmd == "airtime") {
       uint32_t ms = 0; ls >> ms; mesh.addAirtime(ms); runFor(LOOP_MS * 2);
     } else if (cmd == "sdcapture") {
@@ -629,6 +743,14 @@ int main(int argc, char** argv) {
       if (want != d) { fprintf(stderr, "line %d: FAIL radio expected '%s', got '%s'\n", lineNo, want.c_str(), d); g_failures++; }
     } else if (cmd == "screen") {
       std::string v; ls >> v; screenOff = v == "off";
+    } else if (cmd == "motion") {
+      std::string v; ls >> v;
+      const MotionDetector::Event ev = v == "lift" ? MotionDetector::Event::Lift : v == "shake" ? MotionDetector::Event::Shake
+                                     : v == "facedown" ? MotionDetector::Event::FaceDown : MotionDetector::Event::FaceUp;
+      const bool wake = app.motion((uint8_t)ev);
+      if (wake && screenOff) { screenOff = false; woke++; }
+      if (ev == MotionDetector::Event::FaceDown && settings.get().motion >= 2) screenOff = true;   // as the firmware
+      runFor(LOOP_MS);
     } else if (cmd == "expect-woke") {
       int want = 0; ls >> want;
       if (want != woke) { fprintf(stderr, "line %d: FAIL expected the screen woken %d times, got %d\n", lineNo, want, woke); g_failures++; }
@@ -646,6 +768,9 @@ int main(int argc, char** argv) {
       int want = 0; ls >> want;
       const int got = app.tutorialActive() ? app.tutorialStep() + 1 : 0;
       if (got != want) { fprintf(stderr, "line %d: FAIL tour step expected %d, got %d\n", lineNo, want, got); g_failures++; }
+    } else if (cmd == "expect-map-missing") {
+      int want = 0; ls >> want;
+      if (want != map.lastMissingTiles()) { fprintf(stderr, "line %d: FAIL expected %d empty map tiles, got %d\n", lineNo, want, map.lastMissingTiles()); g_failures++; }
     } else if (cmd == "expect-beeps") {
       int want = 0; ls >> want;
       if (want != sys.beeps) { fprintf(stderr, "line %d: FAIL expected %d beeps, got %d\n", lineNo, want, sys.beeps); g_failures++; }
@@ -691,13 +816,13 @@ int main(int argc, char** argv) {
       if (want != got) { fprintf(stderr, "line %d: FAIL expected %d messages in %s, got %d\n", lineNo, want, conv.c_str(), got); g_failures++; }
     } else if (cmd == "expect-last") {
       std::string conv, state; ls >> conv >> state; std::string text = rest(ls);
-      static const char* const names[] = {"received", "pending", "sent", "sent", "delivered", "failed", "channel"};
+      static const char* const names[] = {"received", "pending", "sent", "sent", "delivered", "failed", "channel", "waiting"};
       ConvKey k = mesh.keyByName(conv);
       StoredMsg m;
       if (!k.valid() || mesh.messages().loadRecent(k, &m, 1, 0) != 1) {
         fprintf(stderr, "line %d: FAIL no message in %s\n", lineNo, conv.c_str()); g_failures++;
       } else {
-        std::string got = m.state < 7 ? names[m.state] : "?";
+        std::string got = m.state < 8 ? names[m.state] : "?";
         // A text ending in "*" only checks the start (random results: dice, coins)
         const bool prefix = !text.empty() && text.back() == '*';
         const bool textOk = text.empty() || (prefix ? strncmp(m.text, text.c_str(), text.size() - 1) == 0 : text == m.text);

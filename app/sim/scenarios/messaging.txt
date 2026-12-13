@@ -47,7 +47,7 @@ wait 2000
 expect-last Bob delivered
 shot 25_chat_delivered
 
-# --- No ACK: 3 attempts (last one flooded) then failure
+# --- No ACK: 3 attempts (last one flooded), then it waits for Bob (MESSAGING-17)
 net ack off
 type Tu me re
 key alt+c
@@ -56,7 +56,7 @@ key enter
 wait 5000
 expect-last Bob sent
 wait 9000
-expect-last Bob failed
+expect-last Bob waiting
 shot 26_chat_failed
 net ack on
 

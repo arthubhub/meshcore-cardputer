@@ -1,0 +1,5 @@
+# LeakSanitizer suppressions for `make asan` (RELEASE-8). Only allocations that are freed by nobody on purpose:
+# MeshCore's packet pool is created once on the device and lives until power-off (no destructor); the wire tests create
+# many simulated nodes, so their pools look like leaks. Anything else leaking still fails the run.
+leak:PacketQueue::PacketQueue
+leak:StaticPoolPacketManager::StaticPoolPacketManager

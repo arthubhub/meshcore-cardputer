@@ -1,4 +1,9 @@
 #include "SimServices.h"
+#include "../core/drivers/TileCatalog.h"
+#include "../core/I18n.h"
+#include <dirent.h>
+#include <sys/stat.h>
+#include <vector>
 #include <stdio.h>
 #include <string.h>
 #include <algorithm>
@@ -28,17 +33,49 @@ bool SimStorage::write(const char* path, uint32_t off, const void* buf, uint32_t
 
 bool SimStorage::remove(const char* path) { return ::remove(full(path).c_str()) == 0; }
 bool SimStorage::rename(const char* from, const char* to) { return ::rename(full(from).c_str(), full(to).c_str()) == 0; }
+bool SimStorage::makeDir(const char* path) {
+  struct stat st;
+  const std::string p = full(path);
+  if (::stat(p.c_str(), &st) == 0) return S_ISDIR(st.st_mode);
+  return ::mkdir(p.c_str(), 0755) == 0;
+}
 
 // ------------------------------------------------------------------ SimTiles
 
 bool SimTiles::open(const std::string& dir) {
+  // Same reading as the firmware (device/SdTiles): the zoom folders present, the first view from info.txt or a pack
   _dir = dir;
   _ok = false;
   tilesRead = rowsRead = 0;
-  FILE* f = fopen((dir + "/tiles/info.txt").c_str(), "r");
-  if (!f) return false;
-  _ok = fscanf(f, "%lf %lf %d %d", &_lat, &_lon, &_zmin, &_zmax) == 4;
-  fclose(f);
+  TileCatalog cat;
+  auto readText = [](const std::string& path, char* buf, size_t n) {
+    FILE* f = fopen(path.c_str(), "r");
+    if (!f) return false;
+    const size_t got = fread(buf, 1, n - 1, f);
+    buf[got] = 0;
+    fclose(f);
+    return true;
+  };
+  DIR* root = opendir((dir + "/tiles").c_str());
+  if (!root) return false;
+  for (dirent* e = readdir(root); e; e = readdir(root)) {
+    if (e->d_name[0] != '.') cat.addEntry(e->d_name);
+  }
+  closedir(root);
+  char buf[96];
+  if (readText(dir + "/tiles/info.txt", buf, sizeof(buf))) cat.addDescription(buf, true);
+  if (DIR* packs = opendir((dir + "/tiles/packs").c_str())) {
+    std::vector<std::string> names;
+    for (dirent* e = readdir(packs); e; e = readdir(packs)) if (e->d_name[0] != '.') names.push_back(e->d_name);
+    closedir(packs);
+    std::sort(names.begin(), names.end());   // a stable order for the tests
+    for (const std::string& n : names) if (readText(dir + "/tiles/packs/" + n, buf, sizeof(buf))) cat.addDescription(buf, false);
+  }
+  _ok = cat.hasLevels();
+  _zmin = cat.zmin();
+  _zmax = cat.zmax();
+  _lat = cat.lat();
+  _lon = cat.lon();
   return _ok;
 }
 
@@ -97,12 +134,14 @@ void SimGps::quick(const std::string& mode, int sats) {
 }
 
 void SimSystem::beep(uint16_t freqHz, uint16_t durationMs) {
+  if (_quiet) { printf("[SIM] beep %u Hz (quiet: face down)\n", freqHz); return; }
   beeps++;
   printf("[SIM] beep %u Hz %u ms\n", freqHz, durationMs);
 }
 
 void SimSystem::playSound(SoundKind kind) {
   static const char* const names[] = {"direct", "channel", "sent", "fail"};
+  if (_quiet) { printf("[SIM] sound %s (quiet: face down)\n", names[kind]); return; }
   sounds++;
   printf("[SIM] sound %s\n", names[kind]);
 }
@@ -117,17 +156,23 @@ bool SimSettings::save(const UiSettings& n) {
 
 // ------------------------------------------------------------------ SimBackup
 
-bool SimBackup::exportConfig(char* msg, size_t n) {
+bool SimBackup::exportConfig(const char* passphrase, char* msg, size_t n) {
   if (!card) { snprintf(msg, n, "Pas de carte SD"); return false; }
   _saved = _settings.get();
   _has = true;
-  snprintf(msg, n, "cardputer_backup.bin (4 fichiers)");
+  _pass = passphrase ? passphrase : "";
+  snprintf(msg, n, "%s", _pass.empty() ? tr("cardputer_backup.bin, NOT encrypted", "cardputer_backup.bin, NON chiffrée")
+                                       : tr("cardputer_backup.bin, encrypted", "cardputer_backup.bin, chiffrée"));
   printf("[SIM] backup exported\n");
   return true;
 }
 
-bool SimBackup::importConfig(char* msg, size_t n) {
+bool SimBackup::importConfig(const char* passphrase, char* msg, size_t n) {
   if (!card || !_has) { snprintf(msg, n, "Aucune sauvegarde sur la carte"); return false; }
+  if (_pass != (passphrase ? passphrase : "")) {
+    snprintf(msg, n, "%s", tr("Wrong passphrase (nothing changed)", "Mauvaise phrase (rien n'a changé)"));
+    return false;
+  }
   _settings.save(_saved);
   restores++;
   snprintf(msg, n, "Redémarrage dans 2 s...");

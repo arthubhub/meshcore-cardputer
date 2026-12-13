@@ -1,0 +1,83 @@
+# Repeater administration (MESSAGING-4, batch C): L on a repeater, a password (never kept), its status, neighbours,
+# clock sync, advert, restart (R twice). The fake repeater: "secret" = admin, "guest" = guest, anything else = silence.
+name Cardputer
+time 1793541600
+contact Pic-Nord 0 repeater key 82aa01
+contact Sud 1 repeater key 56bb02
+contact Colline 1 repeater key 40cc03
+contact Bob 1 fav
+
+key c
+key s
+type pic
+key enter
+expect-screen Contact
+key l
+expect-screen Pic-Nord
+type wrong
+shot a1_password
+key enter
+expect-admin loggingin
+wait 9000
+expect-admin failed
+shot a2_wrong_password
+key enter
+type secret
+key enter
+wait 2000
+expect-admin ready admin
+shot a3_logged_in
+key s
+wait 2000
+shot a4_status
+key n
+wait 2000
+shot a5_neighbours
+key c
+wait 2000
+shot a6_clock_reply
+key a
+wait 2000
+expect-admin ready admin 0 1
+# restart: once asks, twice sends
+key r
+expect-admin ready admin 0 1
+key r
+wait 200
+expect-admin ready admin 1 1
+key fn+`
+key `
+key `
+
+# --- Guest: status yes, commands get no answer
+key s
+type sud
+key enter
+key l
+type guest
+key enter
+wait 2000
+expect-admin ready guest
+key a
+wait 9000
+expect-admin ready guest 1 1
+shot a7_guest_no_answer
+key fn+`
+key `
+key `
+
+# --- French
+lang fr
+key s
+type pic
+key enter
+key l
+type secret
+key enter
+wait 2000
+key s
+wait 2000
+shot a8_status_fr
+key n
+wait 2000
+shot a9_neighbours_fr

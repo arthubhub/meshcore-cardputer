@@ -1,0 +1,60 @@
+# Trace route (MESSAGING-5, batch B2): R on a contact's sheet sends a trace through the repeaters of its route and
+# back; every link shows its SNR. A direct neighbour and a contact without a route have nothing to trace.
+name Cardputer
+time 1793541600
+contact Bob 2 fav key 8273c7
+contact Alice 0 fav key a1a1a1
+contact Carol -1 fav key c0c0c0
+contact Pic-Nord 0 repeater key 82aa
+contact Sud 0 repeater key 56bb
+
+# --- Bob, two repeaters away: 4 links (me > R1 > R2 > R1 > me), the middle one weak
+trace-snr -8.5
+key c
+key enter
+expect-screen Contact
+key r
+expect-screen Trace route
+expect-trace waiting 0
+shot r1_tracing
+wait 2500
+expect-trace answered 4
+shot r2_links
+# again: still answered, a fresh trace
+key r
+expect-trace waiting 0
+wait 2500
+expect-trace answered 4
+# lost on the way
+trace-snr -99
+key enter
+wait 9000
+expect-trace noanswer 0
+shot r3_nothing_back
+key `
+key `
+
+# --- Alice (direct) and Carol (no route): a notice, no trace
+key .
+key enter
+key r
+expect-screen Contact
+shot r4_direct_neighbour
+key `
+key .
+key enter
+key r
+expect-screen Contact
+key `
+key `
+
+# --- French
+lang fr
+trace-snr -12
+key c
+key enter
+key r
+expect-screen Trace du trajet
+wait 2500
+expect-trace answered 4
+shot r5_links_fr

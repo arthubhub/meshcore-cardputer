@@ -1,0 +1,67 @@
+# Send when reachable (MESSAGING-17, batch D3): a private message without ACK waits ("waits for them") and goes again
+# by itself when its contact is heard; it gives up after 3 resends. Kept across a restart.
+name Cardputer
+time 1793541600
+contact Bob 1 fav
+contact Ann 2 fav
+
+# --- Bob is out of reach: 3 tries, then it waits
+net ack off
+key c
+key enter
+key m
+type On my way
+key enter
+wait 13000
+expect-last Bob waiting
+shot w1_waiting
+# Bob is heard again (an advert), the ACKs come back: delivered
+net ack on
+hear Bob 4.5
+wait 2500
+expect-last Bob delivered
+shot w2_delivered_after
+key fn+`
+key `
+key `
+
+# --- Ann: still out of reach after each hearing, kept across a restart, then gives up
+net ack off
+key c
+key .
+key enter
+key m
+type Ping
+key enter
+wait 13000
+expect-last Ann waiting
+reboot
+expect-last Ann waiting
+hear Ann 1.0
+wait 13000
+expect-last Ann waiting
+wait 61000
+hear Ann 1.0
+wait 13000
+wait 61000
+hear Ann 1.0
+wait 13000
+# its third resend spent: it gives up
+expect-last Ann failed
+key fn+`
+key `
+key `
+
+# --- French
+lang fr
+net ack off
+key c
+key s
+type bob
+key enter
+key m
+type Encore
+key enter
+wait 13000
+expect-last Bob waiting
+shot w3_waiting_fr

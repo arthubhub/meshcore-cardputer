@@ -18,7 +18,9 @@ public:
   static constexpr int TILE_SIZE = 256;
   static constexpr int MIN_ZOOM = 3;
   static constexpr int NO_TILES_MAX_ZOOM = 17;
-  static constexpr int MAX_ENLARGE = 2, MAX_REDUCE = 2;   // levels of scaling around the tiles on the card
+  // Levels of scaling around the tiles on the card. Reduced once, a screen tile reads 4 tiles; twice it read 16 and a
+  // pan took ~1.75 s on the device (MAP-21): further out, the grid and the layers only, at once.
+  static constexpr int MAX_ENLARGE = 2, MAX_REDUCE = 1;
 
   TileGrid(int screenW, int screenH) : _w(screenW), _h(screenH) {}
 

@@ -39,6 +39,9 @@ int scanInternalI2c();
 void logRaw(const char* line);
 
 const char* resetReasonName();
+// VALIDATION-2: when this boot follows a crash (panic, watchdog, brown-out), the last lines the previous session
+// logged (kept in RTC memory across the reset); nullptr after a normal start or a power-on.
+const char* previousCrashLog();
 const char* runningPartition();
 
 }  // namespace cpadv

@@ -1,0 +1,39 @@
+# Exports to the SD card (CONNECTIVITY-6, batch F2): Settings > Export to SD (the last row) writes /export/contacts.csv
+# and one text file per conversation, oldest message first.
+name Cardputer
+time 1793541600
+contact Bob 1 fav pos 47.2400 -1.5200
+contact Pic-Nord 0 repeater
+rx Bob Salut, ça va ?
+rxch Public Zoe Hello "everyone", from the hill
+key m
+key .
+key enter
+expect-screen Bob
+type Oui, et toi ?
+key enter
+wait 3000
+key fn+`
+key `
+key `
+
+# no card: refused
+key s
+key ;
+shot x1_export_row
+key enter
+sd on
+key enter
+expect-sd-file /export/contacts.csv name,type,public_key,favourite,hops,last_heard_utc,latitude,longitude
+expect-sd-file /export/contacts.csv Bob,person,
+expect-sd-file /export/contacts.csv ,1,1,
+expect-sd-file /export/contacts.csv 47.24000,-1.52000
+expect-sd-file /export/contacts.csv Pic-Nord,repeater,
+expect-sd-file /export/messages/bob_*.txt # Bob
+expect-sd-file /export/messages/bob_*.txt < Bob: Salut, ça va ?
+expect-sd-file /export/messages/bob_*.txt > Cardputer: Oui, et toi ?  [delivered]
+expect-sd-file /export/messages/public_*.txt < Zoe: Hello "everyone", from the hill
+shot x2_exported
+lang fr
+key enter
+shot x3_exported_fr

@@ -1,0 +1,65 @@
+# Safety (batch D): SOS beacon (SECURITY-5) and check-in (SECURITY-6), page Safety of the home screen (O).
+name Cardputer
+time 1793541600
+pos 47.21840 -1.55360
+battery 45
+contact Bob 1 fav
+contact Ann 2 fav
+contact Carl 1
+rxch Public Zoe Hello
+
+key o
+expect-screen Safety
+shot o1_safety
+# --- SOS: Enter once asks, twice sends; to the favourites only
+key enter
+expect-convs 1
+key enter
+wait 200
+expect-last Bob sent SOS from Cardputer #1: 47.21840,-1.55360 bat 45%. Please help or relay.
+expect-last Ann sent SOS from Cardputer #1*
+shot o2_sos_on
+# also on the Public channel, every 2 minutes
+key .
+key ,
+key .
+key .
+key /
+wait 120500
+expect-last Bob sent SOS from Cardputer #2*
+expect-last Public channel SOS from Cardputer #2*
+# a restart keeps it on: at once, #3
+reboot
+wait 500
+expect-last Bob sent SOS from Cardputer #3*
+key o
+shot o3_sos_after_restart
+# stop: no more
+key enter
+wait 300000
+expect-last Bob delivered SOS from Cardputer #3*
+
+# --- Check-in: 1 hour without a key -> one message to the favourites, then nothing until a key
+key .*4
+key /
+shot o4_check_in
+# after 1 h: "Are you OK?" for 5 min, nothing sent yet; then the message
+wait 3601000
+shot o4b_are_you_ok
+expect-last Ann delivered SOS from Cardputer #3*
+wait 300000
+expect-last Ann sent Check-in: no key pressed on Cardputer's Cardputer for 1 h*
+wait 3600500
+expect-last Ann delivered Check-in*
+key `
+
+# --- An SOS received: an alarm, even in silent mode
+rx Bob SOS from Bob #1: 47.30000,-1.50000 bat 20%. Please help or relay.
+shot o6_sos_received
+key `
+
+# --- French
+lang fr
+key o
+key .*4
+shot o5_safety_fr

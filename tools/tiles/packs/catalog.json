@@ -1,0 +1,2273 @@
+{
+ "comment": "Map packs for the SD card. Edit freely: python3 tools/tiles/build_packs.py --estimate shows the sizes.",
+ "groups": [
+  {
+   "folder": "1 - North America",
+   "folder_fr": "1 - Amérique du Nord",
+   "packs": [
+    {
+     "id": "north-america",
+     "en": "North America (overview)",
+     "fr": "Amérique du Nord (vue d'ensemble)",
+     "bbox": [
+      14.0,
+      -170.0,
+      72.0,
+      -52.0
+     ],
+     "zooms": [
+      3,
+      8
+     ]
+    }
+   ]
+  },
+  {
+   "folder": "2 - United States, largest states",
+   "folder_fr": "2 - États-Unis, plus grands États",
+   "packs": [
+    {
+     "id": "us-california",
+     "en": "California (towns)",
+     "fr": "Californie (communes)",
+     "bbox": [
+      32.5,
+      -124.5,
+      42.0,
+      -114.1
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    },
+    {
+     "id": "us-texas",
+     "en": "Texas (towns)",
+     "fr": "Texas (communes)",
+     "bbox": [
+      25.8,
+      -106.7,
+      36.5,
+      -93.5
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    },
+    {
+     "id": "us-florida",
+     "en": "Florida (towns)",
+     "fr": "Floride (communes)",
+     "bbox": [
+      24.4,
+      -87.7,
+      31.0,
+      -80.0
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    },
+    {
+     "id": "us-new-york",
+     "en": "New York State (towns)",
+     "fr": "État de New York (communes)",
+     "bbox": [
+      40.5,
+      -79.8,
+      45.0,
+      -71.8
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    },
+    {
+     "id": "us-pennsylvania",
+     "en": "Pennsylvania (towns)",
+     "fr": "Pennsylvanie (communes)",
+     "bbox": [
+      39.7,
+      -80.6,
+      42.3,
+      -74.7
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    },
+    {
+     "id": "us-illinois",
+     "en": "Illinois (towns)",
+     "fr": "Illinois (communes)",
+     "bbox": [
+      36.9,
+      -91.6,
+      42.5,
+      -87.0
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    },
+    {
+     "id": "us-ohio",
+     "en": "Ohio (towns)",
+     "fr": "Ohio (communes)",
+     "bbox": [
+      38.4,
+      -84.9,
+      42.0,
+      -80.5
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    },
+    {
+     "id": "us-georgia",
+     "en": "Georgia (towns)",
+     "fr": "Géorgie (États-Unis) (communes)",
+     "bbox": [
+      30.3,
+      -85.7,
+      35.0,
+      -80.8
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    },
+    {
+     "id": "us-north-carolina",
+     "en": "North Carolina (towns)",
+     "fr": "Caroline du Nord (communes)",
+     "bbox": [
+      33.8,
+      -84.4,
+      36.6,
+      -75.4
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    },
+    {
+     "id": "us-michigan",
+     "en": "Michigan (towns)",
+     "fr": "Michigan (communes)",
+     "bbox": [
+      41.7,
+      -90.5,
+      48.3,
+      -82.1
+     ],
+     "zooms": [
+      9,
+      11
+     ]
+    }
+   ]
+  },
+  {
+   "folder": "3 - Europe",
+   "folder_fr": "3 - Europe",
+   "packs": [
+    {
+     "id": "europe",
+     "en": "Europe (overview, towns)",
+     "fr": "Europe (vue d'ensemble, villes)",
+     "bbox": [
+      34.0,
+      -25.0,
+      71.5,
+      45.0
+     ],
+     "zooms": [
+      3,
+      9
+     ]
+    }
+   ]
+  },
+  {
+   "folder": "4 - European capitals",
+   "folder_fr": "4 - Capitales européennes",
+   "packs": [
+    {
+     "id": "capital-paris",
+     "en": "Paris",
+     "fr": "Paris",
+     "center": [
+      48.8566,
+      2.3522
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-london",
+     "en": "London",
+     "fr": "Londres",
+     "center": [
+      51.5074,
+      -0.1278
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-berlin",
+     "en": "Berlin",
+     "fr": "Berlin",
+     "center": [
+      52.52,
+      13.405
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-madrid",
+     "en": "Madrid",
+     "fr": "Madrid",
+     "center": [
+      40.4168,
+      -3.7038
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-rome",
+     "en": "Rome",
+     "fr": "Rome",
+     "center": [
+      41.9028,
+      12.4964
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-moscow",
+     "en": "Moscow",
+     "fr": "Moscou",
+     "center": [
+      55.7558,
+      37.6173
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-kyiv",
+     "en": "Kyiv",
+     "fr": "Kiev",
+     "center": [
+      50.4501,
+      30.5234
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-warsaw",
+     "en": "Warsaw",
+     "fr": "Varsovie",
+     "center": [
+      52.2297,
+      21.0122
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-bucharest",
+     "en": "Bucharest",
+     "fr": "Bucarest",
+     "center": [
+      44.4268,
+      26.1025
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-vienna",
+     "en": "Vienna",
+     "fr": "Vienne",
+     "center": [
+      48.2082,
+      16.3738
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-budapest",
+     "en": "Budapest",
+     "fr": "Budapest",
+     "center": [
+      47.4979,
+      19.0402
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-minsk",
+     "en": "Minsk",
+     "fr": "Minsk",
+     "center": [
+      53.9006,
+      27.559
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-prague",
+     "en": "Prague",
+     "fr": "Prague",
+     "center": [
+      50.0755,
+      14.4378
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-belgrade",
+     "en": "Belgrade",
+     "fr": "Belgrade",
+     "center": [
+      44.7866,
+      20.4489
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-sofia",
+     "en": "Sofia",
+     "fr": "Sofia",
+     "center": [
+      42.6977,
+      23.3219
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-brussels",
+     "en": "Brussels",
+     "fr": "Bruxelles",
+     "center": [
+      50.8503,
+      4.3517
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-stockholm",
+     "en": "Stockholm",
+     "fr": "Stockholm",
+     "center": [
+      59.3293,
+      18.0686
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-amsterdam",
+     "en": "Amsterdam",
+     "fr": "Amsterdam",
+     "center": [
+      52.3676,
+      4.9041
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-lisbon",
+     "en": "Lisbon",
+     "fr": "Lisbonne",
+     "center": [
+      38.7223,
+      -9.1393
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-athens",
+     "en": "Athens",
+     "fr": "Athènes",
+     "center": [
+      37.9838,
+      23.7275
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-dublin",
+     "en": "Dublin",
+     "fr": "Dublin",
+     "center": [
+      53.3498,
+      -6.2603
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-copenhagen",
+     "en": "Copenhagen",
+     "fr": "Copenhague",
+     "center": [
+      55.6761,
+      12.5683
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-helsinki",
+     "en": "Helsinki",
+     "fr": "Helsinki",
+     "center": [
+      60.1699,
+      24.9384
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-oslo",
+     "en": "Oslo",
+     "fr": "Oslo",
+     "center": [
+      59.9139,
+      10.7522
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-bratislava",
+     "en": "Bratislava",
+     "fr": "Bratislava",
+     "center": [
+      48.1486,
+      17.1077
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-zagreb",
+     "en": "Zagreb",
+     "fr": "Zagreb",
+     "center": [
+      45.815,
+      15.9819
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-riga",
+     "en": "Riga",
+     "fr": "Riga",
+     "center": [
+      56.9496,
+      24.1052
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-vilnius",
+     "en": "Vilnius",
+     "fr": "Vilnius",
+     "center": [
+      54.6872,
+      25.2797
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-tallinn",
+     "en": "Tallinn",
+     "fr": "Tallinn",
+     "center": [
+      59.437,
+      24.7536
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-ljubljana",
+     "en": "Ljubljana",
+     "fr": "Ljubljana",
+     "center": [
+      46.0569,
+      14.5058
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-sarajevo",
+     "en": "Sarajevo",
+     "fr": "Sarajevo",
+     "center": [
+      43.8563,
+      18.4131
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-skopje",
+     "en": "Skopje",
+     "fr": "Skopje",
+     "center": [
+      41.9981,
+      21.4254
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-tirana",
+     "en": "Tirana",
+     "fr": "Tirana",
+     "center": [
+      41.3275,
+      19.8187
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-chisinau",
+     "en": "Chisinau",
+     "fr": "Chisinau",
+     "center": [
+      47.0105,
+      28.8638
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-podgorica",
+     "en": "Podgorica",
+     "fr": "Podgorica",
+     "center": [
+      42.4304,
+      19.2594
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-pristina",
+     "en": "Pristina",
+     "fr": "Pristina",
+     "center": [
+      42.6629,
+      21.1655
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-bern",
+     "en": "Bern",
+     "fr": "Berne",
+     "center": [
+      46.948,
+      7.4474
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-luxembourg",
+     "en": "Luxembourg",
+     "fr": "Luxembourg",
+     "center": [
+      49.6116,
+      6.1319
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-valletta",
+     "en": "Valletta",
+     "fr": "La Valette",
+     "center": [
+      35.8989,
+      14.5146
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-reykjavik",
+     "en": "Reykjavik",
+     "fr": "Reykjavik",
+     "center": [
+      64.1466,
+      -21.9426
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-nicosia",
+     "en": "Nicosia",
+     "fr": "Nicosie",
+     "center": [
+      35.1856,
+      33.3823
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-andorra",
+     "en": "Andorra la Vella",
+     "fr": "Andorre-la-Vieille",
+     "center": [
+      42.5063,
+      1.5218
+     ],
+     "radius_km": 8,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-monaco",
+     "en": "Monaco",
+     "fr": "Monaco",
+     "center": [
+      43.7384,
+      7.4246
+     ],
+     "radius_km": 6,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-san-marino",
+     "en": "San Marino",
+     "fr": "Saint-Marin",
+     "center": [
+      43.9424,
+      12.4578
+     ],
+     "radius_km": 6,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "capital-vaduz",
+     "en": "Vaduz",
+     "fr": "Vaduz",
+     "center": [
+      47.141,
+      9.5209
+     ],
+     "radius_km": 6,
+     "zooms": [
+      10,
+      15
+     ]
+    }
+   ]
+  },
+  {
+   "folder": "5 - Other large European cities",
+   "folder_fr": "5 - Autres grandes villes européennes",
+   "packs": [
+    {
+     "id": "city-hamburg",
+     "en": "Hamburg",
+     "fr": "Hambourg",
+     "center": [
+      53.5511,
+      9.9937
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-munich",
+     "en": "Munich",
+     "fr": "Munich",
+     "center": [
+      48.1351,
+      11.582
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-cologne",
+     "en": "Cologne",
+     "fr": "Cologne",
+     "center": [
+      50.9375,
+      6.9603
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-frankfurt",
+     "en": "Frankfurt",
+     "fr": "Francfort",
+     "center": [
+      50.1109,
+      8.6821
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-stuttgart",
+     "en": "Stuttgart",
+     "fr": "Stuttgart",
+     "center": [
+      48.7758,
+      9.1829
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-dusseldorf",
+     "en": "Düsseldorf",
+     "fr": "Düsseldorf",
+     "center": [
+      51.2277,
+      6.7735
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-leipzig",
+     "en": "Leipzig",
+     "fr": "Leipzig",
+     "center": [
+      51.3397,
+      12.3731
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-dresden",
+     "en": "Dresden",
+     "fr": "Dresde",
+     "center": [
+      51.0504,
+      13.7373
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-ruhr",
+     "en": "Ruhr (Essen, Dortmund)",
+     "fr": "Ruhr (Essen, Dortmund)",
+     "center": [
+      51.48,
+      7.2
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-milan",
+     "en": "Milan",
+     "fr": "Milan",
+     "center": [
+      45.4642,
+      9.19
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-naples",
+     "en": "Naples",
+     "fr": "Naples",
+     "center": [
+      40.8518,
+      14.2681
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-turin",
+     "en": "Turin",
+     "fr": "Turin",
+     "center": [
+      45.0703,
+      7.6869
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-palermo",
+     "en": "Palermo",
+     "fr": "Palerme",
+     "center": [
+      38.1157,
+      13.3615
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-genoa",
+     "en": "Genoa",
+     "fr": "Gênes",
+     "center": [
+      44.4056,
+      8.9463
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-bologna",
+     "en": "Bologna",
+     "fr": "Bologne",
+     "center": [
+      44.4949,
+      11.3426
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-florence",
+     "en": "Florence",
+     "fr": "Florence",
+     "center": [
+      43.7696,
+      11.2558
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-barcelona",
+     "en": "Barcelona",
+     "fr": "Barcelone",
+     "center": [
+      41.3874,
+      2.1686
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-valencia",
+     "en": "Valencia",
+     "fr": "Valence (Espagne)",
+     "center": [
+      39.4699,
+      -0.3763
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-seville",
+     "en": "Seville",
+     "fr": "Séville",
+     "center": [
+      37.3891,
+      -5.9845
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-zaragoza",
+     "en": "Zaragoza",
+     "fr": "Saragosse",
+     "center": [
+      41.6488,
+      -0.8891
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-malaga",
+     "en": "Málaga",
+     "fr": "Malaga",
+     "center": [
+      36.7213,
+      -4.4214
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-bilbao",
+     "en": "Bilbao",
+     "fr": "Bilbao",
+     "center": [
+      43.263,
+      -2.935
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-marseille",
+     "en": "Marseille",
+     "fr": "Marseille",
+     "center": [
+      43.2965,
+      5.3698
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-lyon",
+     "en": "Lyon",
+     "fr": "Lyon",
+     "center": [
+      45.764,
+      4.8357
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-toulouse",
+     "en": "Toulouse",
+     "fr": "Toulouse",
+     "center": [
+      43.6047,
+      1.4442
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-nice",
+     "en": "Nice",
+     "fr": "Nice",
+     "center": [
+      43.7102,
+      7.262
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-nantes",
+     "en": "Nantes",
+     "fr": "Nantes",
+     "center": [
+      47.2184,
+      -1.5536
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-strasbourg",
+     "en": "Strasbourg",
+     "fr": "Strasbourg",
+     "center": [
+      48.5734,
+      7.7521
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-montpellier",
+     "en": "Montpellier",
+     "fr": "Montpellier",
+     "center": [
+      43.6108,
+      3.8767
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-bordeaux",
+     "en": "Bordeaux",
+     "fr": "Bordeaux",
+     "center": [
+      44.8378,
+      -0.5792
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-lille",
+     "en": "Lille",
+     "fr": "Lille",
+     "center": [
+      50.6292,
+      3.0573
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-rennes",
+     "en": "Rennes",
+     "fr": "Rennes",
+     "center": [
+      48.1173,
+      -1.6778
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-grenoble",
+     "en": "Grenoble",
+     "fr": "Grenoble",
+     "center": [
+      45.1885,
+      5.7245
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-birmingham",
+     "en": "Birmingham",
+     "fr": "Birmingham",
+     "center": [
+      52.4862,
+      -1.8904
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-manchester",
+     "en": "Manchester",
+     "fr": "Manchester",
+     "center": [
+      53.4808,
+      -2.2426
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-glasgow",
+     "en": "Glasgow",
+     "fr": "Glasgow",
+     "center": [
+      55.8642,
+      -4.2518
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-liverpool",
+     "en": "Liverpool",
+     "fr": "Liverpool",
+     "center": [
+      53.4084,
+      -2.9916
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-leeds",
+     "en": "Leeds",
+     "fr": "Leeds",
+     "center": [
+      53.8008,
+      -1.5491
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-edinburgh",
+     "en": "Edinburgh",
+     "fr": "Édimbourg",
+     "center": [
+      55.9533,
+      -3.1883
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-bristol",
+     "en": "Bristol",
+     "fr": "Bristol",
+     "center": [
+      51.4545,
+      -2.5879
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-cardiff",
+     "en": "Cardiff",
+     "fr": "Cardiff",
+     "center": [
+      51.4816,
+      -3.1791
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-belfast",
+     "en": "Belfast",
+     "fr": "Belfast",
+     "center": [
+      54.5973,
+      -5.9301
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-rotterdam",
+     "en": "Rotterdam",
+     "fr": "Rotterdam",
+     "center": [
+      51.9244,
+      4.4777
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-the-hague",
+     "en": "The Hague",
+     "fr": "La Haye",
+     "center": [
+      52.0705,
+      4.3007
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-utrecht",
+     "en": "Utrecht",
+     "fr": "Utrecht",
+     "center": [
+      52.0907,
+      5.1214
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-eindhoven",
+     "en": "Eindhoven",
+     "fr": "Eindhoven",
+     "center": [
+      51.4416,
+      5.4697
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-antwerp",
+     "en": "Antwerp",
+     "fr": "Anvers",
+     "center": [
+      51.2194,
+      4.4025
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-ghent",
+     "en": "Ghent",
+     "fr": "Gand",
+     "center": [
+      51.0543,
+      3.7174
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-liege",
+     "en": "Liège",
+     "fr": "Liège",
+     "center": [
+      50.6326,
+      5.5797
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-porto",
+     "en": "Porto",
+     "fr": "Porto",
+     "center": [
+      41.1579,
+      -8.6291
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-krakow",
+     "en": "Kraków",
+     "fr": "Cracovie",
+     "center": [
+      50.0647,
+      19.945
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-lodz",
+     "en": "Łódź",
+     "fr": "Łódź",
+     "center": [
+      51.7592,
+      19.456
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-wroclaw",
+     "en": "Wrocław",
+     "fr": "Wrocław",
+     "center": [
+      51.1079,
+      17.0385
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-poznan",
+     "en": "Poznań",
+     "fr": "Poznań",
+     "center": [
+      52.4064,
+      16.9252
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-gdansk",
+     "en": "Gdańsk",
+     "fr": "Gdańsk",
+     "center": [
+      54.352,
+      18.6466
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-gothenburg",
+     "en": "Gothenburg",
+     "fr": "Göteborg",
+     "center": [
+      57.7089,
+      11.9746
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-malmo",
+     "en": "Malmö",
+     "fr": "Malmö",
+     "center": [
+      55.605,
+      13.0038
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-bergen",
+     "en": "Bergen",
+     "fr": "Bergen",
+     "center": [
+      60.3913,
+      5.3221
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-aarhus",
+     "en": "Aarhus",
+     "fr": "Aarhus",
+     "center": [
+      56.1629,
+      10.2039
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-zurich",
+     "en": "Zurich",
+     "fr": "Zurich",
+     "center": [
+      47.3769,
+      8.5417
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-geneva",
+     "en": "Geneva",
+     "fr": "Genève",
+     "center": [
+      46.2044,
+      6.1432
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-graz",
+     "en": "Graz",
+     "fr": "Graz",
+     "center": [
+      47.0707,
+      15.4395
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-thessaloniki",
+     "en": "Thessaloniki",
+     "fr": "Thessalonique",
+     "center": [
+      40.6401,
+      22.9444
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-cluj",
+     "en": "Cluj-Napoca",
+     "fr": "Cluj-Napoca",
+     "center": [
+      46.7712,
+      23.6236
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-brno",
+     "en": "Brno",
+     "fr": "Brno",
+     "center": [
+      49.1951,
+      16.6068
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-kharkiv",
+     "en": "Kharkiv",
+     "fr": "Kharkiv",
+     "center": [
+      49.9935,
+      36.2304
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-odesa",
+     "en": "Odesa",
+     "fr": "Odessa",
+     "center": [
+      46.4825,
+      30.7233
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-lviv",
+     "en": "Lviv",
+     "fr": "Lviv",
+     "center": [
+      49.8397,
+      24.0297
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-saint-petersburg",
+     "en": "Saint Petersburg",
+     "fr": "Saint-Pétersbourg",
+     "center": [
+      59.9311,
+      30.3609
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "city-istanbul",
+     "en": "Istanbul",
+     "fr": "Istanbul",
+     "center": [
+      41.0082,
+      28.9784
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    }
+   ]
+  },
+  {
+   "folder": "6 - Asia",
+   "folder_fr": "6 - Asie",
+   "packs": [
+    {
+     "id": "asia",
+     "en": "Asia (overview)",
+     "fr": "Asie (vue d'ensemble)",
+     "bbox": [
+      -11.0,
+      60.0,
+      55.0,
+      150.0
+     ],
+     "zooms": [
+      3,
+      7
+     ]
+    },
+    {
+     "id": "asia-tokyo",
+     "en": "Tokyo",
+     "fr": "Tokyo",
+     "center": [
+      35.6762,
+      139.6503
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-osaka",
+     "en": "Osaka",
+     "fr": "Osaka",
+     "center": [
+      34.6937,
+      135.5023
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-seoul",
+     "en": "Seoul",
+     "fr": "Séoul",
+     "center": [
+      37.5665,
+      126.978
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-taipei",
+     "en": "Taipei",
+     "fr": "Taipei",
+     "center": [
+      25.033,
+      121.5654
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-hong-kong",
+     "en": "Hong Kong",
+     "fr": "Hong Kong",
+     "center": [
+      22.3193,
+      114.1694
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-singapore",
+     "en": "Singapore",
+     "fr": "Singapour",
+     "center": [
+      1.3521,
+      103.8198
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-kuala-lumpur",
+     "en": "Kuala Lumpur",
+     "fr": "Kuala Lumpur",
+     "center": [
+      3.139,
+      101.6869
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-bangkok",
+     "en": "Bangkok",
+     "fr": "Bangkok",
+     "center": [
+      13.7563,
+      100.5018
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-chiang-mai",
+     "en": "Chiang Mai",
+     "fr": "Chiang Mai",
+     "center": [
+      18.7883,
+      98.9853
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-hanoi",
+     "en": "Hanoi",
+     "fr": "Hanoï",
+     "center": [
+      21.0278,
+      105.8342
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-ho-chi-minh",
+     "en": "Ho Chi Minh City",
+     "fr": "Hô-Chi-Minh-Ville",
+     "center": [
+      10.8231,
+      106.6297
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-da-nang",
+     "en": "Da Nang",
+     "fr": "Da Nang",
+     "center": [
+      16.0544,
+      108.2022
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-manila",
+     "en": "Manila",
+     "fr": "Manille",
+     "center": [
+      14.5995,
+      120.9842
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-jakarta",
+     "en": "Jakarta",
+     "fr": "Jakarta",
+     "center": [
+      -6.2088,
+      106.8456
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-mumbai",
+     "en": "Mumbai",
+     "fr": "Bombay",
+     "center": [
+      19.076,
+      72.8777
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "asia-delhi",
+     "en": "Delhi",
+     "fr": "Delhi",
+     "center": [
+      28.6139,
+      77.209
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    }
+   ]
+  },
+  {
+   "folder": "7 - Oceania",
+   "folder_fr": "7 - Océanie",
+   "packs": [
+    {
+     "id": "oceania",
+     "en": "Australia and New Zealand (overview, towns)",
+     "fr": "Australie et Nouvelle-Zélande (vue d'ensemble, villes)",
+     "bbox": [
+      -47.5,
+      112.0,
+      -10.0,
+      179.0
+     ],
+     "zooms": [
+      3,
+      9
+     ]
+    },
+    {
+     "id": "oceania-sydney",
+     "en": "Sydney",
+     "fr": "Sydney",
+     "center": [
+      -33.8688,
+      151.2093
+     ],
+     "radius_km": 30,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-melbourne",
+     "en": "Melbourne",
+     "fr": "Melbourne",
+     "center": [
+      -37.8136,
+      144.9631
+     ],
+     "radius_km": 30,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-brisbane",
+     "en": "Brisbane",
+     "fr": "Brisbane",
+     "center": [
+      -27.4698,
+      153.0251
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-perth",
+     "en": "Perth",
+     "fr": "Perth",
+     "center": [
+      -31.9505,
+      115.8605
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-adelaide",
+     "en": "Adelaide",
+     "fr": "Adélaïde",
+     "center": [
+      -34.9285,
+      138.6007
+     ],
+     "radius_km": 20,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-gold-coast",
+     "en": "Gold Coast",
+     "fr": "Gold Coast",
+     "center": [
+      -28.0167,
+      153.4
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-canberra",
+     "en": "Canberra",
+     "fr": "Canberra",
+     "center": [
+      -35.2809,
+      149.13
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-newcastle",
+     "en": "Newcastle (NSW)",
+     "fr": "Newcastle (NSW)",
+     "center": [
+      -32.9283,
+      151.7817
+     ],
+     "radius_km": 12,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-hobart",
+     "en": "Hobart",
+     "fr": "Hobart",
+     "center": [
+      -42.8821,
+      147.3272
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-darwin",
+     "en": "Darwin",
+     "fr": "Darwin",
+     "center": [
+      -12.4634,
+      130.8456
+     ],
+     "radius_km": 10,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-auckland",
+     "en": "Auckland",
+     "fr": "Auckland",
+     "center": [
+      -36.8485,
+      174.7633
+     ],
+     "radius_km": 25,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-wellington",
+     "en": "Wellington",
+     "fr": "Wellington",
+     "center": [
+      -41.2866,
+      174.7756
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "oceania-christchurch",
+     "en": "Christchurch",
+     "fr": "Christchurch",
+     "center": [
+      -43.5321,
+      172.6362
+     ],
+     "radius_km": 15,
+     "zooms": [
+      10,
+      15
+     ]
+    }
+   ]
+  }
+ ]
+}

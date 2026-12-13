@@ -1,0 +1,45 @@
+# Motion (HARDWARE-1, batch E3): pick up or shake to wake the screen, face down = quiet (and screen off),
+# Settings > Motion (the last row). The detection itself is tested on accelerometer traces (unit tests).
+name Cardputer
+time 1793541600
+contact Bob 1 fav
+
+expect-setting motion 2
+screen off
+motion lift
+expect-woke 1
+screen off
+motion shake
+expect-woke 2
+# face down: quiet, the screen goes off; a message comes in silence
+motion facedown
+rx Bob are you there?
+expect-sounds 0
+expect-woke 2
+# turned over: sounds back, the screen on
+motion faceup
+expect-woke 3
+rx Bob hello?
+expect-sounds 1
+# an SOS still sounds face down
+motion facedown
+rx Bob SOS from Bob #1: 47.3,-1.5 bat 20%. Please help or relay.
+expect-woke 4
+motion faceup
+key `
+# Settings > Motion: off -> no wake
+key s
+key ;*2
+expect-screen Settings
+shot e3_motion_setting
+key ,*2
+expect-setting motion 0
+screen off
+motion lift
+expect-woke 4
+screen on
+key `
+lang fr
+key s
+key ;*2
+shot e4_motion_setting_fr

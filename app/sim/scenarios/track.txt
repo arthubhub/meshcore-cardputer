@@ -1,0 +1,33 @@
+# GPS track recording (MAP-1, batch F1): T on the GPS screen records to /tracks/<date>-<time>.gpx on the SD card, a
+# point every 10 m; the file is valid after every point; TRK in the top bar.
+name Cardputer
+time 1793541600
+
+key g
+expect-screen GPS
+# no card: refused
+key t
+shot k0_no_card
+sd on
+key t
+expect-sd-file /tracks/20261101-1400.gpx <trk><name>Cardputer 2026-11-01 14:00</name><trkseg>
+expect-sd-file /tracks/20261101-1400.gpx </trkseg></trk></gpx>
+shot k1_recording
+# a 40 s walk east at 5 km/h (the recorded track of the GPS scenario)
+nmeafile tracks/colomiers_walk.nmea 1000
+key .*4
+shot k2_track_row
+expect-sd-file /tracks/20261101-1400.gpx <trkpt lat="43.6
+expect-sd-file /tracks/20261101-1400.gpx </trkpt>
+key t
+shot k3_saved
+key `
+# the breadcrumb on the map, kept after the stop
+key k
+key =*4
+shot k5_map_trail
+key `
+lang fr
+key g
+key .*4
+shot k4_track_row_fr

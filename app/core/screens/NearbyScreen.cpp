@@ -1,5 +1,8 @@
 #include "NearbyScreen.h"
 #include "MessagingScreens.h"
+#include "RepeaterAdminScreen.h"
+#include "RadioToolsScreens.h"
+#include "../drivers/NodeLookup.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -52,6 +55,28 @@ bool NearbyScreen::onKey(App& app, const KeyEvent& e) {
   if (e.code == KeyCode::Up) { _list.move(-1, n, ROWS); remember(app); return true; }
   if (e.code == KeyCode::Down) { _list.move(1, n, ROWS); remember(app); return true; }
   if (e.is('r')) { search(app); return true; }
+  if ((e.is('g') || e.is('f')) && n > 0) {   // range test (RADIO-3), signal finder (RADIO-1)
+    const ConvKey k = keyOf(d.at(_list.sel));
+    char name[32] = {};
+    NodeLookup lookup(mesh);
+    if (!lookup.uniqueName(k.id, 6, NodeLookup::Kind::Relay, name, sizeof(name))) {
+      snprintf(name, sizeof(name), "%02x%02x%02x", k.id[0], k.id[1], k.id[2]);
+    }
+    if (e.is('g')) { rangeTestScreen().show(k, name); app.push(&rangeTestScreen()); }
+    else { signalScreen().show(k, name); app.push(&signalScreen()); }
+    return true;
+  }
+  if (e.is('l') && n > 0) {   // administer this repeater (MESSAGING-4)
+    const ConvKey k = keyOf(d.at(_list.sel));
+    char name[32] = {};
+    NodeLookup lookup(mesh);
+    if (!lookup.uniqueName(k.id, 6, NodeLookup::Kind::Relay, name, sizeof(name))) {
+      snprintf(name, sizeof(name), "%02x%02x%02x", k.id[0], k.id[1], k.id[2]);
+    }
+    repeaterAdminScreen().show(k, name);
+    app.push(&repeaterAdminScreen());
+    return true;
+  }
   if (e.code == KeyCode::Enter && n > 0) {
     ContactView c;
     ConvKey k = keyOf(d.at(_list.sel));

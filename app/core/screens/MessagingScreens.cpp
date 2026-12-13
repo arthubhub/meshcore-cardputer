@@ -1,6 +1,13 @@
 #include "MessagingScreens.h"
 #include "../drivers/Geohash.h"
 #include "../drivers/PositionBlur.h"
+#include "../drivers/Telemetry.h"
+#include "../drivers/TraceRoute.h"
+#include "../drivers/NodeLookup.h"
+#include "ShareScreen.h"
+#include "RepeaterAdminScreen.h"
+#include "RadioToolsScreens.h"
+#include "../drivers/TextMatch.h"
 #include "../drivers/TimeZone.h"
 #include "GpsScreens.h"
 #include "MapScreen.h"
@@ -37,6 +44,7 @@ const char* deliveryStatus(const StoredMsg& m, uint16_t* color) {
     case MSG_SENT_DIRECT: return m.attempt > 1 ? tr("resent", "renvoyé") : tr("sent", "envoyé");
     case MSG_DELIVERED: *color = COLOR_OK; return tr("delivered", "reçu");
     case MSG_FAILED: *color = COLOR_BAD; return tr("failed", "échec");
+    case MSG_WAITING: *color = COLOR_WARN; return tr("waits for them", "en attente");
     case MSG_CHANNEL_SENT: {
       // Echo receipts (RADIO-13): the repeaters heard relaying it
       static char b[32];
@@ -655,9 +663,9 @@ bool ChatScreen::onEvent(App& app, const MeshEvent& ev) {
     reload(app);
     return true;
   }
-  if (ev.type == MeshEvent::DELIVERED || ev.type == MeshEvent::FAILED) {
+  if (ev.type == MeshEvent::DELIVERED || ev.type == MeshEvent::FAILED || ev.type == MeshEvent::WAITING) {
     reload(app);
-    if (ev.type == MeshEvent::FAILED) app.chime(ev, SOUND_FAIL);
+    if (ev.type != MeshEvent::DELIVERED) app.chime(ev, SOUND_FAIL);
     return true;
   }
   return false;
@@ -991,39 +999,102 @@ void ChatScreen::draw(App& app, lgfx::LovyanGFX& g) {
 // =============================================================== ContactsScreen
 
 const char* ContactsScreen::help() const {
-  return _pick ? tr("Enter:write  ;.:select  `:back", "Entrée:écrire  ;.:choisir  `:retour")
-               : tr("M:write F:fav. D:delete A:advertise", "M:écrire F:favori D:suppr. A:s'annoncer");
+  if (_searching || (_pick && _query[0])) {
+    return tr("type a name  ;.:select  Enter  `:stop", "tape un nom  ;.:choisir  Entrée  `:fin");
+  }
+  return _pick ? tr("type a name  ;.:select  Enter:write", "tape un nom  ;.:choisir  Entrée:écrire")
+               : tr("M:write F:fav. D:delete A:advert S:search Q:my QR", "M:écrire F:favori D:suppr. A:annonce S:chercher Q:mon QR");
 }
 
 void ContactsScreen::onEnter(App&) {
   _list = ListState();
   _selKey = ConvKey();
+  _searching = false;
+  _query[0] = 0;
+}
+
+void ContactsScreen::filter(MeshService& mesh) {
+  const int n = mesh.contactCount();
+  if (!_query[0]) { _shown = n; return; }
+  _shown = 0;
+  ContactView c;
+  for (int i = 0; i < n && _shown < MAX_SHOWN && i < 256; i++) {
+    if (mesh.contactAt(i, c) && textmatch::contains(c.name, _query)) _match[_shown++] = (uint8_t)i;
+  }
+}
+
+bool ContactsScreen::shownAt(MeshService& mesh, int i, ContactView& out) {
+  if (i < 0 || i >= _shown) return false;
+  return mesh.contactAt(_query[0] ? _match[i] : i, out);
 }
 
 void ContactsScreen::syncSelection(MeshService& mesh) {
-  int n = mesh.contactCount();
+  filter(mesh);
   if (_selKey.valid()) {
     ContactView c;
-    for (int i = 0; i < n; i++) {
-      if (mesh.contactAt(i, c) && c.key == _selKey) { _list.sel = i; break; }
+    for (int i = 0; i < _shown; i++) {
+      if (shownAt(mesh, i, c) && c.key == _selKey) { _list.sel = i; break; }
     }
   }
-  _list.clamp(n, LIST_VISIBLE_ROWS);
+  _list.clamp(_shown, LIST_VISIBLE_ROWS);
 }
 
 void ContactsScreen::remember(MeshService& mesh) {
   ContactView c;
-  _selKey = mesh.contactAt(_list.sel, c) ? c.key : ConvKey();
+  _selKey = shownAt(mesh, _list.sel, c) ? c.key : ConvKey();
 }
 
-bool ContactsScreen::onKey(App& app, const KeyEvent& e) {
+bool ContactsScreen::onKey(App& app, const KeyEvent& raw) {
+  // While searching the screen takes text, but ; . , / ` keep moving and going back: names hardly hold them
+  const KeyEvent e = wantsText() && raw.code == KeyCode::Char && strchr(";.,/`", raw.ch) && !(raw.mods & MOD_FN)
+                         ? toNavigation(raw) : raw;
   MeshService& mesh = *app.services().mesh;
   syncSelection(mesh);
-  int n = mesh.contactCount();
+  int n = shown();
   ContactView c;
-  bool has = n > 0 && mesh.contactAt(_list.sel, c);
+  bool has = n > 0 && shownAt(mesh, _list.sel, c);
+
+  // Searching: letters go to the search, Backspace removes one, Esc (Fn+`) stops and shows everyone again
+  if (wantsText()) {
+    if (e.code == KeyCode::Esc) {
+      if (_query[0] || _searching) {
+        _query[0] = 0;
+        _searching = false;
+        _list = ListState();
+        return true;
+      }
+      _pick = false;
+      return false;
+    }
+    if (e.code == KeyCode::Backspace) {
+      if (_query[0]) textmatch::dropLastChar(_query);
+      else _searching = false;
+      _list = ListState();
+      return true;
+    }
+    if (e.code == KeyCode::Char && e.ch >= ' ' && !(e.mods & (MOD_CTRL | MOD_ALT))) {
+      const size_t len = strlen(_query);
+      if (len + 1 < sizeof(_query)) { _query[len] = e.ch; _query[len + 1] = 0; }
+      _list = ListState();
+      _selKey = ConvKey();
+      return true;
+    }
+  } else if (e.is('s')) {
+    _searching = true;
+    _query[0] = 0;
+    return true;
+  }
 
   if (e.code == KeyCode::Esc) { _pick = false; return false; }
+  if (!_pick && e.is('q')) {   // my contact as a QR code for the phone app (MESSAGING-1)
+    uint8_t key[32];
+    if (mesh.selfPublicKey(key) && shareScreen().showContact(mesh.selfName(), key, CONTACT_CHAT, true)) {
+      app.push(&shareScreen());
+    } else {
+      app.notify(tr("Share", "Partager"), tr("Not available", "Indisponible"), 2000);
+    }
+    return true;
+  }
   if (e.code == KeyCode::Up) { _list.move(-1, n, LIST_VISIBLE_ROWS); remember(mesh); return true; }
   if (e.code == KeyCode::Down) { _list.move(1, n, LIST_VISIBLE_ROWS); remember(mesh); return true; }
   if (e.code == KeyCode::Enter && has) {
@@ -1062,7 +1133,8 @@ bool ContactsScreen::onKey(App& app, const KeyEvent& e) {
       _selKey = ConvKey();
       mesh.removeContact(c.key);
       app.notify(c.name, tr("Contact deleted", "Contact supprimé"), 1500);
-      _list.clamp(mesh.contactCount(), LIST_VISIBLE_ROWS);
+      filter(mesh);
+      _list.clamp(shown(), LIST_VISIBLE_ROWS);
     }
     return true;
   }
@@ -1075,21 +1147,30 @@ bool ContactsScreen::onEvent(App&, const MeshEvent&) {
 
 void ContactsScreen::draw(App& app, lgfx::LovyanGFX& g) {
   MeshService& mesh = *app.services().mesh;
-  int n = mesh.contactCount();
+  const int all = mesh.contactCount();
   const int max = mesh.contactCapacity();
-  if (!_pick && ContactCapacity::near(n, max)) snprintf(_title, sizeof(_title), "Contacts %d/%d", n, max);   // VALIDATION-11
-  else snprintf(_title, sizeof(_title), _pick ? tr("Write to... (%d)", "Écrire à... (%d)") : "Contacts (%d)", n);
-  if (n == 0) {
+  syncSelection(mesh);
+  const int n = shown();
+  if (_searching || _query[0]) {
+    char q[sizeof(_query) + 4];
+    snprintf(q, sizeof(q), "%s_", _query);   // the cursor
+    snprintf(_title, sizeof(_title), tr("Search: %s (%d)", "Cherche : %s (%d)"), q, n);
+  } else if (!_pick && ContactCapacity::near(all, max)) snprintf(_title, sizeof(_title), "Contacts %d/%d", all, max);   // VALIDATION-11
+  else snprintf(_title, sizeof(_title), _pick ? tr("Write to... (%d)", "Écrire à... (%d)") : "Contacts (%d)", all);
+  if (all == 0) {
     emptyState(g, tr("No contacts yet", "Aucun contact pour l'instant"), tr("A: advertise on the network", "A : s'annoncer sur le réseau"));
     return;
   }
-  syncSelection(mesh);
+  if (n == 0) {
+    emptyState(g, tr("Nobody by that name", "Personne de ce nom"), tr("Backspace: change the search", "Retour arrière : modifier"));
+    return;
+  }
   DeviceStatus st = app.services().sys->status();
   uint32_t now = st.unixTime;
   for (int i = 0; i < LIST_VISIBLE_ROWS && _list.top + i < n; i++) {
     int k = _list.top + i;
     ContactView c;
-    if (!mesh.contactAt(k, c)) break;
+    if (!shownAt(mesh, k, c)) break;
     int y = CONTENT_Y + 1 + i * LINE_H;
     char right[32], hops[16], ago[12], name[48];
     if (c.hasPos && st.hasPosition) {
@@ -1326,6 +1407,32 @@ bool ContactDetailScreen::onKey(App& app, const KeyEvent& e) {
     sendPosition(app, c);
     return true;
   }
+  if (e.is('g')) {   // range test (RADIO-3): a person by telemetry, a repeater by trace
+    rangeTestScreen().show(c.key, c.name, c.type == CONTACT_CHAT);
+    app.push(&rangeTestScreen());
+    return true;
+  }
+  if (e.is('l') && (c.type == CONTACT_REPEATER || c.type == CONTACT_ROOM)) {   // administer it (MESSAGING-4)
+    repeaterAdminScreen().show(c.key, c.name);
+    app.push(&repeaterAdminScreen());
+    return true;
+  }
+  if (e.is('r')) {
+    if (c.hops < 0) {
+      app.notify(tr("No route known", "Trajet inconnu"), tr("A message's answer finds it", "La réponse à un message le trouve"), 2500);
+    } else if (c.hops == 0) {
+      app.notify(tr("Direct neighbour", "Voisin direct"), tr("No repeater to trace", "Aucun relais à tracer"), 2500);
+    } else {
+      _trace.show(c.key);
+      app.push(&_trace);
+    }
+    return true;
+  }
+  if (e.is('t')) {
+    _telemetry.show(c.key);
+    app.push(&_telemetry);
+    return true;
+  }
   if (e.is('x')) {
     mesh.resetPath(c.key);
     app.notify(c.name, tr("Path reset (next message floods)", "Chemin réinitialisé (prochain envoi en flood)"), 2500);
@@ -1419,6 +1526,192 @@ void ContactDetailScreen::draw(App& app, lgfx::LovyanGFX& g) {
   }
 }
 
+// =============================================================== TelemetryScreen
+
+void TelemetryScreen::onEnter(App& app) {
+  const telemetry::Request* q = app.services().mesh->telemetryRequest();
+  // Back on the same contact while its answer is still fresh or coming: keep it; otherwise ask
+  if (q && q->key() == _key && q->state() != telemetry::Request::State::Idle &&
+      (q->state() == telemetry::Request::State::Waiting || q->elapsedMs(app.now()) < 60000)) return;
+  ask(app);
+}
+
+void TelemetryScreen::ask(App& app) {
+  if (!app.services().mesh->requestTelemetry(_key)) {
+    app.notify(tr("Telemetry", "Télémétrie"), tr("Cannot ask now", "Demande impossible"), 2000);
+  }
+}
+
+bool TelemetryScreen::onKey(App& app, const KeyEvent& e) {
+  if (e.is('t') || e.code == KeyCode::Enter) {
+    const telemetry::Request* q = app.services().mesh->telemetryRequest();
+    if (q && q->key() == _key && q->state() == telemetry::Request::State::Waiting) return true;   // already asking
+    ask(app);
+    return true;
+  }
+  return false;
+}
+
+bool TelemetryScreen::tick(App& app) {
+  if (app.now() - _lastRefresh >= 500) { _lastRefresh = app.now(); return true; }
+  return false;
+}
+
+void TelemetryScreen::draw(App& app, lgfx::LovyanGFX& g) {
+  MeshService& mesh = *app.services().mesh;
+  ContactView c;
+  if (!mesh.findContact(_key, c)) {
+    emptyState(g, tr("Contact not found", "Contact introuvable"), tr("` to go back", "` pour revenir"));
+    return;
+  }
+  const telemetry::Request* q = mesh.telemetryRequest();
+  const bool mine = q && q->key() == _key;
+  const auto state = mine ? q->state() : telemetry::Request::State::Idle;
+  char status[48];
+  const uint32_t secs = mine ? (q->elapsedMs(app.now()) + 500) / 1000 : 0;
+  switch (state) {
+    case telemetry::Request::State::Waiting:
+      snprintf(status, sizeof(status), tr("asking... %u s", "demande... %u s"), (unsigned)secs);
+      break;
+    case telemetry::Request::State::Answered:
+      snprintf(status, sizeof(status), tr("answered in %.1f s", "réponse en %.1f s"), q->elapsedMs(app.now()) / 1000.0);
+      break;
+    case telemetry::Request::State::NoAnswer:
+      // how long it waited, not how long ago it asked
+      snprintf(status, sizeof(status), tr("no answer (%u s)", "sans réponse (%u s)"), (unsigned)((q->timeoutMs() + 500) / 1000));
+      break;
+    default: snprintf(status, sizeof(status), "-"); break;
+  }
+  int row = 0;
+  auto line = [&](const char* label, const char* value, uint16_t color) {
+    if (row >= LIST_VISIBLE_ROWS) return;
+    drawListRow(g, CONTENT_Y + 1 + row * LINE_H, label, value, false, color, true);
+    row++;
+  };
+  auto note = [&](const char* text) {   // a sentence across the screen, wrapped
+    row += drawWrapped(g, text, 4, CONTENT_Y + 3 + row * LINE_H, SCREEN_W - 8, DIM, LIST_VISIBLE_ROWS - row);
+  };
+  line(tr("Name", "Nom"), c.name, ACCENT);
+  line(tr("Status", "État"), status, state == telemetry::Request::State::NoAnswer ? COLOR_WARN : FG);
+  if (state == telemetry::Request::State::NoAnswer) {
+    note(tr("Out of range, or it shares nothing. Each node chooses who may ask (T to try again).",
+            "Hors de portée, ou il ne partage rien. Chacun choisit qui peut demander (T pour réessayer)."));
+    return;
+  }
+  if (state != telemetry::Request::State::Answered) return;
+  telemetry::Reading r[8];
+  const int n = telemetry::decode(q->data(), q->size(), r, 8);
+  if (n == 0) {
+    note(tr("It answered, but shares nothing.", "Il a répondu, mais ne partage rien."));
+    return;
+  }
+  DeviceStatus st = app.services().sys->status();
+  for (int i = 0; i < n; i++) {
+    char label[24], value[48];
+    telemetry::describe(r[i], label, sizeof(label), value, sizeof(value));
+    line(label, value, FG);
+    if (r[i].type == telemetry::GPS && st.hasPosition) {
+      const double d = geo::distanceM(st.lat, st.lon, r[i].v[0], r[i].v[1]);
+      const double b = geo::bearingDeg(st.lat, st.lon, r[i].v[0], r[i].v[1]);
+      if (d < 1000) snprintf(value, sizeof(value), "%.0f m  %s", d, geo::compassLabel(b));
+      else snprintf(value, sizeof(value), "%.1f km  %s", d / 1000, geo::compassLabel(b));
+      line("Distance", value, FG);
+    }
+  }
+}
+
+// =============================================================== TraceScreen
+
+void TraceScreen::onEnter(App& app) {
+  _top = 0;
+  send(app);
+}
+
+void TraceScreen::send(App& app) {
+  if (!app.services().mesh->startTrace(_key)) {
+    app.notify(tr("Trace route", "Trace du trajet"), tr("Cannot send now", "Envoi impossible"), 2000);
+  }
+}
+
+bool TraceScreen::onKey(App& app, const KeyEvent& e) {
+  if (e.is('r') || e.code == KeyCode::Enter) {
+    const traceroute::Request* q = app.services().mesh->traceRequest();
+    if (!(q && q->state() == traceroute::Request::State::Waiting)) send(app);
+    _top = 0;
+    return true;
+  }
+  if (e.code == KeyCode::Up) { if (_top > 0) _top--; return true; }
+  if (e.code == KeyCode::Down) { _top++; return true; }   // clamped in draw
+  return false;
+}
+
+bool TraceScreen::tick(App& app) {
+  if (app.now() - _lastRefresh >= 500) { _lastRefresh = app.now(); return true; }
+  return false;
+}
+
+void TraceScreen::draw(App& app, lgfx::LovyanGFX& g) {
+  MeshService& mesh = *app.services().mesh;
+  ContactView c;
+  if (!mesh.findContact(_key, c)) {
+    emptyState(g, tr("Contact not found", "Contact introuvable"), tr("` to go back", "` pour revenir"));
+    return;
+  }
+  const traceroute::Request* q = mesh.traceRequest();
+  const bool mine = q && !memcmp(q->key(), c.pubKey, 6);
+  const auto state = mine ? q->state() : traceroute::Request::State::Idle;
+  char status[48];
+  switch (state) {
+    case traceroute::Request::State::Waiting:
+      snprintf(status, sizeof(status), tr("tracing... %u s", "en cours... %u s"), (unsigned)((q->elapsedMs(app.now()) + 500) / 1000));
+      break;
+    case traceroute::Request::State::Answered:
+      snprintf(status, sizeof(status), tr("back in %.1f s", "retour en %.1f s"), q->elapsedMs(app.now()) / 1000.0);
+      break;
+    case traceroute::Request::State::NoAnswer:
+      snprintf(status, sizeof(status), tr("nothing back (%u s)", "pas de retour (%u s)"), (unsigned)((q->timeoutMs() + 500) / 1000));
+      break;
+    default: snprintf(status, sizeof(status), "-"); break;
+  }
+  int row = 0;
+  auto line = [&](const char* label, const char* value, uint16_t color) {
+    if (row >= LIST_VISIBLE_ROWS) return;
+    drawListRow(g, CONTENT_Y + 1 + row * LINE_H, label, value, false, color, true);
+    row++;
+  };
+  line(tr("Name", "Nom"), c.name, ACCENT);
+  line(tr("Status", "État"), status, state == traceroute::Request::State::NoAnswer ? COLOR_WARN : FG);
+  if (state == traceroute::Request::State::NoAnswer) {
+    drawWrapped(g, tr("A repeater on the way did not pass it on, or the route changed. R: try again.",
+                      "Un relais n'a pas transmis, ou le trajet a changé. R : réessayer."),
+                4, CONTENT_Y + 3 + row * LINE_H, SCREEN_W - 8, DIM, LIST_VISIBLE_ROWS - row);
+    return;
+  }
+  if (state != traceroute::Request::State::Answered) return;
+  const traceroute::Result& r = q->result();
+  const int rows = LIST_VISIBLE_ROWS - row;
+  if (_top > r.count - rows) _top = r.count - rows;
+  if (_top < 0) _top = 0;
+  NodeLookup lookup(mesh);
+  auto name = [&](const uint8_t* id, bool self, char* out, size_t n) {
+    if (self) { snprintf(out, n, "%s", tr("me", "moi")); return; }
+    char full[24];
+    if (lookup.uniqueName(id, r.idBytes, NodeLookup::Kind::Relay, full, sizeof(full))) utf8Copy(out, n, full);
+    else if (r.idBytes >= 2) snprintf(out, n, "%02x%02x", id[0], id[1]);
+    else snprintf(out, n, "%02x", id[0]);
+  };
+  for (int i = _top; i < r.count && row < LIST_VISIBLE_ROWS; i++) {
+    char a[9], b[9], label[24], value[32];
+    name(r.link[i].from, r.link[i].fromSelf, a, sizeof(a));
+    name(r.link[i].to, r.link[i].toSelf, b, sizeof(b));
+    snprintf(label, sizeof(label), "%s>%s", a, b);
+    const float snr = r.link[i].snr;
+    snprintf(value, sizeof(value), "%+.1f dB %s", snr, traceroute::quality(snr));
+    const uint16_t color = snr >= 5 ? COLOR_OK : snr >= -5 ? FG : snr >= -10 ? COLOR_WARN : COLOR_BAD;
+    line(label, value, color);
+  }
+}
+
 // =============================================================== ConversationsScreen
 
 void ConversationsScreen::onJoinDone(App& app, const char* text, void*) {
@@ -1451,6 +1744,21 @@ bool ConversationsScreen::onKey(App& app, const KeyEvent& e) {
   syncSelection(st);
   if (e.code == KeyCode::Up) { _list.move(-1, n, VISIBLE); remember(st); return true; }
   if (e.code == KeyCode::Down) { _list.move(1, n, VISIBLE); remember(st); return true; }
+  if (e.is('q') && n) {   // the selected channel or contact as a QR code (MESSAGING-1 / -2)
+    const ConvMeta* c = st.at(_list.sel);
+    bool ok = false;
+    if (c && c->key.kind == ConvKey::CHANNEL) {
+      char name[32];
+      uint8_t secret[16];
+      ok = mesh.channelSecret(c->key, name, sizeof(name), secret) && shareScreen().showChannel(name, secret);
+    } else if (c) {
+      ContactView v;
+      ok = mesh.findContact(c->key, v) && shareScreen().showContact(v.name, v.pubKey, v.type, false);
+    }
+    if (ok) app.push(&shareScreen());
+    else app.notify(tr("Share", "Partager"), tr("Not available", "Indisponible"), 2000);
+    return true;
+  }
   if (e.code == KeyCode::Enter && n) {
     const ConvMeta* c = st.at(_list.sel);
     if (c) {

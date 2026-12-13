@@ -47,6 +47,12 @@ expect-screen Packet tracer
 key `
 key /
 wait 300
+shot n08_safety
+key enter
+expect-screen Safety
+key `
+key /
+wait 300
 shot n08_settings
 key enter
 expect-screen Settings

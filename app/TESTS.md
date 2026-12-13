@@ -241,6 +241,21 @@ rapides, réactions, minuteurs, effacement par lots sans relire la flash quand r
       messages disparaissent un par un (au plus une écriture flash toutes les 5 s). `/expire off` le coupe ; le réglage
       survit au redémarrage (fichier `/mtimers`). Vérifier qu'aucun « gap » de boucle anormal n'apparaît dans `BEAT`.
 
+## Packs de cartes (MAP-20)
+
+Vérifié par les tests unitaires (TileCatalog : zooms depuis les dossiers, vue depuis info.txt ou un pack ; repli
+d'une tuile absente sur un niveau moins détaillé, agrandi jusqu'à ×4), le simulateur (`scenarios/map_packs.txt` : deux
+packs dans un même `/tiles`, sans info.txt) et sur l'appareil le 2026-12-10 avec l'ancienne carte (info.txt) : log
+`map tiles zoom 10-13, 0 pack(s), first view at ...`, carte affichée. Trois packs réels (Europe, Toulouse, Luxembourg)
+produits par `tools/tiles/build_packs.py` et vérifiés dans le simulateur. À vérifier sur l'appareil :
+
+- [ ] Dézipper `europe.zip` et un pack de ville sur la carte SD : log `map pack europe.txt`, `map pack city-....txt`,
+      `map tiles zoom 3-15, 2 pack(s)`.
+- [ ] Carte : zooms 3 à 15 ; hors de la ville au zoom 10-11, la carte de l'Europe agrandie ; au-delà, la grille et
+      « hors zone ».
+- [ ] Temps d'affichage au zoom 15 avec beaucoup de villes sur la carte (dossiers `tiles/15` de plusieurs milliers
+      d'entrées) : estimer le temps de redessin en déplaçant la carte, et signaler s'il dépasse la seconde.
+
 ## Premier démarrage et visite des touches (UX-1, UX-18)
 
 Vérifié par les tests unitaires (47 villes -> réglage radio, fuseau, heure d'été ; règles d'heure d'été Australie et
@@ -406,6 +421,127 @@ fictifs (`nodes fill`), pauses de `loop()` sous 175 ms. **Reste à vérifier ave
 - `bench ecdh` : le calcul de clé partagée de MeshCore à 240 et 80 MHz.
 - `bench clean` : efface ce qu'un banc interrompu aurait laissé. Résultats de référence : `docs/storage/NODES.md`.
 
+## Télémétrie (MESSAGING-25)
+
+- [ ] Fiche d'un contact, **T** : écran « Télémétrie », « demande... » puis « réponse en x s » avec batterie, température
+      (et position + distance s'il la partage). Log : `telemetry asked from <nom>` puis `telemetry of <nom>: n bytes`.
+- [ ] Un contact hors de portée : « sans réponse (8 s) » ou plus (le délai suit la distance), puis **T** redemande.
+- [ ] Depuis l'application du téléphone (un autre nœud), demander la télémétrie du Cardputer :
+      Réglages > Télémétrie pour = personne → pas de réponse, log `not answered` ;
+      = tous → batterie et température dans l'appli ; avec Partager position = oui → la position aussi (arrondie selon
+      Précision) ; = favoris → réponse seulement si ce nœud est en favori sur le Cardputer.
+- Vérifié sur l'appareil le 2026-12-11 : la demande part, « sans réponse » au bout de 9 s (relais de test). À voir : une
+  vraie réponse, et l'appli qui interroge le Cardputer.
+
+## Trace du trajet (MESSAGING-5)
+
+- [ ] Écrire à un contact éloigné (pour que son trajet soit connu), puis sur sa fiche **R** : « Trace du trajet »,
+      « en cours... » puis chaque lien `moi>relais`, `relais>relais`... avec son SNR et un mot (bon / moyen / faible / à la
+      limite). Log : `trace to <nom>: n repeater ID(s)` puis `trace back after x ms: n links, weakest y dB`.
+- [ ] Comparer avec le *trace path* de l'application du téléphone vers le même contact : mêmes relais, SNR voisins.
+- [ ] Un voisin direct : « Voisin direct / Aucun relais à tracer » ; un contact sans trajet : « Trajet inconnu ».
+- Vérifié sur l'appareil le 2026-12-11 : la notice « Trajet inconnu » (aucun des contacts n'avait de trajet connu).
+
+## QR codes pour l'application (MESSAGING-1 / -2)
+
+- [ ] Contacts, **Q** : « Mon contact » en QR code. Dans l'appli MeshCore : Ajouter un contact > Scanner un QR code →
+      le Cardputer apparaît avec son nom.
+- [ ] Messages, sur un canal privé, **Q** : QR code + clé en texte ; l'appli le scanne et rejoint le canal (les messages
+      passent dans les deux sens). Sur Public : « Le canal de tout le monde ».
+- Vérifié le 2026-12-11 : une capture de l'écran du Cardputer (`tools/device_shot.py`) se décode (OpenCV) en
+  `meshcore://contact/add?name=...&public_key=6120...&type=1`. À faire : le scan avec un vrai téléphone.
+
+## Chercher un contact (MESSAGING-14)
+
+- [ ] Contacts, **S** puis quelques lettres (ex. `seb` pour Sébastien) : la liste se réduit ; `;` `.` déplacent,
+      Entrée ouvre la fiche, retour arrière efface une lettre, **`** réaffiche tout le monde.
+- [ ] Messages > nouveau (**N**) : taper directement des lettres filtre « Écrire à... ».
+- Vérifié sur l'appareil le 2026-12-11 : `bdrc` → 3 contacts, `fr` → 43.
+
+## Administrer un relais (MESSAGING-4)
+
+- [ ] Relais proches (**N** depuis l'accueil), **R** pour chercher, puis sur un relais **L** : saisir le mot de passe
+      (étoiles), Entrée. Log : `login sent to <relais>` puis `logged in to <relais> (admin)` ou `(guest)`.
+- [ ] **S** : batterie, en marche depuis, paquets reçus / émis, temps d'émission, bruit ; comparer avec l'appli.
+- [ ] **N** : les relais qu'il entend, du plus fort au plus faible.
+- [ ] **C** : réponse « OK - clock set... » (ou « clock cannot go backwards » s'il est déjà à l'heure).
+- [ ] **A** : « OK - Advert sent », l'annonce du relais est entendue juste après.
+- [ ] **R** une fois : demande de confirmation ; deux fois : le relais redémarre (pas de réponse, normal).
+- [ ] Mauvais mot de passe : « pas de réponse » après quelques secondes, Entrée pour réessayer.
+- [ ] Invité : **S** répond, **C** / **A** restent sans réponse (réservés aux admins).
+- Non vérifié sur un vrai relais (pas de mot de passe disponible pour les essais).
+
+## Sécurité : SOS, veille, envoi différé, sauvegarde chiffrée (batch D)
+
+- [ ] Mettre un ou deux amis en favoris. Page Sécurité (**O**), SOS : Entrée → « Lancer le SOS ? », Entrée encore →
+      les favoris reçoivent « SOS de <nom> n°1 : lat,lon bat N% ... », « SOS » rouge en haut ; à nouveau à chaque
+      intervalle. Log : `SOS sent to n of n target(s)`.
+- [ ] Redémarrer (`reboot`) pendant le SOS : log `SOS still on after the restart`, un nouveau SOS part tout de suite.
+- [ ] Entrée sur la ligne SOS : « SOS arrêté », plus aucun message.
+- [ ] Depuis un autre appareil, envoyer « SOS test » au Cardputer en mode silencieux : alarme + écran allumé.
+- [ ] Veille après 1 h, ne rien toucher : « Tout va bien ? » avec bips pendant 5 min, puis message aux favoris ;
+      une touche pendant les 5 min annule.
+- [ ] Message privé à un contact éteint : « en attente » après 3 essais ; rallumer le contact (son annonce) →
+      le message repart seul et passe à « reçu ». Log : `<nom> heard: message n sent again`.
+- [ ] Réglages > Sauvegarder sur SD avec une phrase : `n fichiers, chiffrés` ; Restaurer : demande la phrase, une
+      mauvaise → « Mauvaise phrase (rien n'a changé) », la bonne → redémarrage, même identité. Sans phrase : comme avant.
+- Vérifié sur l'appareil le 2026-12-11 : console `crypto` (10 000 itérations PBKDF2 en 533 ms), page Sécurité.
+
+## Batterie, économie, mouvement (batch E)
+
+- [ ] Sur batterie (débranché) 30 min : Réglages > Système > Autonomie restante passe de « mesure en cours... » à
+      « environ N h MM » ; noter l'écart avec la durée réelle sur une décharge complète (POWER-4).
+- [ ] Réglages > Économie batterie : oui → veille 15 s, luminosité faible, partage auto non ; non → les anciens réglages.
+- [ ] Console `imu` : environ 1 g sur z à plat écran vers le haut, environ -1 g écran vers le bas.
+- [ ] Mouvement « réveil + muet », écran éteint : soulever le Cardputer → l'écran s'allume (log `picked up: wake the
+      screen`) ; le secouer 3 fois → idem ; le poser à l'envers 2 s → `face down: quiet`, écran éteint, un message reçu
+      ne sonne pas ; le retourner → `face up: sounds back`.
+- [ ] Watchdog : log `loop watchdog: 30 s` au démarrage ; aucune remise à zéro intempestive en usage normal (carte, SD).
+- Vérifié sur l'appareil le 2026-12-11 : IMU BMI270 détecté à 0x69 (type 6), lecture z 0,98 g à plat ; watchdog actif.
+
+## Traces GPX et exports (batch F)
+
+- [ ] Dehors, écran GPS, **T** : « Enregistrement de la trace », `TRK` en haut ; marcher 5 min ; **T** : « Trace
+      enregistrée, N points ». Ouvrir `/tracks/AAAAMMJJ-HHMM.gpx` dans une appli de cartes : le chemin suivi.
+- [ ] Retirer la carte pendant l'enregistrement : « Trace arrêtée », le fichier reste lisible jusqu'au dernier point.
+- [ ] Réglages > Exporter sur SD : `/export/contacts.csv` s'ouvre dans un tableur (accents, virgules corrects) ;
+      `/export/messages/` : un fichier par conversation, du plus ancien au plus récent.
+- Non lancé sur l'appareil pendant les essais : ces fichiers écrivent les données de l'utilisateur en clair sur sa carte.
+
+## Test de portée et chercheur de signal (batch G)
+
+- [ ] Relais proches (**N**), **R** : la liste ; sur un relais **G**, Entrée : « Test de portée lancé » ; toutes les
+      10 s « Il m'entend » / « Je l'entends » en dB. S'éloigner : les SNR baissent puis « sans réponse ».
+      `/rangetest/AAAAMMJJ-HHMM_<relais>.csv` s'ouvre dans un tableur (heure, position, distance, réponse, SNR).
+- [ ] **G** sur la fiche d'une personne (qui t'autorise sa télémétrie) : « Je l'entends » en dB, « Il m'entend : non
+      mesuré », la distance d'après sa position partagée.
+- [ ] Carte après un test de portée : un point par sonde (couleur selon la liaison), une croix pour chaque perte ;
+      après une trace GPX : le parcours en ligne orange.
+- [ ] **F** sur le même relais : la jauge bouge à chaque paquet de lui, **P** provoque une réponse, le bip accélère en
+      approchant (**B** le coupe).
+
+## Rapport de plantage (VALIDATION-2)
+
+- [ ] Console `crash test now` : le Cardputer redémarre. Au démarrage suivant, le log montre
+      `the previous session ended with a panic` puis les dernières lignes entre
+      `---- [CPADV] previous session, before the reset ----` et `---- [CPADV] end of the previous session ----`.
+- [ ] À l'écran pendant 8 s : « Redémarré après un problème », « Rapport : dossier /crash de la SD » (avec une carte SD).
+- [ ] Sur la carte SD : `/crash/1.txt` (version, cause du redémarrage, log) ; le test suivant écrit `/crash/2.txt`.
+- [ ] Console `crash` : affiche le dernier rapport (`---- /crash.txt ----` … `---- end ----`).
+- [ ] Un redémarrage normal (`reboot`, bouton, flash) n'affiche **aucun** rapport.
+- Vérifié sur l'appareil le 2026-12-11 : replay au démarrage, `/crash/1.txt` sur la SD, commande `crash`.
+
+## Endurance avec touches au hasard (VALIDATION-14, `tools/soak.py`)
+
+- `python3 tools/soak.py --minutes 30` (port `/dev/ttyACM0` par défaut, `-p COM5` sous Windows) : met la protection
+  `soak on` (rien n'est émis, aucun réglage, contact, canal, minuteur ni réponse rapide ne change, pas de passage en
+  mode téléphone), tape des touches au hasard, relève le tas toutes les 30 s.
+- Résultat : `PASS` ou `FAIL` (redémarrage, tas qui baisse régulièrement, console muette 2 min), écrans visités, écrans
+  les plus lents, avertissements. Log complet dans `soak.log` ; `--seed N` rejoue les mêmes touches.
+- La protection disparaît au redémarrage ; `soak off` l'enlève sans redémarrer.
+- Fait le 2026-12-11 (graine 20261211, 30 min) : `PASS`, 9 958 touches, aucun redémarrage, tas stable (155 256 octets
+  au début et à la fin), 295 actions bloquées. Carte la plus lente : jusqu'à ~1,8 s par touche dézoomée hors des packs (MAP-21).
+
 ## Phase 1 — firmware companion (`cardputer_adv_companion_ble`)
 
 - [ ] Au démarrage, le log contient `BOARD  board begin` puis `M5Unified board id=... (ADV=...)` avec les deux nombres identiques.
@@ -507,7 +643,8 @@ Il faut un **second nœud MeshCore** (téléphone + appli avec un autre appareil
 
 - [ ] Réglages > Luminosité : faible / moyenne / forte change immédiatement l'écran.
 - [ ] Sans carte SD : « Sauvegarder sur SD » est grisé (« pas de SD »).
-- [ ] Avec carte SD : Sauvegarder → bandeau « Sauvegarde faite » ; le fichier `cardputer_backup.bin` est sur la SD.
+- [ ] Avec carte SD : Sauvegarder → phrase secrète (Entrée à vide : en clair) → bandeau « Sauvegarde faite » ; le
+      fichier `cardputer_backup.bin` est sur la SD.
 - [ ] Changer le nom, puis Restaurer (Entrée deux fois) → redémarrage, l'ancien nom et les contacts reviennent.
 - [ ] Après un flash complet + restauration : **la même identité** (les autres nœuds te reconnaissent).
 - [ ] Écran éteint : log `screen off, CPU 80 MHz`, puis une touche le rallume normalement.

@@ -44,6 +44,21 @@ bool GpsScreen::onKey(App& app, const KeyEvent& e) {
     app.push(&_compass);
     return true;
   }
+  if (e.is('t')) {   // MAP-1: record the track to the SD card, or stop
+    if (app.track().active()) {
+      char t[48];
+      snprintf(t, sizeof(t), tr("%u points, %.2f km", "%u points, %.2f km"), (unsigned)app.track().points(),
+               app.track().distanceM() / 1000);
+      app.stopTrack();
+      app.notify(tr("Track saved", "Trace enregistrée"), t, 3000);
+    } else {
+      char msg[48];
+      const bool ok = app.startTrack(msg, sizeof(msg));
+      app.notify(ok ? tr("Recording the track", "Enregistrement de la trace") : tr("Cannot record", "Enregistrement impossible"),
+                 msg, 3000);
+    }
+    return true;
+  }
   if (e.code == KeyCode::Up || e.code == KeyCode::Down) {
     const int maxTop = ROWS - LIST_VISIBLE_ROWS;
     _top += e.code == KeyCode::Down ? 1 : -1;
@@ -73,7 +88,7 @@ void GpsScreen::draw(App& app, lgfx::LovyanGFX& g) {
   char v[ROWS][40];
   const char* labels[ROWS] = {tr("Status", "État"), "Latitude", "Longitude", "Altitude", "HDOP", tr("Speed", "Vitesse"),
                               tr("GPS time", "Heure GPS"), tr("Last fix", "Dernier fix"), tr("Sunrise/set", "Lever/couch."),
-                              tr("Magnetic N.", "Nord magn.")};
+                              tr("Magnetic N.", "Nord magn."), tr("Track", "Trace")};
   uint16_t stateColor = DIM;
   if (!gps.present()) {
     snprintf(v[0], 40, "%s", tr("no data from the module", "aucun signal du module"));
@@ -141,9 +156,11 @@ void GpsScreen::draw(App& app, lgfx::LovyanGFX& g) {
     snprintf(v[8], 40, "%s", st.hasPosition ? tr("needs the time", "il faut l'heure") : tr("needs a position", "il faut une position"));
     strcpy(v[9], "-");
   }
+  if (app.track().active()) snprintf(v[10], 40, tr("REC %.2f km, %u pts", "ENR. %.2f km, %u pts"), app.track().distanceM() / 1000, (unsigned)app.track().points());
+  else snprintf(v[10], 40, "%s", tr("off (T: record)", "non (T : démarrer)"));
   for (int r = 0; r < LIST_VISIBLE_ROWS && _top + r < ROWS; r++) {
     const int i = _top + r;
-    drawListRow(g, CONTENT_Y + 1 + r * LINE_H, labels[i], v[i], false, i == 0 ? stateColor : FG, true);
+    drawListRow(g, CONTENT_Y + 1 + r * LINE_H, labels[i], v[i], false, i == 0 ? stateColor : i == 10 && app.track().active() ? COLOR_WARN : FG, true);
   }
   drawScrollbar(g, _top, LIST_VISIBLE_ROWS, ROWS);
 }

@@ -95,6 +95,10 @@ jobs:
         if: matrix.environment == 'cardputer_adv_standalone'
         run: make -C app/sim -j4 wire
 
+      - name: Sanitizers (unit, wire and every scenario under ASan + UBSan + LSan)
+        if: matrix.environment == 'cardputer_adv_standalone'
+        run: make -C app/sim -j4 asan
+
       - name: Merge flash image
         run: pio run -e ${{ matrix.environment }} -t mergebin
 

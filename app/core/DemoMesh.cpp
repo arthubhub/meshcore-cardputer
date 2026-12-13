@@ -50,6 +50,7 @@ void DemoMesh::begin() {
   _timers.begin(&_storage);
   _quick.begin(&_storage);
   _records.begin(&_storage);
+  _reach.begin(&_storage);
   joinChannel("Public");
   _store.flush();
 }
@@ -153,6 +154,7 @@ void DemoMesh::hear(const std::string& name, float snr) {
   c->snr = snr;
   c->heardAtMs = _sys.millis();
   c->v.lastHeard = nowUnix();
+  reachHeard(k);
   recordRx(wire::PL_ADVERT, k, std::max<int>(0, c->v.hops), snr);
   if (c->v.hasPos) offerDistance(c->v.name, c->v.latE6, c->v.lonE6, std::max<int>(0, c->v.hops));
   sortContacts();
@@ -383,6 +385,196 @@ void DemoMesh::addAirtime(uint32_t ms) {
   _airtime.update(_airTotalMs, _sys.millis());
 }
 
+void DemoMesh::setTelemetrySilent(const std::string& name, bool silent) {
+  for (auto it = _telemetrySilent.begin(); it != _telemetrySilent.end(); ++it) {
+    if (*it == name) { _telemetrySilent.erase(it); break; }
+  }
+  if (silent) _telemetrySilent.push_back(name);
+}
+
+bool DemoMesh::requestTelemetry(const ConvKey& key) {
+  Contact* c = findMut(key);
+  if (!c) return false;
+  const uint32_t now = _sys.millis();
+  sentPackets++;
+  _telemetry.start(key, rnd(), now, netDelayMs * 2);
+  bool silent = false;
+  for (auto& n : _telemetrySilent) silent |= n == c->v.name;
+  // The answer comes back after a round trip, longer with each hop
+  _telemetryAnswerAt = silent ? 0 : now + netDelayMs + (uint32_t)(c->v.hops > 0 ? c->v.hops : 0) * 400;
+  if (!_telemetryAnswerAt && !silent) _telemetryAnswerAt = 1;
+  logf("telemetry asked from %s%s", c->v.name, silent ? " (it will not answer)" : "");
+  return true;
+}
+
+// A made-up but stable key: the demo has no identity of its own
+static void fakeBytes(const char* seed, uint8_t* out, int n) {
+  uint32_t h = 2166136261u;
+  for (const char* p = seed; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+  for (int i = 0; i < n; i++) {
+    h = h * 1103515245u + 12345u;
+    out[i] = (uint8_t)(h >> 16);
+  }
+}
+
+bool DemoMesh::selfPublicKey(uint8_t* out32) {
+  if (!out32) return false;
+  fakeBytes(selfName(), out32, 32);
+  return true;
+}
+
+bool DemoMesh::channelSecret(const ConvKey& key, char* name, size_t n, uint8_t* secret16) {
+  for (auto& ch : _channels) {
+    if (ch.key != key) continue;
+    if (name && n) snprintf(name, n, "%s", ch.name.c_str());
+    // Public's secret is MeshCore's; the others are made up
+    static const uint8_t PUBLIC[16] = {0x8b, 0x33, 0x87, 0xe9, 0xc5, 0xcd, 0xea, 0x6a,
+                                       0xc9, 0xe5, 0xed, 0xba, 0xa1, 0x15, 0xcd, 0x72};
+    if (ch.name == "Public") memcpy(secret16, PUBLIC, 16);
+    else fakeBytes(ch.name.c_str(), secret16, 16);
+    return true;
+  }
+  return false;
+}
+
+// ---- a fake repeater for the administration screens: password "secret" = admin, "guest" = guest, else silence
+bool DemoMesh::adminLogin(const ConvKey& node, const char* password) {
+  Contact* c = findMut(node);
+  if (!c || (c->v.type != CONTACT_REPEATER && c->v.type != CONTACT_ROOM)) return false;
+  sentPackets++;
+  const uint32_t now = _sys.millis();
+  _admin.begin(c->v.pubKey, now, netDelayMs * 2);
+  _adminReply = AdminReply();
+  const std::string pw = password ? password : "";
+  if (pw == "secret" || pw == "guest") {
+    _adminReply.at = now + netDelayMs;
+    _adminReply.kind = 1;
+    _adminReply.data = {0, 0, (uint8_t)(pw == "secret"), (uint8_t)(pw == "secret" ? 3 : 2)};
+  }
+  logf("admin login to %s", c->v.name);
+  return true;
+}
+
+static void put16(std::vector<uint8_t>& v, uint32_t x) { v.push_back((uint8_t)x); v.push_back((uint8_t)(x >> 8)); }
+static void put32(std::vector<uint8_t>& v, uint32_t x) { put16(v, x & 0xFFFF); put16(v, x >> 16); }
+
+bool DemoMesh::adminAsk(uint8_t what) {
+  if (_admin.state() != repadmin::Session::State::Ready) return false;
+  const uint32_t now = _sys.millis(), tag = rnd();
+  sentPackets++;
+  _admin.asked((repadmin::Session::Ask)what, tag, now, netDelayMs * 2);
+  _adminReply = AdminReply();
+  _adminReply.at = now + netDelayMs;
+  _adminReply.kind = 2;
+  std::vector<uint8_t>& d = _adminReply.data;
+  put32(d, tag);
+  if ((repadmin::Session::Ask)what == repadmin::Session::Ask::Status) {   // simple_repeater's RepeaterStats
+    put16(d, 4087); put16(d, 1); put16(d, (uint16_t)-109); put16(d, (uint16_t)-96);
+    put32(d, 48211); put32(d, 9317); put32(d, 3 * 3600 + 420); put32(d, 6 * 86400 + 5 * 3600);
+    put32(d, 6120); put32(d, 3197); put32(d, 30144); put32(d, 18067);
+    put16(d, 0); put16(d, (uint16_t)(int16_t)(4 * 6.25)); put16(d, 211); put16(d, 1730);
+    put32(d, 9 * 3600); put32(d, 412);
+  } else {   // neighbours: the other repeaters of the contacts, strongest first
+    std::vector<Contact*> reps;
+    for (auto& c : _contacts) if (c.v.type == CONTACT_REPEATER && memcmp(c.v.pubKey, _admin.key(), 6)) reps.push_back(&c);
+    put16(d, (uint32_t)reps.size());
+    put16(d, (uint32_t)reps.size());
+    int i = 0;
+    for (Contact* c : reps) {
+      d.insert(d.end(), c->v.pubKey, c->v.pubKey + repadmin::NEIGHBOUR_PREFIX);
+      put32(d, 90u * (i + 1));
+      d.push_back((uint8_t)(int8_t)(4 * (8 - 5 * i)));
+      i++;
+    }
+  }
+  return true;
+}
+
+bool DemoMesh::adminCommand(const char* cli) {
+  if (_admin.state() != repadmin::Session::State::Ready || !cli) return false;
+  const uint32_t now = _sys.millis();
+  sentPackets++;
+  _admin.asked(repadmin::Session::Ask::Command, 0, now, netDelayMs * 2);
+  _adminReply = AdminReply();
+  if (!_admin.admin()) return true;   // guests' commands are ignored: no answer
+  const std::string c = cli;
+  if (c == "reboot") { demoReboots++; return true; }   // restarts at once, no answer
+  _adminReply.at = now + netDelayMs;
+  _adminReply.kind = 3;
+  if (c == "clock sync") _adminReply.text = "OK - clock set: 14:00 - 11/12/2026 UTC";
+  else if (c == "advert") { demoAdverts++; _adminReply.text = "OK - Advert sent"; }
+  else _adminReply.text = "Unknown command";
+  return true;
+}
+
+bool DemoMesh::probeRepeater(const ConvKey& node) {
+  float up = 0, down = 0;
+  bool found = false;
+  for (auto& n : _nearby) {
+    if (keyFromName(ConvKey::DIRECT, n.name) == node) { up = n.snrThere; down = n.snrHere; found = true; }
+  }
+  if (!found) return false;
+  sentPackets++;
+  const uint32_t now = _sys.millis();
+  _trace.start(node.id, rnd(), now, netDelayMs);
+  // A little noise on each probe, as on the air
+  const float wobble = (float)((int)(rnd() % 9) - 4) * 0.25f;
+  const uint8_t ids[1] = {node.id[0]};
+  const uint8_t snrs[1] = {(uint8_t)(int8_t)((up + wobble) * 4)};
+  traceroute::parse(snrs, 1, ids, 1, 0, down - wobble, _traceAnswer);
+  _traceAnswerAt = now + 600;
+  _traceDrop = probeLost;
+  logf("probe of %02x%02x", node.id[0], node.id[1]);
+  return true;
+}
+
+bool DemoMesh::startTrace(const ConvKey& key) {
+  Contact* c = findMut(key);
+  if (!c || c->v.hops < 1) return false;
+  PathView v = c->v.route.view();
+  uint8_t ids[64];
+  const uint8_t code = traceroute::sizeCode(v.hashBytes());
+  size_t n = traceroute::buildPath(v, code, ids, sizeof(ids));
+  if (!n) {   // a contact without a stored route: made-up repeater IDs, one per hop
+    for (int i = 0; i < c->v.hops && i < 8; i++) ids[i] = (uint8_t)(0x40 + 0x11 * i);
+    for (int i = c->v.hops - 2; i >= 0; i--) ids[c->v.hops + (c->v.hops - 2 - i)] = ids[i];
+    n = (size_t)(2 * c->v.hops - 1);
+  }
+  const int id = traceroute::idBytes(code), hops = (int)n / id;
+  // Each link a little different; the middle one is the weakest (setTraceSnr)
+  uint8_t snrs[traceroute::MAX_LINKS];
+  for (int i = 0; i < hops; i++) snrs[i] = (uint8_t)(int8_t)((i == hops / 2 ? _traceWorst : 6.0f - 1.5f * i) * 4);
+  traceroute::parse(snrs, hops, ids, (int)n, code, 7.25f, _traceAnswer);
+  sentPackets++;
+  const uint32_t now = _sys.millis();
+  _trace.start(c->v.pubKey, rnd(), now, netDelayMs * 2);
+  _traceAnswerAt = now + 400 * (uint32_t)(hops + 1);
+  _traceDrop = _traceWorst <= -90;   // trace-snr -99
+  logf("trace to %s through %d repeater(s)", c->v.name, c->v.hops);
+  return true;
+}
+
+// MESSAGING-17: the contact was heard, its waiting messages go again (or give up)
+void DemoMesh::reachHeard(const ConvKey& k) {
+  uint32_t seqs[ReachQueue::SIZE], gone[ReachQueue::SIZE];
+  int ns = 0, ng = 0;
+  _reach.heard(k, nowUnix(), _sys.millis(), seqs, &ns, gone, &ng, ReachQueue::SIZE);
+  for (int i = 0; i < ng; i++) {
+    StoredMsg m;
+    if (_store.read(k, gone[i], m) && m.state == MSG_WAITING) { m.state = MSG_FAILED; _store.update(k, gone[i], m); }
+  }
+  for (int i = 0; i < ns; i++) {
+    StoredMsg m;
+    if (!_store.read(k, seqs[i], m) || m.state != MSG_WAITING) { _reach.remove(k, seqs[i]); continue; }
+    Pending p{k, seqs[i], 0, 0};
+    m.attempt = 0;
+    transmit(p, m);
+    _store.update(k, seqs[i], m);
+    _pending.push_back(p);
+    logf("message %u sent again: its contact was heard", (unsigned)seqs[i]);
+  }
+}
+
 bool DemoMesh::startDiscovery() {
   uint32_t now = _sys.millis();
   if (!_discovery.canStart(now)) return false;
@@ -433,6 +625,37 @@ void DemoMesh::echoLast(int repeaters) {
 
 void DemoMesh::tick() {
   uint32_t now = _sys.millis();
+  if (_telemetryAnswerAt && (int32_t)(now - _telemetryAnswerAt) >= 0) {
+    _telemetryAnswerAt = 0;
+    if (Contact* c = findMut(_telemetry.key())) {
+      // A made-up but stable answer: battery from the name, a mild temperature, the position it advertised
+      uint32_t h = 2166136261u;
+      for (const char* p = c->v.name; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+      uint8_t lpp[40];
+      size_t n = telemetry::buildReply(telemetry::PERM_BASE | telemetry::PERM_LOCATION, (uint16_t)(3600 + h % 560),
+                                       18.0f + (float)(h % 90) / 10.0f, c->v.hasPos, c->v.latE6 / 1e6,
+                                       c->v.lonE6 / 1e6, 35.0f, lpp, sizeof(lpp));
+      _telemetry.onResponse(_telemetry.tag(), lpp, n, now, 3.0f + (float)(h % 20) / 4.0f);
+      logf("telemetry answer from %s: %u bytes", c->v.name, (unsigned)n);
+    }
+  }
+  if (_telemetry.tick(now)) logf("telemetry: no answer");
+  if (_traceAnswerAt && (int32_t)(now - _traceAnswerAt) >= 0) {
+    _traceAnswerAt = 0;
+    if (!_traceDrop) _trace.onTrace(_trace.tag(), _traceAnswer, now);   // lost on the way: no answer
+  }
+  if (_trace.tick(now)) logf("trace: no answer");
+  if (_adminReply.at && (int32_t)(now - _adminReply.at) >= 0) {
+    const AdminReply r = _adminReply;
+    _adminReply = AdminReply();
+    if (r.kind == 1) _admin.onLogin(_admin.key(), r.data.data(), r.data.size(), now);
+    else if (r.kind == 2) {
+      uint32_t tag;
+      memcpy(&tag, r.data.data(), 4);
+      _admin.onResponse(_admin.key(), tag, r.data.data() + 4, r.data.size() - 4, now);
+    } else if (r.kind == 3) _admin.onText(_admin.key(), r.text.c_str(), now);
+  }
+  _admin.tick(now);
   {
     EchoTracker::Tag tag;
     int n = 0;
@@ -481,6 +704,7 @@ void DemoMesh::tick() {
     if (p.ackAt && (int32_t)(now - p.ackAt) >= 0) {
       m.state = MSG_DELIVERED;
       _store.update(p.key, p.seq, m);
+      _reach.remove(p.key, p.seq);
       recordRx(wire::PL_ACK, p.key, 1, 5.0f);
       push(MeshEvent::DELIVERED, p.key, name, m.text);
       if (_bot) scheduleReply(p.key, m.text);
@@ -495,9 +719,11 @@ void DemoMesh::tick() {
         transmit(p, m);
         _store.update(p.key, p.seq, m);
       } else {
-        m.state = MSG_FAILED;
+        const bool wait = p.key.kind == ConvKey::DIRECT && _reach.add(p.key, p.seq, nowUnix());   // MESSAGING-17
+        m.state = wait ? MSG_WAITING : MSG_FAILED;
+        if (!wait) _reach.remove(p.key, p.seq);
         _store.update(p.key, p.seq, m);
-        push(MeshEvent::FAILED, p.key, name, m.text);
+        push(wait ? MeshEvent::WAITING : MeshEvent::FAILED, p.key, name, m.text);
         _pending.erase(_pending.begin() + i);
         continue;
       }
