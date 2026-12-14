@@ -196,14 +196,13 @@ jobs:
           merge-multiple: true
           path: out
 
-      - name: Keep the full-flash images only
+      - name: Keep the published images only (dual + standalone with map)
         run: |
           mkdir -p release
           VERSION="${TAG#cardputer-}"
           VERSION="${VERSION//\//-}"      # a '/' in the tag cannot go in a file name
-          for f in out/*-merged.bin; do
-            n=$(basename "$f" -merged.bin)
-            cp "$f" "release/${n}-${VERSION}.bin"
+          for n in cardputer_adv_dual cardputer_adv_standalone_map; do
+            cp "out/${n}-merged.bin" "release/${n}-${VERSION}.bin"
           done
           ls -la release
 
@@ -219,10 +218,7 @@ jobs:
             echo "| File | What you get |"
             echo "| --- | --- |"
             echo "| \`cardputer_adv_dual\` | **recommended**: keyboard messenger with offline maps, plus phone mode (Settings › Phone mode; back with esc ×3) |"
-            echo "| \`cardputer_adv_standalone\` | keyboard messenger only |"
-            echo "| \`cardputer_adv_standalone_map\` | keyboard messenger with offline maps |"
-            echo "| \`cardputer_adv_companion_ble\` | phone mode only (official MeshCore companion) |"
-            echo "| \`cardputer_adv_demo\` | the whole interface without the LoRa Cap (simulated contacts and GPS) |"
+            echo "| \`cardputer_adv_standalone_map\` | keyboard messenger with offline maps, without phone mode; use this one with M5Launcher |"
             echo
             echo "Step-by-step guide: app/FLASH.md"
             echo
