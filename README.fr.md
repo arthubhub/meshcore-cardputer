@@ -312,7 +312,7 @@ n'est pas le cas des serveurs publics d'OpenStreetMap. Voir [`tools/tiles/README
 
 **Packs de cartes prêts à l'emploi** (OpenStreetMap, gratuits) : vues d'ensemble de l'Amérique du Nord, de l'Europe, de
 l'Asie et de l'Océanie, les plus grands États américains, les capitales et grandes villes d'Europe, et de grandes villes
-d'Asie et d'Océanie, un zip chacun : **[à télécharger ici](https://drive.google.com/)**. Dézipper un ou plusieurs packs
+d'Asie et d'Océanie, un zip chacun : **[à télécharger ici](https://drive.google.com/drive/folders/1GKxlvxH_McDJbCTxY_Tar1Lk9xDzPHjg)**. Dézipper un ou plusieurs packs
 à la racine de la carte microSD : ils vont tous dans le même dossier `tiles` et le Cardputer les utilise ensemble (une
 vue d'ensemble, plus les villes où l'on va). Données cartographiques © les contributeurs d'OpenStreetMap.
 
