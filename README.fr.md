@@ -176,6 +176,8 @@ contacts simulés qui vous répondent et une promenade GPS simulée.
 
 ## Installation
 
+Le [site du projet](https://pierrbt.github.io/meshcore-cardputer-website/) propose un guide de démarrage et permet de flasher le firmware depuis votre navigateur ([code source](https://github.com/pierrbt/meshcore-cardputer-website)).
+
 Des images prêtes à flasher sont jointes à chaque [version publiée](../../releases). Chaque fichier est
 une image complète, à écrire à l'adresse `0x0` :
 

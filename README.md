@@ -162,6 +162,8 @@ contacts that chat back and a simulated GPS walk.
 
 ## Installing
 
+The [project website](https://pierrbt.github.io/meshcore-cardputer-website/) has a quick-start guide and lets you flash the firmware from your browser ([source code](https://github.com/pierrbt/meshcore-cardputer-website)).
+
 Ready-to-flash images are attached to each [release](../../releases). Each file is a full image to be
 written at address `0x0`:
 
