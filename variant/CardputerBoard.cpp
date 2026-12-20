@@ -20,15 +20,13 @@ static_assert(std::is_base_of<cpadv::DataFs, fs::SPIFFSFS>::value,
 #endif
 
 #if defined(DISPLAY_CLASS) && __has_include(<UITask.h>)
-  // Phone mode (the companion envs put meshcore/examples/companion_radio/ui-new on the include path).
-  // The stock companion UI has no keyboard: the G0 button is its only input, and it both wakes the
-  // screen and changes page (meshcore/examples/companion_radio/ui-new/UITask.cpp:926). The Cardputer
+  // Phone mode: the stock companion UI uses the G0 button to wake the screen and change page. The Cardputer
   // has 56 keys that do nothing there, so every key wakes the screen and arrows / Enter drive the
   // same pages the button does.
   // UITask keeps the pieces of that path private: checkDisplayOn() (wake + restart the deadline),
   // curr (the screen that receives the key) and the two timers it resets, _auto_off and
   // _next_refresh. Turning the panel on from outside without touching _auto_off is undone by the
-  // UI's next loop (UITask.cpp:1052). Rather than patch meshcore/, take those member addresses at
+  // UI's next loop. Rather than patch meshcore/, take those member addresses at
   // compile time: if upstream renames one, this stops compiling instead of silently doing nothing.
   #include <UITask.h>
   #include "../app/core/Keys.h"
