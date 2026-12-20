@@ -43,7 +43,10 @@ def submodule_version():
     head = os.path.join(ROOT, "meshcore")
     try:
         import subprocess
-        return subprocess.check_output(["git", "-C", head, "describe", "--tags", "--always"], text=True).strip()
+        return subprocess.check_output(
+            ["git", "-C", head, "describe", "--tags", "--match", "companion-v*", "--always"],
+            text=True,
+        ).strip()
     except Exception:
         return "?"
 

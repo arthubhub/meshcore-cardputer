@@ -51,7 +51,8 @@ def describe(root=ROOT, env=None, git=_git):
 
 
 def meshcore_version(root=ROOT, git=_git):
-    return git(["describe", "--tags", "--always"], os.path.join(root, "meshcore")) or "unknown"
+    args = ["describe", "--tags", "--match", "companion-v*", "--always"]
+    return git(args, os.path.join(root, "meshcore")) or "unknown"
 
 
 def self_test():

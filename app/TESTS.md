@@ -17,6 +17,15 @@ que le firmware a détecté.
       (https://thelastoutpostworkshop.github.io/ESPConnect/) ou :
       `esptool.py --chip esp32s3 write_flash 0x0 <fichier>-merged.bin`
 
+## Vérification après la mise à jour MeshCore v1.19.0
+
+- [ ] Flasher `firmware-dual.bin` à `0x0`. Vérifier la ligne `dual-boot image: app0 standalone ...,
+      app1 companion ...` et relever les versions affichées.
+- [ ] En mode clavier, échanger des messages dans les deux sens avec un autre nœud. Passer en mode
+      téléphone, connecter l’appli MeshCore en Bluetooth et refaire l’échange.
+- [ ] Revenir au mode clavier avec trois pressions sur Échap. Envoyer le log série complet avec les
+      lignes `[CPADV]` et `BEAT`, et indiquer dans quel mode un éventuel échec s’est produit.
+
 ## Diagnostic série (tous les firmwares) — à faire en premier
 
 - [ ] Ouvrir le moniteur série **après** avoir allumé : le log de démarrage apparaît quand même
