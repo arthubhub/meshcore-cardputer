@@ -5,7 +5,7 @@
 
 [![CI](https://github.com/arthubhub/meshcore-cardputer/actions/workflows/cardputer.yml/badge.svg)](https://github.com/arthubhub/meshcore-cardputer/actions/workflows/cardputer.yml)
 [![Release](https://img.shields.io/github/v/release/arthubhub/meshcore-cardputer?include_prereleases&label=release)](https://github.com/arthubhub/meshcore-cardputer/releases)
-[![MeshCore](https://img.shields.io/badge/MeshCore-companion--v1.18.0-00bef0.svg)](https://github.com/meshcore-dev/MeshCore)
+[![MeshCore](https://img.shields.io/badge/MeshCore-companion--v1.19.0-00bef0.svg)](https://github.com/meshcore-dev/MeshCore)
 [![M5Stack Cardputer ADV](https://img.shields.io/badge/M5Stack-Cardputer%20ADV%20%2B%20Cap%20LoRa--1262-ff6a00.svg)](https://docs.m5stack.com/)
 
 <p align="center"><img src="docs/images/cardputer_adv_photo.jpg" alt="Un Cardputer ADV avec le Cap LoRa-1262, qui affiche la carte hors ligne de Nantes" width="640"></p>
