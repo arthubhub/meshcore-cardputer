@@ -14,6 +14,17 @@ TEST(search_ignores_case_and_accents) {
   CHECK(contains("anything", ""));
   CHECK(!contains("Bob", "alice"));
   CHECK(!contains("", "a"));
+  // Cyrillic folds to lower case per code point, so a lowercase query finds a capitalised name.
+  fold("АЛЕКСЕЙ Ёж", f, sizeof(f));
+  CHECK(!strcmp(f, "алексей ёж"));
+  CHECK(contains("Алексей", "ал"));
+  CHECK(contains("Алексей", "ЛЕКС"));
+  CHECK(contains("Ёлка", "ёЛк"));
+  CHECK(!contains("Алексей", "олек"));
+  // Mention highlighting uses the same folding now.
+  CHECK(MentionText::sameName("Алексей", "алексей"));
+  CHECK(MentionText::mentions("@[алексей] привет", "Алексей"));
+  CHECK(!MentionText::mentions("@[борис] привет", "Алексей"));
   // × and ÷ are not letters: kept
   fold("2×3÷1", f, sizeof(f));
   CHECK(!strcmp(f, "2×3÷1"));

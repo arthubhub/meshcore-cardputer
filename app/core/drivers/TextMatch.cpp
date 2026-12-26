@@ -31,6 +31,18 @@ static int decode(const unsigned char* p, unsigned* cp) {
   return 1;
 }
 
+// Simple lower-case mapping of the basic Cyrillic block U+0400..U+04FF.
+static unsigned cyrillicLower(unsigned cp) {
+  if (cp <= 0x040F) return cp + 0x50;
+  if (cp <= 0x042F) return cp + 0x20;
+  if (cp >= 0x0460 && cp <= 0x0481) return (cp & 1) ? cp : cp + 1;
+  if (cp >= 0x048A && cp <= 0x04BF) return (cp & 1) ? cp : cp + 1;
+  if (cp == 0x04C0) return 0x04CF;
+  if (cp >= 0x04C1 && cp <= 0x04CE) return (cp & 1) ? cp + 1 : cp;
+  if (cp >= 0x04D0 && cp <= 0x04FF) return (cp & 1) ? cp : cp + 1;
+  return cp;
+}
+
 size_t fold(const char* in, char* out, size_t cap) {
   if (!out || !cap) return 0;
   size_t k = 0;
@@ -38,12 +50,18 @@ size_t fold(const char* in, char* out, size_t cap) {
   while (*p) {
     unsigned cp;
     const int n = decode(p, &cp);
+    const unsigned original = cp;
     char base = 0;
     if (cp < 0x80) base = (cp >= 'A' && cp <= 'Z') ? (char)(cp + 32) : (char)cp;
     else if (cp >= 0xC0 && cp <= 0x17F && cp - 0xC0 < sizeof(LATIN) - 1) base = LATIN[cp - 0xC0];
+    else if (cp >= 0x0400 && cp <= 0x04FF) cp = cyrillicLower(cp);
     if (base) {
       if (k + 1 >= cap) break;
       out[k++] = base;
+    } else if (cp != original) {   // folded Cyrillic is UTF-8 too (2 bytes)
+      if (k + 2 >= cap) break;
+      out[k++] = (char)(0xC0 | (cp >> 6));
+      out[k++] = (char)(0x80 | (cp & 0x3F));
     } else {
       if (k + (size_t)n >= cap) break;
       memcpy(out + k, p, n);

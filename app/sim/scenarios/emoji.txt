@@ -1,0 +1,54 @@
+# Monochrome emoji in contact names, titles, message text and wrapping.
+time 1793541600
+rx 😊Alice Привет 😀 😂 😍 ❤️ 👍 🔥 ✨ 🚀 🥳
+expect-unread 1
+wait 3000
+key m
+expect-screen Messages
+shot 50_emoji_conversations
+key enter
+expect-screen 😊Alice
+expect-last 😊Alice received Привет 😀 😂 😍 ❤️ 👍 🔥 ✨ 🚀 🥳
+shot 51_emoji_chat
+
+# Regression: emoji seen in a real bot message, plus an unknown emoji fallback.
+rx 🚀Bob 🤴 Sunbuk, 📍 Северное Бутово, 🧭 db6b→88be→b300→e89c (4), 🕒 14:27. Проверка 🫠 и сердечко ❤️
+wait 3000
+key esc
+expect-screen Messages
+shot 52_emoji_unread_name
+key enter
+expect-screen 🚀Bob
+expect-last 🚀Bob received 🤴 Sunbuk, 📍 Северное Бутово, 🧭 db6b→88be→b300→e89c (4), 🕒 14:27. Проверка 🫠 и сердечко ❤️
+shot 53_emoji_fallback
+
+# Contact list and detail screens use the same renderer and text metrics.
+key esc
+key esc
+expect-screen Home
+key c
+expect-screen Contacts (2)
+shot 54_emoji_contacts
+key enter
+expect-screen Contact
+shot 55_emoji_contact_detail
+
+reboot
+expect-screen Home
+key c
+expect-screen Contacts (2)
+shot 56_emoji_after_reboot
+
+# Regression from hardware: an emoji in the sender's name must stay on the name line.
+rxch Public "nupam ☠️" Чокак, славяне
+wait 3000
+key esc
+key esc
+expect-screen Home
+key m
+expect-screen Messages
+key enter
+expect-screen Public
+expect-last-sender Public "nupam ☠️"
+expect-last Public received Чокак, славяне
+shot 57_emoji_channel_sender

@@ -6,6 +6,7 @@
 #include "../core/drivers/PositionBlur.h"
 #include "../core/drivers/RadioConfig.h"
 #include "../core/drivers/Mentions.h"
+#include "../core/drivers/ChannelMessage.h"
 #include "../core/drivers/SoakGuard.h"
 #include <CpadvLog.h>
 #if !CPADV_DEMO
@@ -959,14 +960,8 @@ void CardputerMesh::onChannelMessageRecv(const mesh::GroupChannel& channel, mesh
   m.rssi = (int16_t)radio_driver.getLastRSSI();
   MessageRoute::receivedOnChannel(m, *pkt);
   // "sender: message"
-  const char* sep = strstr(text, ": ");
-  if (sep && sep - text < (int)sizeof(m.sender)) {
-    memcpy(m.sender, text, sep - text);
-    m.sender[sep - text] = 0;
-    utf8Copy(m.text, sizeof(m.text), sep + 2);
-  } else {
-    utf8Copy(m.text, sizeof(m.text), text);
-  }
+  // Long names are cut on a UTF-8 boundary and kept; the body is always the text after the separator.
+  channelmsg::split(text, m.sender, sizeof(m.sender), m.text, sizeof(m.text));
   if (strcmp(m.sender, selfName()) == 0) return;   // our own message echoed back
   uint8_t prefix[4];
   memcpy(prefix, k.id, 4);

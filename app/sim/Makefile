@@ -8,7 +8,7 @@
 #   make dbtest   the SQLite trial of docs/storage on the PC, with the device library's SQLite (dbtest/)
 #   make asan     unit tests + every scenario under AddressSanitizer / UBSan / LeakSanitizer (build-asan/)
 #   make clean      remove the build outputs (keeps LovyanGFX); make distclean removes everything
-LGFX_VERSION ?= 1.2.7
+LGFX_VERSION ?= 1.3.1
 BUILD        ?= build
 LGFX_DIR     ?= $(BUILD)/LovyanGFX
 CXX          ?= g++
@@ -34,7 +34,7 @@ HDRS      := $(wildcard *.h fakes/*.h tests/*.h ../core/*.h ../core/screens/*.h 
 # Unit tests: drivers + pure decoders only (no screens, no LovyanGFX)
 TEST_SRC  := $(wildcard tests/*.cpp)
 TEST_OBJ  := $(patsubst %.cpp,$(BUILD)/sim/%.o,$(TEST_SRC)) \
-             $(patsubst ../core/%.cpp,$(BUILD)/test_core/%.o,$(filter-out $(CRYPTO_CORE),$(wildcard ../core/drivers/*.cpp)) ../core/KeyMatrix.cpp ../core/Nmea.cpp ../core/MessageStore.cpp ../core/I18n.cpp) \
+             $(patsubst ../core/%.cpp,$(BUILD)/test_core/%.o,$(filter-out $(CRYPTO_CORE),$(wildcard ../core/drivers/*.cpp)) ../core/KeyLayouts.cpp ../core/KeyMatrix.cpp ../core/Nmea.cpp ../core/MessageStore.cpp ../core/I18n.cpp) \
              $(BUILD)/sim/SimLog.o $(patsubst %.cpp,$(BUILD)/sim/%.o,$(wildcard fakes/*.cpp))
 
 LGFX_STAMP := $(LGFX_DIR)/.stamp
@@ -54,7 +54,7 @@ $(LGFX_STAMP):
 $(LGFX_LIB): $(LGFX_STAMP)
 	@mkdir -p $(BUILD)/lgfx
 	@set -e; for f in $$(find $(LGFX_DIR)/src/lgfx -name '*.cpp' -not -path '*/platforms/*') \
-	                $(LGFX_DIR)/src/lgfx/v1/platforms/framebuffer/common.cpp; do \
+	                ; do \
 	  o=$(BUILD)/lgfx/$$(echo $$f | sed 's|/|_|g').o; \
 	  $(CXX) $(CXXFLAGS) -w -c $$f -o $$o; done
 	@set -e; for f in $$(find $(LGFX_DIR)/src/lgfx -name '*.c'); do \

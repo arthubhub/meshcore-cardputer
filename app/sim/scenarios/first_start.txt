@@ -102,7 +102,7 @@ expect-screen Home
 # --- Again from the settings, without GPS: the list
 gps none
 key s
-key ;*4
+key ;*5
 shot f13_settings_rows
 key enter
 expect-screen Welcome / Bienvenue

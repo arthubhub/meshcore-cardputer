@@ -55,6 +55,18 @@ récemment apparaît et se réduit à chaque lettre ; **Entrée** tague le nom e
 ressort en orange et vous prévient comme un message privé, même sur un canal animé. Les tags ont la même forme
 `@[nom]` que dans l'application MeshCore pour téléphone.
 
+**Dispositions du clavier et cyrillique.** *Réglages → Claviers* (la dernière ligne) liste les dispositions :
+l'anglais reste toujours actif et le russe s'ajoute pour obtenir la disposition ЙЦУКЕН. Tant que seul l'anglais
+est activé, aucun code de disposition ni rappel de Ctrl+Espace n'encombre l'écran ; avec une deuxième disposition,
+le code actif (*EN*, *RU*) apparaît dans la barre du haut et **Ctrl+Espace** fait défiler les dispositions
+activées sur tous les écrans de saisie (conversation, recherche de contacts, nom de l'appareil, phrases secrètes,
+connexion aux relais). Le choix survit à un redémarrage. Les lettres partent en UTF-8, avec Maj et Ё/ё ; un message
+de 160 octets contient environ 80 lettres russes et la ligne de saisie indique les octets restants. La recherche
+de contacts et les mentions @ ignorent aussi la casse cyrillique (*ал* trouve *Алексей*). Les émojis courants
+deviennent de petites icônes monochromes dans les messages et les noms ; les caractères moins courants ou non pris
+en charge ont un remplacement visible. Les polices bitmap sont générées par
+[`tools/fonts/build_fonts.py`](tools/fonts/build_fonts.py).
+
 **Réglages radio hors d'Europe.** *Réglages → Réglage radio*, puis **Entrée**, liste les réglages de l'application
 MeshCore pour les États-Unis, le Canada, l'Australie, la Nouvelle-Zélande, le Brésil, la Thaïlande, le Vietnam et
 plusieurs pays européens. Votre Cardputer ne parle qu'aux nœuds qui ont le même réglage : demandez à votre réseau

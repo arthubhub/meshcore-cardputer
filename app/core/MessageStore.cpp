@@ -27,8 +27,13 @@ uint32_t slotOffset(uint32_t seq) {
 }  // namespace
 
 void utf8Copy(char* dst, size_t cap, const char* src) {
+  utf8CopyN(dst, cap, src, SIZE_MAX);
+}
+
+void utf8CopyN(char* dst, size_t cap, const char* src, size_t len) {
   if (!cap) return;
-  size_t n = strlen(src);
+  size_t n = 0;
+  while (n < len && src[n]) n++;
   if (n >= cap) {
     n = cap - 1;
     while (n > 0 && (src[n] & 0xC0) == 0x80) n--;   // don't cut a multi-byte sequence

@@ -260,6 +260,12 @@ struct UiSettings {
   uint16_t saverPrevTimeout = 60;
   // Motion (HARDWARE-1): 0 off, 1 pick up or shake to wake the screen, 2 that and face down = silent
   uint8_t motion = 2;
+  // reserved1 fills the tail padding of the older 116-byte layout (files may hold anything there).
+  uint8_t reserved1 = 0;
+  // Keyboard layouts (core/KeyLayouts.h): active index, and enabled layouts as a bit mask. Bit 0 (Latin)
+  // is always set; other layouts are opt-in in Settings. The first run starts with Latin only.
+  uint8_t keyLayout = 0;
+  uint8_t keyLayoutMask = 1;
 };
 
 class SettingsService {

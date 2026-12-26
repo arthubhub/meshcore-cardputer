@@ -1,4 +1,6 @@
 #include "App.h"
+#include "Emoji.h"
+#include "KeyLayouts.h"
 #include "drivers/Safety.h"
 #include "drivers/MotionDetector.h"
 #include "drivers/Exporter.h"
@@ -57,6 +59,7 @@ void App::loadThemes() {
 }
 
 void App::begin(Screen* root) {
+  installEmojiRenderer(_g);
   i18n::set(_svc.settings->get().language);
   loadThemes();
   applyTheme();
@@ -428,6 +431,34 @@ void App::handleKey(const KeyEvent& raw) {
     _tutorial.after(raw, e);
     return;
   }
+  // Layout switching is a text-entry action shared by every wantsText() screen. Ctrl+Space only cycles
+  // the layouts enabled in Settings; with one enabled it is consumed without inserting a space.
+  if (s->wantsText() && raw.code == KeyCode::Char && raw.ch == ' ' && (raw.mods & MOD_CTRL)) {
+    UiSettings st = _svc.settings->get();
+    const uint8_t mask = keyLayoutEnabledMask(st.keyLayoutMask);
+    const size_t current = keyLayoutCurrent(st.keyLayout, mask);
+    const size_t next = keyLayoutNext(current, mask);
+    if (next != current) {
+      st.keyLayout = (uint8_t)next;
+      st.keyLayoutMask = mask;
+      _svc.settings->save(st);
+    }
+    _tutorial.after(raw, e);
+    _dirty = true;
+    return;
+  }
+  // Translate once here, after App has decided text-vs-navigation and before any wantsText() screen sees
+  // the key. Alt/Fn/Ctrl chords stay physical (accent composition, arrows, shortcuts); plain and Shift
+  // keys come from the active layout as UTF-8. An unmapped key (digits, punctuation without a letter in
+  // the layout) keeps its ASCII KeyEvent::ch.
+  if (s->wantsText() && raw.code == KeyCode::Char && !(raw.mods & (MOD_CTRL | MOD_ALT | MOD_FN))) {
+    const UiSettings& st = _svc.settings->get();
+    const size_t active = keyLayoutCurrent(st.keyLayout, st.keyLayoutMask);
+    if (const char* text = keyLayoutForKey(active, raw.ch)) {
+      e.text = text;
+      e.ch = 0;
+    }
+  }
   bool used = s->onKey(*this, e);
   if (!used && e.code == KeyCode::Esc) pop();
   _tutorial.after(raw, e);
@@ -652,9 +683,18 @@ void App::drawStatusBar() {
   _g.drawString(buf, 2, 1);
 
   // Then the current screen title
+  int titleX = 36;
+  const UiSettings& stg = _svc.settings->get();
+  const uint8_t layoutMask = keyLayoutEnabledMask(stg.keyLayoutMask);
+  if (keyLayoutEnabledCount(layoutMask) > 1) {
+    const size_t active = keyLayoutCurrent(stg.keyLayout, layoutMask);
+    _g.setTextColor(DIM);
+    _g.drawString(KEY_LAYOUTS[active].code, titleX, 1);
+    titleX += _g.textWidth(KEY_LAYOUTS[active].code) + 4;
+  }
   if (Screen* s = top()) {
     _g.setTextColor(ACCENT);
-    _g.drawString(s->title(), 36, 1);
+    _g.drawString(s->title(), titleX, 1);
   }
 
   // Right side, drawn right-to-left: battery, BLE, GPS, unread

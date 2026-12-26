@@ -12,6 +12,7 @@
 //   type <text>                    type each character of <text> (everything after "type ", spaces included)
 //   rx <from> <text...>            receive a direct message (creates the contact if unknown)
 //   rxch <channel> <from> <text>   receive a message on a joined channel (e.g. Public)
+//                                  (quote <from> when the name contains spaces)
 //   hear <name> <snr>              a neighbour advert is heard (new contact => notification)
 //   nearby <name> <snrThere> <snrHere>  a repeater in direct range answers the next searches (name: no spaces)
 //   nearby none                    no repeater in range
@@ -68,8 +69,9 @@
 //   expect-tour <step>             the step of the tour (1-based), 0: not running (UX-18)
 //   shot <name>                    write <output_dir>/<name>.png
 //   expect-screen <title>          fail (exit 1) if the current screen title differs
+//   expect-help <text...>          fail if the current screen's bottom help line differs
 //   expect-unread <n>              fail if the unread counter differs
-//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur|autoshare|setup|telemetry (tz in minutes, bools 0/1)
+//   expect-setting <field> <value> name|preset|tx|tz|timeout|brightness|sound|share|lang|wake|pathid|theme|dst|blur|autoshare|setup|telemetry|layout|layouts (tz in minutes, bools 0/1)
 //   expect-convs <n>               number of conversations
 //   expect-msgs <conv> <n>         number of stored messages in a conversation (by name)
 //   expect-last <conv> <state> [text...]  state of the newest message: received|pending|sent|delivered|failed|channel|waiting
@@ -106,6 +108,7 @@
 //   expect-hw <what> <value>       keyboard 0/1 | kb-reinits n | gps-baud n | gps-present 0/1 | cap-p0 0/1
 //                                  | clock-sets n
 #include "../core/App.h"
+#include "../core/KeyLayouts.h"
 #include "../core/drivers/RadioConfig.h"
 #include "../core/screens/HomeScreen.h"
 #include "../core/screens/SetupScreen.h"
@@ -137,6 +140,7 @@
 #include <string>
 #include <glob.h>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <sstream>
 
@@ -333,7 +337,7 @@ int main(int argc, char** argv) {
     } else if (cmd == "rx") {
       std::string from; ls >> from; mesh.receive(from, rest(ls)); runFor(LOOP_MS);
     } else if (cmd == "rxch") {
-      std::string ch, from; ls >> ch >> from; mesh.receiveChannel(ch, from, rest(ls)); runFor(LOOP_MS);
+      std::string ch, from; ls >> ch >> std::quoted(from); mesh.receiveChannel(ch, from, rest(ls)); runFor(LOOP_MS);
     } else if (cmd == "rxroute") {
       std::string ch, from, kind, hashes; int idBytes = 1;
       ls >> ch >> from >> kind >> idBytes >> hashes;
@@ -554,6 +558,10 @@ int main(int argc, char** argv) {
       std::string want = rest(ls);
       const char* got = app.top() ? app.top()->title() : "";
       if (want != got) { fprintf(stderr, "line %d: FAIL expected screen '%s', got '%s'\n", lineNo, want.c_str(), got); g_failures++; }
+    } else if (cmd == "expect-help") {
+      std::string want = rest(ls);
+      const char* got = app.top() ? app.top()->help() : "";
+      if (want != got) { fprintf(stderr, "line %d: FAIL expected help '%s', got '%s'\n", lineNo, want.c_str(), got); g_failures++; }
     } else if (cmd == "expect-unread") {
       int want = 0; ls >> want;
       int got = mesh.unreadCount();
@@ -665,6 +673,8 @@ int main(int argc, char** argv) {
       else if (field == "telemetry") got = std::to_string((int)s.telemetryMode);
       else if (field == "saver") got = std::to_string((int)s.saver);
       else if (field == "motion") got = std::to_string((int)s.motion);
+      else if (field == "layout") got = KEY_LAYOUTS[keyLayoutCurrent(s.keyLayout, s.keyLayoutMask)].code;
+      else if (field == "layouts") got = std::to_string(keyLayoutEnabledMask(s.keyLayoutMask));
       else got = "<unknown field>";
       if (want != got) { fprintf(stderr, "line %d: FAIL setting %s expected '%s', got '%s'\n", lineNo, field.c_str(), want.c_str(), got.c_str()); g_failures++; }
     } else if (cmd == "expect-convs") {
@@ -814,6 +824,16 @@ int main(int argc, char** argv) {
       ConvKey k = mesh.keyByName(conv);
       int got = k.valid() ? (int)mesh.messages().total(k) : -1;
       if (want != got) { fprintf(stderr, "line %d: FAIL expected %d messages in %s, got %d\n", lineNo, want, conv.c_str(), got); g_failures++; }
+    } else if (cmd == "expect-last-sender") {
+      std::string conv, want; ls >> conv >> std::quoted(want);
+      ConvKey k = mesh.keyByName(conv);
+      StoredMsg m;
+      if (!k.valid() || mesh.messages().loadRecent(k, &m, 1, 0) != 1) {
+        fprintf(stderr, "line %d: FAIL no message in %s\n", lineNo, conv.c_str()); g_failures++;
+      } else if (want != m.sender) {
+        fprintf(stderr, "line %d: FAIL last sender of %s: expected '%s', got '%s'\n", lineNo, conv.c_str(), want.c_str(), m.sender);
+        g_failures++;
+      }
     } else if (cmd == "expect-last") {
       std::string conv, state; ls >> conv >> state; std::string text = rest(ls);
       static const char* const names[] = {"received", "pending", "sent", "sent", "delivered", "failed", "channel", "waiting"};

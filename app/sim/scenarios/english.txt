@@ -52,9 +52,8 @@ key s
 expect-screen Settings
 shot e08_settings
 key up
-key up
 shot e09_settings_bottom
-key up*25
+key up*27
 key /
 expect-setting lang fr
 expect-screen Réglages

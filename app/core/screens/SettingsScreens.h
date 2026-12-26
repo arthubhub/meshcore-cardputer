@@ -45,6 +45,22 @@ private:
 
 class PacketsScreen;
 
+// Keyboard layouts available to text-entry screens (core/KeyLayouts): Latin is always on, the other
+// layouts are opt-in. The current layout still cycles with Ctrl+Space on any wantsText() screen.
+class LayoutsScreen : public Screen {
+public:
+  const char* title() const override { return tr("Keyboard layouts", "Claviers"); }
+  const char* help() const override;
+  void onEnter(App& app) override;
+  bool onKey(App& app, const KeyEvent& e) override;
+  void draw(App& app, lgfx::LovyanGFX& g) override;
+
+private:
+  void toggle(App& app, size_t index);
+  ListState _list;
+  uint8_t _mask = 1;
+};
+
 class SettingsScreen : public Screen {
 public:
   SettingsScreen(TextInputScreen& input, SystemScreen& system, PacketsScreen& packets)
@@ -57,7 +73,7 @@ public:
 
   enum Item { LANGUAGE, NAME, RADIO, RADIO_INFO, TX_POWER, REGION, PATH_ID, TIMEZONE, SUMMER_TIME, SCREEN_TIMEOUT, BRIGHTNESS, SAVER, THEME, SOUND,
               SILENT, SHARE_LOCATION, LOCATION_BLUR, AUTO_SHARE, TELEMETRY, BACKUP, RESTORE, PACKETS, PHONE_MODE, SYSTEM, SETUP_AGAIN, TOUR, MOTION, EXPORT,
-              COUNT };
+              LAYOUTS, COUNT };
 
 private:
   void change(App& app, int item, int delta);
@@ -70,6 +86,7 @@ private:
   TextInputScreen& _input;
   SystemScreen& _system;
   PacketsScreen& _packets;
+  LayoutsScreen _layouts;
   RadioCustomScreen _radioCustom;      // the radio screens belong to the settings
   RadioPresetScreen _radioPresets;
   ListState _list;

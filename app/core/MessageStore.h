@@ -127,3 +127,5 @@ private:
 
 // Copies a UTF-8 string, truncating on a code point boundary.
 void utf8Copy(char* dst, size_t cap, const char* src);
+// Same, but from the first `len` bytes of src (also stops at NUL); useful for a non-NUL-terminated field.
+void utf8CopyN(char* dst, size_t cap, const char* src, size_t len);

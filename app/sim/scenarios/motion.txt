@@ -29,7 +29,7 @@ motion faceup
 key `
 # Settings > Motion: off -> no wake
 key s
-key ;*2
+key ;*3
 expect-screen Settings
 shot e3_motion_setting
 key ,*2

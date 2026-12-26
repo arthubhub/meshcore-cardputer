@@ -727,7 +727,10 @@ static_assert(offsetof(UiSettings, setupDone) == 107, "UX-1 field appended");
 static_assert(offsetof(UiSettings, telemetryMode) == 108, "B1 telemetry field appended (an older 108-byte file: nobody)");
 static_assert(offsetof(UiSettings, saver) == 109, "POWER-3 fields appended");
 static_assert(offsetof(UiSettings, motion) == 114, "HARDWARE-1 field appended");
-static_assert(sizeof(UiSettings) == 116, "the settings file grew: check DeviceSettings");
+static_assert(offsetof(UiSettings, reserved1) == 115, "reserved1 fills the old tail padding");
+static_assert(offsetof(UiSettings, keyLayout) == 116, "keyboard layout appended after the 116-byte file");
+static_assert(offsetof(UiSettings, keyLayoutMask) == 117, "keyboard layout mask appended");
+static_assert(sizeof(UiSettings) == 120, "the settings file grew: check DeviceSettings");
 
 TEST(older_settings_files_keep_the_flood_defaults) {
   UiSettings older;
@@ -740,6 +743,18 @@ TEST(older_settings_files_keep_the_flood_defaults) {
   CHECK(strcmp(s.nodeName, "Saved") == 0);
   CHECK_EQ(s.pathHashBytes, 1);
   CHECK_EQ(s.region[0], 0);
+}
+
+TEST(older_settings_files_keep_latin_only_layout) {
+  UiSettings older;
+  memcpy(&older, "saved", 5);
+  uint8_t file[116];
+  memcpy(file, &older, sizeof(file));
+  file[115] = 0xA5;                       // old tail padding, not a keyboard layout
+  UiSettings s;                           // what DeviceSettings::load does
+  memcpy((void*)&s, file, sizeof(file));   // raw bytes of a 116-byte settings file
+  CHECK_EQ(s.keyLayout, 0);              // defaults survive: English only
+  CHECK_EQ(s.keyLayoutMask, 1);
 }
 
 // ============================================================ AirtimeMeter (RADIO-4)
@@ -4167,6 +4182,8 @@ TEST(reactions_parse_and_format) {
 #include "test_traceroute.h"
 #include "test_sharelink.h"
 #include "test_textmatch.h"
+#include "test_keylayouts.h"
+#include "test_channelmessage.h"
 #include "test_repadmin.h"
 #include "test_reach.h"
 #include "test_safety.h"

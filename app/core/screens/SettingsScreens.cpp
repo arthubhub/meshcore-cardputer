@@ -1,4 +1,5 @@
 #include "SettingsScreens.h"
+#include "../KeyLayouts.h"
 #include "../drivers/AutoAdvert.h"
 #include "../drivers/PositionBlur.h"
 #include "../drivers/Telemetry.h"
@@ -40,6 +41,8 @@ bool TextInputScreen::onKey(App& app, const KeyEvent& e) {
     case KeyCode::Char:
       if (e.mods & MOD_ALT) {
         composeAccent(_buf, _max + 1, e.ch);
+      } else if (e.text) {
+        utf8Append(_buf, _max + 1, e.text);
       } else if (e.ch >= 0x20 && e.ch < 0x7F) {
         char s[2] = {e.ch, 0};
         utf8Append(_buf, _max + 1, s);
@@ -48,6 +51,62 @@ bool TextInputScreen::onKey(App& app, const KeyEvent& e) {
     default:
       return false;   // Esc (Fn+`) falls through: App pops the screen = cancel
   }
+}
+
+const char* LayoutsScreen::help() const {
+  if (keyLayoutEnabledCount(_mask) > 1)
+    return tr("Enter:on/off Ctrl+Spc:switch `:back", "Entrée:oui/non Ctrl+Espace `:retour");
+  return tr("Enter:on/off `:back", "Entrée:oui/non `:retour");
+}
+
+void LayoutsScreen::onEnter(App& app) {
+  _list = ListState();
+  _mask = keyLayoutEnabledMask(app.services().settings->get().keyLayoutMask);
+}
+
+void LayoutsScreen::toggle(App& app, size_t index) {
+  if (index >= KEY_LAYOUT_COUNT) return;
+  if (index == 0) {   // Latin is the identity and always available
+    app.notify(tr("English is always on", "L'anglais reste toujours actif"),
+               keyLayoutEnabledCount(_mask) > 1 ? tr("Ctrl+Space switches layouts", "Ctrl+Espace change de clavier")
+                                                 : tr("Enable another layout below", "Activez une autre disposition ci-dessous"), 1800);
+    return;
+  }
+  UiSettings s = app.services().settings->get();
+  uint8_t mask = keyLayoutEnabledMask(s.keyLayoutMask);
+  const bool was = (mask & (1u << index)) != 0;
+  if (was) mask = (uint8_t)(mask & ~(1u << index));
+  else mask = (uint8_t)(mask | (1u << index));
+  mask = keyLayoutEnabledMask(mask);
+  s.keyLayoutMask = mask;
+  if (!was) s.keyLayout = (uint8_t)index;   // enabling a layout makes it the one to try right away
+  else s.keyLayout = (uint8_t)keyLayoutCurrent(s.keyLayout, mask);
+  app.services().settings->save(s);
+  _mask = mask;
+  if (keyLayoutEnabledCount(mask) > 1) {
+    app.notify(keyLayoutName(index), tr("Ctrl+Space switches layouts", "Ctrl+Espace change de clavier"), 2500);
+  }
+}
+
+bool LayoutsScreen::onKey(App& app, const KeyEvent& e) {
+  switch (e.code) {
+    case KeyCode::Up: _list.move(-1, (int)KEY_LAYOUT_COUNT, LIST_VISIBLE_ROWS); return true;
+    case KeyCode::Down: _list.move(1, (int)KEY_LAYOUT_COUNT, LIST_VISIBLE_ROWS); return true;
+    case KeyCode::Enter:
+    case KeyCode::Left:
+    case KeyCode::Right: toggle(app, (size_t)_list.sel); return true;
+    default: return false;   // Esc: back
+  }
+}
+
+void LayoutsScreen::draw(App&, lgfx::LovyanGFX& g) {
+  _list.clamp((int)KEY_LAYOUT_COUNT, LIST_VISIBLE_ROWS);
+  for (size_t i = 0; i < KEY_LAYOUT_COUNT && i < (size_t)LIST_VISIBLE_ROWS; i++) {
+    const bool on = keyLayoutIsEnabled(_mask, i);
+    const char* value = i == 0 ? tr("always on", "toujours actif") : on ? tr("on", "oui") : tr("off", "non");
+    drawListRow(g, CONTENT_Y + 1 + (int)i * LINE_H, keyLayoutName(i), value, (int)i == _list.sel, on ? ACCENT : DIM, i == 0);
+  }
+  drawScrollbar(g, _list.top, LIST_VISIBLE_ROWS, (int)KEY_LAYOUT_COUNT);
 }
 
 bool TextInputScreen::tick(App& app) {
@@ -172,6 +231,7 @@ constexpr int TIMEOUT_COUNT = sizeof(TIMEOUTS) / sizeof(TIMEOUTS[0]);
 const char* label(int item) {
   switch (item) {
     case SettingsScreen::LANGUAGE: return "Language / Langue";
+    case SettingsScreen::LAYOUTS: return tr("Keyboard layouts", "Claviers");
     case SettingsScreen::NAME: return tr("Name", "Nom");
     case SettingsScreen::RADIO: return tr("Radio preset", "Réglage radio");
     case SettingsScreen::RADIO_INFO: return tr("  Details", "  Détail");
@@ -351,6 +411,8 @@ bool SettingsScreen::onKey(App& app, const KeyEvent& e) {
     case KeyCode::Enter:
       if (_list.sel == RADIO) {
         app.push(&_radioPresets);      // every preset, and Custom
+      } else if (_list.sel == LAYOUTS) {
+        app.push(&_layouts);
       } else if (_list.sel == NAME) {
         _input.setup(tr("Device name", "Nom de l'appareil"), app.services().settings->get().nodeName,
                      sizeof(UiSettings::nodeName) - 1, onNameDone, this);
@@ -429,6 +491,19 @@ void SettingsScreen::formatValue(App& app, int item, char* out, size_t n) {
   out[0] = 0;
   switch (item) {
     case LANGUAGE: snprintf(out, n, "< %s >", i18n::name(s.language)); break;
+    case LAYOUTS: {
+      const uint8_t mask = keyLayoutEnabledMask(s.keyLayoutMask);
+      size_t used = 0;
+      for (size_t i = 0; i < KEY_LAYOUT_COUNT; i++) {
+        if (!keyLayoutIsEnabled(mask, i)) continue;
+        const int wrote = used ? snprintf(out + used, n - used, ", %s", keyLayoutName(i))
+                               : snprintf(out, n, "%s", keyLayoutName(i));
+        if (wrote > 0) used += (size_t)wrote < n - used ? (size_t)wrote : n - used - 1;
+        if (used + 1 >= n) break;
+      }
+      if (used + 3 < n) snprintf(out + used, n - used, " >");
+      break;
+    }
     case NAME: snprintf(out, n, "%s", s.nodeName); break;
     case RADIO: snprintf(out, n, "< %s >", RadioConfig::name(s)); break;
     case RADIO_INFO: snprintf(out, n, "%.3f BW%g SF%u", p.freqMHz, p.bwKHz, p.sf); break;

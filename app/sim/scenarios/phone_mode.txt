@@ -6,7 +6,7 @@ key s
 expect-screen Réglages
 # from the top, up wraps to the last rows: "Visite des touches", "Configuration de départ", "Système", then
 # "Mode téléphone"
-key up*6
+key up*7
 shot 95_phone_mode_missing
 # single firmware image: explained, nothing happens
 key enter

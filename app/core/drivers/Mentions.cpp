@@ -1,4 +1,5 @@
 #include "Mentions.h"
+#include "TextMatch.h"
 #include <string.h>
 
 // ---------------------------------------------------------------- MentionText
@@ -26,31 +27,7 @@ int MentionText::find(const char* text, MentionSpan* out, int max) {
 }
 
 void MentionText::fold(const char* in, char* out, size_t cap) {
-  if (!cap) return;
-  size_t o = 0;
-  const uint8_t* p = (const uint8_t*)in;
-  while (*p && o + 1 < cap) {
-    uint8_t c = *p++;
-    if (c >= 'A' && c <= 'Z') c = (uint8_t)(c - 'A' + 'a');
-    else if (c == 0xC3 && *p) {        // Latin-1 letters of French: à â ä ç é è ê ë î ï ô ö ù û ü ÿ and capitals
-      const uint8_t d = *p++ | 0x20;    // capitals 0x80..0x9F -> small 0xA0..0xBF
-      if (d >= 0xA0 && d <= 0xA5) c = 'a';
-      else if (d == 0xA7) c = 'c';
-      else if (d >= 0xA8 && d <= 0xAB) c = 'e';
-      else if (d >= 0xAC && d <= 0xAF) c = 'i';
-      else if (d == 0xB1) c = 'n';
-      else if ((d >= 0xB2 && d <= 0xB6) || d == 0xB8) c = 'o';
-      else if (d >= 0xB9 && d <= 0xBC) c = 'u';
-      else if (d == 0xBD || d == 0xBF) c = 'y';
-      else {                            // another letter: kept as its two bytes
-        out[o++] = (char)0xC3;
-        if (o + 1 >= cap) break;
-        c = d;
-      }
-    }
-    out[o++] = (char)c;
-  }
-  out[o] = 0;
+  textmatch::fold(in, out, cap);
 }
 
 bool MentionText::sameName(const char* a, const char* b) {

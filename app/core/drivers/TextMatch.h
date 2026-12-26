@@ -1,7 +1,8 @@
 #pragma once
 // Text search that ignores case and accents (MESSAGING-14, batch B4): "seb" finds "Sébastien", "ETE" finds "été".
-// Latin letters with accents (U+00C0..U+017F) fold to their base letter, ASCII to lower case; anything else (other
-// scripts, emoji) is kept as it is, so it still matches itself. Portable.
+// Latin letters with accents (U+00C0..U+017F) fold to their base letter, ASCII and the basic Cyrillic block
+// (U+0400..U+04FF) fold to lower case; anything else (other scripts, emoji) is kept as it is, so it still
+// matches itself. Portable.
 #include <stddef.h>
 
 namespace textmatch {

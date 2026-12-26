@@ -1,0 +1,123 @@
+# Keyboard-layout system: default Latin only, opt-in Russian in Settings, App-level input, persistence.
+time 1793541600
+rx Алексей Привет! Как дела? Ёжик и Юля читают этот текст.
+expect-unread 1
+wait 3000
+key m
+expect-screen Messages
+key enter
+expect-screen Алексей
+expect-last Алексей received Привет! Как дела? Ёжик и Юля читают этот текст.
+expect-help Enter:send @:tag Fn+;:select Fn+`:back
+shot 40_cyrillic_received
+
+# Fresh settings: English only. Ctrl+Space is consumed and does not insert a space or switch.
+expect-setting layout EN
+expect-setting layouts 1
+type Hi
+key ctrl+space
+expect-setting layout EN
+type !
+key enter
+wait 2000
+expect-last Алексей delivered Hi!
+
+# Settings > Keyboard layouts is the last row: Up from Language wraps straight to it.
+key fn+`
+expect-screen Messages
+key fn+`
+expect-screen Home
+key s
+expect-screen Settings
+key up
+shot 41_keyboard_layouts_row
+key enter
+expect-screen Keyboard layouts
+expect-help Enter:on/off `:back
+shot 42_keyboard_layouts
+key .
+key enter
+expect-setting layout RU
+expect-setting layouts 3
+expect-help Enter:on/off Ctrl+Spc:switch `:back
+shot 43_russian_enabled
+key `
+expect-screen Settings
+shot 44_keyboard_layouts_row
+
+# Device name goes through TextInputScreen and gets the same App-level Russian layout.
+key up*26
+key enter
+expect-screen Device name
+key bksp*13
+key shift+b
+type dfy
+shot 44b_cyrillic_name
+key enter
+expect-screen Settings
+expect-setting name Иван
+key `
+expect-screen Home
+
+# The same App-level layout is used by Contacts search (and TextMatch folds Cyrillic case).
+key c
+expect-screen Contacts (1)
+key s
+expect-screen Search: _ (1)
+type fk
+expect-screen Search: ал_ (1)
+shot 44a_cyrillic_search
+key fn+`
+key `
+expect-screen Home
+
+# The active layout is shared by App: type in the chat without any ChatScreen toggle.
+key m
+expect-screen Messages
+key enter
+expect-screen Алексей
+key shift+g
+type hbdtn
+# Comma is ASCII punctuation: briefly leave JCUKEN instead of typing Б.
+key ctrl+space
+expect-setting layout EN
+type ,
+key space
+key ctrl+space
+expect-setting layout RU
+type vbh!
+key space
+key shift+~
+type ;br
+shot 45_cyrillic_typing
+key enter
+wait 2000
+expect-last Алексей delivered Привет, мир! Ёжик
+shot 46_cyrillic_sent
+
+# One Backspace removes the whole two-byte Cyrillic letter.
+type x
+key bksp
+key ctrl+space
+type OK!
+key enter
+wait 2000
+expect-last Алексей delivered OK!
+
+# The active layout and the enabled layouts survive a reboot.
+key ctrl+space
+expect-setting layout RU
+reboot
+expect-screen Home
+expect-setting layout RU
+expect-setting layouts 3
+key m
+expect-screen Messages
+key enter
+expect-screen Алексей
+type ghbdtn
+key enter
+wait 2000
+expect-last Алексей delivered привет
+expect-msgs Алексей 5
+shot 47_cyrillic_after_reboot

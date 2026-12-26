@@ -17,9 +17,9 @@ key fn+`
 key `
 key `
 
-# no card: refused
+# no card: refused (last-but-one row: Keyboard layouts was appended below it)
 key s
-key ;
+key ;*2
 shot x1_export_row
 key enter
 sd on

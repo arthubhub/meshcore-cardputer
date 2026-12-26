@@ -57,13 +57,14 @@ bool RepeaterAdminScreen::onKey(App& app, const KeyEvent& e) {
       return true;
     }
     if (e.code == KeyCode::Backspace) {
-      const size_t n = strlen(_password);
-      if (n) _password[n - 1] = 0;
+      utf8PopBack(_password);
       return true;
     }
-    if (e.code == KeyCode::Char && e.ch >= ' ') {
-      const size_t n = strlen(_password);
-      if (n + 1 < sizeof(_password)) _password[n] = e.ch;
+    if (e.code == KeyCode::Char) {
+      const char* add = e.text;
+      char one[2] = {e.ch, 0};
+      if (!add && e.ch >= ' ') add = one;
+      if (add) utf8Append(_password, sizeof(_password), add);
       return true;
     }
     return false;   // Esc: back

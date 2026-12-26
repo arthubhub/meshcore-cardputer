@@ -1,5 +1,6 @@
 #include "DeviceServices.h"
 #include "../core/drivers/RadioConfig.h"
+#include "../core/KeyLayouts.h"
 #include "../core/drivers/SoakGuard.h"
 #include <CpadvLog.h>
 #include "../core/RadioPresets.h"
@@ -73,6 +74,8 @@ void DeviceSettings::load() {
   _s.nodeName[sizeof(_s.nodeName) - 1] = 0;
   _s.pathHashBytes = floodopt::validPathBytes(_s.pathHashBytes);
   _s.region[sizeof(_s.region) - 1] = 0;
+  _s.keyLayoutMask = keyLayoutEnabledMask(_s.keyLayoutMask);
+  _s.keyLayout = (uint8_t)keyLayoutCurrent(_s.keyLayout, _s.keyLayoutMask);
   CPLOG_I("SET", "settings loaded (%u/%u bytes): name='%s' preset=%u tx=%d share=%d path-id=%u region='%s'", size,
                 (unsigned)sizeof(UiSettings), _s.nodeName, _s.radioPreset, _s.txPowerDbm, _s.shareLocation,
                 _s.pathHashBytes, _s.region);

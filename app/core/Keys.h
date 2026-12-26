@@ -4,7 +4,7 @@
 
 enum class KeyCode : uint8_t {
   None = 0,
-  Char,       // printable character in KeyEvent::ch (UTF-8 is not produced by the keyboard: ASCII only)
+  Char,       // physical ASCII key in KeyEvent::ch, optionally translated to UTF-8 in KeyEvent::text
   Enter,
   Backspace,
   Tab,
@@ -28,6 +28,9 @@ struct KeyEvent {
   KeyCode code = KeyCode::None;
   char ch = 0;        // valid when code == Char (already shifted, e.g. 'A', '!')
   uint8_t mods = 0;   // KeyMod bitmask held at the time of the press
+  // Set by App from the active KeyLayout on text-entry screens: a UTF-8 letter. nullptr keeps ch
+  // (Latin layout or a key the layout does not remap). The string lives in the layout table.
+  const char* text = nullptr;
 
   bool is(char c) const { return code == KeyCode::Char && (ch == c || ch == (c ^ 0x20)); }
 };

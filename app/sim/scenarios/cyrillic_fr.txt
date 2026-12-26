@@ -1,0 +1,43 @@
+# French UI pass for the keyboard layouts: translated names/help and the Russian chat with truncated-text check.
+lang fr
+time 1793541600
+expect-setting lang fr
+rx Алексей Привет из Франции!
+expect-unread 1
+wait 3000
+key s
+expect-screen Réglages
+key up
+shot 50_fr_keyboard_layouts_row
+key enter
+expect-screen Claviers
+expect-help Entrée:oui/non `:retour
+shot 51_fr_keyboard_layouts
+key .
+key enter
+expect-setting layout RU
+expect-setting layouts 3
+expect-help Entrée:oui/non Ctrl+Espace `:retour
+shot 52_fr_russian_enabled
+key `
+expect-screen Réglages
+shot 53_fr_layouts_row
+key `
+expect-screen Accueil
+key m
+expect-screen Messages
+key enter
+expect-screen Алексей
+expect-help Entrée:envoi @:tag Fn+;:sél Fn+`:retour
+key shift+g
+type hbdtn
+key ctrl+space
+type ,
+key space
+key ctrl+space
+type vbh!
+shot 54_fr_cyrillic_typing
+key enter
+wait 2000
+expect-last Алексей delivered Привет, мир!
+shot 55_fr_cyrillic_sent

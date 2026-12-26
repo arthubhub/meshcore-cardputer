@@ -32,7 +32,7 @@ extern uint16_t BG, FG, DIM, ACCENT, COLOR_OK, COLOR_WARN, COLOR_BAD, BAR_BG, SE
 void apply(const Palette& p);
 const char* applied();   // the name of the theme in use
 
-// Latin-1 fonts (accents français). Defined in Fonts.cpp.
+// Latin-1 + Cyrillic fonts, with monochrome emoji rendered by Emoji.cpp.
 extern const lgfx::U8g2font& fontSmall;   // 6x10, status bar and hints
 extern const lgfx::U8g2font& fontText;    // 6x13, body text
 extern const lgfx::U8g2font& fontBold;    // 6x13 bold, titles

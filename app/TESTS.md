@@ -44,6 +44,27 @@ que le firmware a détecté.
       par appui. **Copier les lignes des touches qui ne font rien ou la mauvaise lettre.**
 - [ ] La ligne `BEAT` : `keys ok N ev 0 err INT hi` (N augmente quand on tape ; `err` reste à 0).
 
+## Dispositions du clavier, cyrillique et émojis
+
+Vérifié dans le simulateur (`scenarios/cyrillic.txt`, `cyrillic_fr.txt` et `emoji.txt`, aussi avec `SIM_HW=1`) ;
+à confirmer sur un vrai Cardputer :
+
+- [ ] Réglages → Claviers (dernière ligne) : Anglais est toujours actif, Russe est `non` au départ. Entrée sur
+      Russe l'active, le code `RU` apparaît dans la barre du haut et la ligne d'aide affiche `Ctrl+Space` ;
+      `Ctrl+Space` alterne EN/RU dans le chat, la recherche de contacts et les champs de saisie.
+- [ ] Après redémarrage, la disposition active et les dispositions activées sont conservées ; avec un ancien
+      fichier de réglages, seul l'anglais est actif (les nouveaux champs gardent leurs valeurs par défaut).
+- [ ] Chat : taper `Привет, мир! Ёжик` (Maj comprises), envoyer, recevoir et rouvrir la conversation ; un
+      Backspace efface toute une lettre cyrillique et l'écran de saisie affiche les octets restants.
+- [ ] Recherche de contacts et `@` : taper `ал` en russe trouve `Алексей` ; les accents français et la casse
+      fonctionnent toujours. Basculer en français (Réglages → Language / Langue) et vérifier que les noms et
+      l'aide de l'écran Claviers ne sont pas tronqués.
+- [ ] Message de canal avec un nom d'expéditeur long (plus de 22 octets, par exemple 12 lettres russes) : le nom
+      est coupé proprement, reste affiché sur la bulle et le texte du message est complet.
+- [ ] Émojis courants et inconnus : icônes monochromes ou remplacement visible, sans casser les lignes.
+
+À renvoyer : le log série du démarrage et le résultat de chaque case (photo de l'écran Claviers bienvenue).
+
 ## GPS (autonome) — dehors, ciel dégagé
 
 - [ ] Log : `GPS listening at 115200 baud` puis `NMEA detected at 115200 baud` en moins de 3 s.
